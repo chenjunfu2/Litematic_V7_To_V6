@@ -1071,7 +1071,7 @@ NBT_Type::List BlockPredicateComponent2StringList(NBT_Type::Compound &cpdBlockPr
 	return listBlockPredicateString;
 }
 
-template<auto NewKey>
+template<auto NewKey, bool IsPlace>
 requires(IsMU8StringArray<decltype(NewKey)>)
 void ProcessCanDo(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
@@ -1121,7 +1121,7 @@ void ProcessCanDo(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, N
 		auto &cpdV7 = nodeV7TagVal.GetCompound();
 
 		//尝试hide flag
-		TrySetHideFlag(cpdV7, cpdV6TagData, HideFlag::CAN_DESTROY);
+		TrySetHideFlag(cpdV7, cpdV6TagData, IsPlace ? HideFlag::CAN_PLACE : HideFlag::CAN_DESTROY);
 
 		//内含List
 		auto *pPredicates = cpdV7.HasList(MU8STRV("predicates"));
@@ -1189,8 +1189,8 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 		{ MU8STR("minecraft:unbreakable"),				{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Unbreakable"),			ProcessUnbreakable> } },
 		{ MU8STR("minecraft:axolotl/variant"),			{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Variant"),				ProcessAxolotlVariant> } },
 
-		{ MU8STR("minecraft:can_break"),				{ false,	UseTagType::V6Tag,			ProcessCanDo<MU8RAW("CanDestroy")> } },
-		{ MU8STR("minecraft:can_place_on"),				{ false,	UseTagType::V6Tag,			ProcessCanDo<MU8RAW("CanPlaceOn")> } },
+		{ MU8STR("minecraft:can_break"),				{ false,	UseTagType::V6Tag,			ProcessCanDo<MU8RAW("CanDestroy"), false> } },
+		{ MU8STR("minecraft:can_place_on"),				{ false,	UseTagType::V6Tag,			ProcessCanDo<MU8RAW("CanPlaceOn"), true> } },
 
 		{ MU8STR("minecraft:attribute_modifiers"),		{ false,	UseTagType::V6Tag,			ProcessAttributeModifiers } },
 		{ MU8STR("minecraft:custom_data"),				{ false,	UseTagType::V6Tag,			ProcessCustomData } },
