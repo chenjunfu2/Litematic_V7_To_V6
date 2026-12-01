@@ -89,7 +89,7 @@ struct MyCompoundSort
 	}
 };
 
-bool ConvertLitematicFile_V7_To_V6(const std::string &sV7FilePath)
+bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File)
 {
 	NBT_Type::Compound cpdV7Input{};
 	NBT_Type::Compound cpdV6Output{};
@@ -97,7 +97,7 @@ bool ConvertLitematicFile_V7_To_V6(const std::string &sV7FilePath)
 	//从sV7FilePath读取到cpdV7Input
 	{
 		std::vector<uint8_t> vFileV7Stream{};
-		if (!NBT_IO::ReadFile(sV7FilePath, vFileV7Stream))
+		if (!NBT_IO::ReadFile(pathV7File, vFileV7Stream))
 		{
 			printf("Unable to read stream from file!\n");
 			return false;
@@ -139,9 +139,8 @@ bool ConvertLitematicFile_V7_To_V6(const std::string &sV7FilePath)
 		//查找合法文件
 		std::string sV6FilePath{};
 		{
-			auto path = std::filesystem::path(sV7FilePath);
-			std::string sV7FileName = path.stem().string().append("_V6_");
-			std::string sV7FileExten = path.extension().string();
+			std::string sV7FileName = (pathV7File.parent_path() / pathV7File.stem()).string().append("_V6_");
+			std::string sV7FileExten = pathV7File.extension().string();
 
 			//唯一文件名
 			sV6FilePath = GenerateUniqueFilename(sV7FileName, sV7FileExten);
