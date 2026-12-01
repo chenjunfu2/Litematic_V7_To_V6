@@ -1,5 +1,5 @@
 ﻿#pragma once
 
-#include <string>
+#include <filesystem>
 
-bool ConvertLitematicFile_V7_To_V6(const std::string &sV7FilePath);
+bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File);

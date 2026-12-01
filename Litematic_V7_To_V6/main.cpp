@@ -6,7 +6,7 @@
 
 template <typename T, typename... Args>
 requires (std::is_same_v<std::invoke_result_t<T, Args...>, bool>)
-bool CallFuncNoThrow(const T &tFunc, Args... args)
+bool CallFuncNoThrow(const T &tFunc, Args&&... args)
 {
 	try
 	{
