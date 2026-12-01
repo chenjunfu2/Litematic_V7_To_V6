@@ -53,6 +53,69 @@ namespace MUTF8_Tool_Internal
 	{
 		return { ArrayData.data(), ArrayData.size() };
 	}
+
+	/// @brief 编译期判断两个字符数组（通常为字符串字面量）是否完全一致
+	/// @tparam N 第一个数组的长度
+	/// @tparam M 第二个数组的长度
+	/// @param[in] a 第一个数组
+	/// @param[in] b 第二个数组
+	/// @return 两数组长度相同且逐元素相等时返回 true，否则返回 false
+	/// @note 仅编译期求值
+	template<std::size_t N, std::size_t M>
+	consteval bool IsSame(const unsigned char(&a)[N], const unsigned char(&b)[M])
+	{
+		if (N != M)
+		{
+			return false;
+		}
+
+		for (size_t i = 0; i < N; ++i)
+		{
+			if (a[i] != b[i])
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/// @brief 编译期判断两个 std::array 是否完全一致
+	/// @tparam T 元素类型
+	/// @tparam N 第一个数组的长度
+	/// @tparam M 第二个数组的长度
+	/// @param[in] a 第一个数组
+	/// @param[in] b 第二个数组
+	/// @return 两数组长度相同且逐元素相等时返回 true，否则返回 false
+	/// @note 仅编译期求值
+	template<typename T, std::size_t N, std::size_t M>
+	consteval bool IsSame(const std::array<T, N> &a, const std::array<T, M> &b)
+	{
+		if (N != M)
+		{
+			return false;
+		}
+
+		for (size_t i = 0; i < N; ++i)
+		{
+			if (a[i] != b[i])
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	///@cond
+	using UCARR = unsigned char[];
+	///@endcond
+
+	/// @brief 探测当前编译器下 char 字符串字面量中的 Unicode 转义是否大概率按 UTF-8 编码
+	/// @note 执行字符集由实现定义，标准不保证为 UTF-8，此常量用于“大概率”判断。
+	///       探测方法：将 "A\u00E9\u4E2D\U0001F600" 与其 UTF-8 预期字节序列逐字节比较；
+	///       若完全一致，则基本可认为本编译器的窄字符串字面量为 UTF-8 编码。
+	inline constexpr bool kLiteralIsUTF8 = IsSame(UCARR{ "A\u00E9\u4E2D\U0001F600" }, UCARR{ 0x41, 0xC3, 0xA9, 0xE4, 0xB8, 0xAD, 0xF0, 0x9F, 0x98, 0x80, 0x00 });
 }
 
 /// @brief 默认的M-UTF-8字符类型
@@ -1313,6 +1376,83 @@ public:
 
 	//---------------------------------------------------------------------------------------------//
 };
+
+//--------------------------------------------辅助文本运算符--------------------------------------------//
+
+/// @brief 编译期将字符串字面量转换为 MUTF-8 编码的定长数组
+/// @tparam S 字符串字面量（由编译器通过 CTAD 构造为 MUTF8_Tool_Internal::StringLiteral）
+/// @return std::array，长度为转换后 MUTF-8 字节数的精确值，不含末尾的 \0
+/// @note 仅可在编译期求值（consteval）。按字面量前缀分派：
+///       - u8"..."：按 UTF-8 转换
+///       - u"..." ：按 UTF-16 转换
+///       - "..."  ：按 UTF-8 转换，要求普通字面量编码为 UTF-8（MSVC 需 /utf-8），否则编译期报错
+///       - 其他前缀（U"..."、L"..."）不支持，编译期报错
+/// @note 返回值为 prvalue，如需长期保存请拷贝到变量；若需要静态存储的视图，请使用 operator""_mu8
+/// @warning MSVC 19.33（VS2022 17.3）之前的版本对类类型 NTTP 仅按字节判等，内容相同的 "..." 与 u8"..." 会错误地共用同一特化
+/// @code
+/// constexpr auto a = u8"中文"_mu8raw;
+/// @endcode
+template<MUTF8_Tool_Internal::StringLiteral S>
+consteval auto operator""_mu8raw(void)
+{
+	using CT = typename std::remove_cvref_t<decltype(S)>::Super::value_type;
+	if constexpr (std::same_as<CT, char16_t>)
+	{
+		return MUTF8_Tool<>::U16ToMU8Raw<S>();
+	}
+	else if constexpr (std::same_as<CT, char8_t>)
+	{
+		return MUTF8_Tool<>::U8ToMU8Raw<S>();
+	}
+	else if constexpr (std::same_as<CT, char>)
+	{
+		static_assert(MUTF8_Tool_Internal::kLiteralIsUTF8, "ordinary literal encoding is not UTF-8, compile with /utf-8 or use u8\"\" str");
+		return MUTF8_Tool<MUTF8_Char_Type, char16_t, char>::U8ToMU8Raw<S>();
+	}
+	else//constexpr
+	{
+		static_assert(false, "unsupported literal type");
+	}
+}
+
+/// @brief 编译期将字符串字面量转换为 MUTF-8 编码，并返回指向静态存储的字符串视图
+/// @tparam S 字符串字面量（由编译器通过 CTAD 构造为 MUTF8_Tool_Internal::StringLiteral）
+/// @return MUTF-8 字符串视图，不含末尾的\0；底层数据固化为模板参数对象（静态存储期），可安全地保存、存入容器或跨作用域使用，不会悬空
+/// @note 仅可在编译期求值（consteval）。按字面量前缀分派：
+///       - u8"..."：按 UTF-8 转换
+///       - u"..." ：按 UTF-16 转换
+///       - "..."  ：按 UTF-8 转换，要求普通字面量编码为 UTF-8（MSVC 需 /utf-8），否则编译期报错
+///       - 其他前缀（U"..."、L"..."）不支持，编译期报错
+/// @note 内容相同的字面量共享同一对象（[temp.param]）
+/// @warning MSVC 19.33（VS2022 17.3）之前的版本对类类型 NTTP 仅按字节判等，内容相同的 "..." 与 u8"..." 会错误地共用同一特化
+/// @code
+/// constexpr auto sv = u8"中文"_mu8;	// 可直接作为成员保存
+/// @endcode
+template<MUTF8_Tool_Internal::StringLiteral S>
+consteval auto operator""_mu8(void)
+{
+	using CT = typename std::remove_cvref_t<decltype(S)>::Super::value_type;
+	if constexpr (std::same_as<CT, char16_t>)
+	{
+		return MUTF8_Tool<>::U16ToMU8<S>();
+	}
+	else if constexpr (std::same_as<CT, char8_t>)
+	{
+		return MUTF8_Tool<>::U8ToMU8<S>();
+	}
+	else if constexpr (std::same_as<CT, char>)
+	{
+		static_assert(MUTF8_Tool_Internal::kLiteralIsUTF8, "ordinary literal encoding is not UTF-8, compile with /utf-8 or use u8\"\" str");
+		return MUTF8_Tool<MUTF8_Char_Type, char16_t, char>::U8ToMU8<S>();
+	}
+	else//constexpr
+	{
+		static_assert(false, "unsupported literal type");
+	}
+}
+
+//---------------------------------------------------------------------------------------------//
+
 
 //--------------------------------------------辅助调用宏--------------------------------------------//
 
