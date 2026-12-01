@@ -189,18 +189,27 @@ void ProcessMapDecorations(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_T
 	return;
 }
 
-void ProcessUnbreakable(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+template<auto NewKey>
+requires(IsMU8StringArray<decltype(NewKey)>)
+void ProcessUnbreakable(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsCompound())
+	static constexpr auto strNewKey = RAWARR2STR(NewKey);
+
+	if (!nodeV7TagVal.IsCompound())
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
+		cpdV6TagData.Put(strNewKey, std::move(nodeV7TagVal));
 		return;
 	}
 
-	//子组件在低版本不存在，直接忽略，注意高版本中，
+	if (iV7McDataVersion < MC_1_21_5_MINECRAFT_DATA_VERSION)// else -> empty compound
+	{
+		auto &cpdV7 = nodeV7TagVal.GetCompound();
+		TrySetHideFlag(cpdV7, cpdV6TagData, HideFlag::UNBREAKABLE);
+	}
+	
 	//只要挂载了这个标签，也就是这个函数被调用则生效Unbreakable，
 	//所以直接设置nodeV6Tag为boolean=true（也就是byte=1）
-	nodeV6Tag.SetByte(1);
+	cpdV6TagData.PutByte(strNewKey, 1);
 
 	return;
 }
@@ -1075,7 +1084,7 @@ template<auto NewKey, bool IsPlace>
 requires(IsMU8StringArray<decltype(NewKey)>)
 void ProcessCanDo(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
-	constexpr auto strNewKey = RAWARR2STR(NewKey);
+	static constexpr auto strNewKey = RAWARR2STR(NewKey);
 
 	if (iV7McDataVersion >= MC_1_21_5_MINECRAFT_DATA_VERSION)//1.21.5+
 	{
@@ -1186,9 +1195,9 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 		{ MU8STR("minecraft:fireworks"),				{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Fireworks"),			ProcessFireworks> } },
 		{ MU8STR("minecraft:map_decorations"),			{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Decorations"),			ProcessMapDecorations> } },
 		{ MU8STR("minecraft:profile"),					{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("SkullOwner"),			ProcessSkullProfile> } },
-		{ MU8STR("minecraft:unbreakable"),				{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Unbreakable"),			ProcessUnbreakable> } },
 		{ MU8STR("minecraft:axolotl/variant"),			{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Variant"),				ProcessAxolotlVariant> } },
 
+		{ MU8STR("minecraft:unbreakable"),				{ false,	UseTagType::V6Tag,			ProcessUnbreakable<MU8RAW("Unbreakable")> } },
 		{ MU8STR("minecraft:can_break"),				{ false,	UseTagType::V6Tag,			ProcessCanDo<MU8RAW("CanDestroy"), false> } },
 		{ MU8STR("minecraft:can_place_on"),				{ false,	UseTagType::V6Tag,			ProcessCanDo<MU8RAW("CanPlaceOn"), true> } },
 

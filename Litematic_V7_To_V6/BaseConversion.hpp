@@ -232,7 +232,7 @@ template<auto NewKey, IsProcessFunc auto ProcessFunc>
 requires(IsMU8StringArray<decltype(NewKey)>)
 void RenameAndProcess(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
-	constexpr auto strNewKey = RAWARR2STR(NewKey);
+	static constexpr auto strNewKey = RAWARR2STR(NewKey);
 	NBT_Node nodeV6TagVal;
 	ProcessFunc(nodeV7TagVal, nodeV6TagVal, iV7McDataVersion);
 	cpdV6TagData.Put(strNewKey, std::move(nodeV6TagVal));
@@ -243,7 +243,7 @@ template<auto NewKey>
 requires(IsMU8StringArray<decltype(NewKey)>)
 void RenameOnly(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
-	constexpr auto strNewKey = RAWARR2STR(NewKey);
+	static constexpr auto strNewKey = RAWARR2STR(NewKey);
 	cpdV6TagData.Put(strNewKey, std::move(nodeV7TagVal));
 }
 
