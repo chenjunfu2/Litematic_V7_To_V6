@@ -1,9 +1,11 @@
 ﻿#pragma once
 
 #include <bit>//字节序
+#include <limits>//std::numeric_limits
 #include <stdint.h>//定义
 #include <stddef.h>//size_t
-#include <utility>//std::index_sequence
+#include <concepts>//std::integral, std::unsigned_integral
+#include <utility>//std::index_sequence, std::make_index_sequence
 #include <type_traits>//std::make_unsigned_t
 
 #include "Compiler_Define.h"//编译器类型判断
@@ -34,50 +36,55 @@ public:
 		return std::endian::native == std::endian::big;
 	}
 
+	/// @brief 低位交替掩码，每 2S 位为一周期：低 S 位为 1，高 S 位为 0
+	/// @tparam UT 无符号整数类型
+	/// @tparam S  交替步长，需满足 S >= 1 且 2S 整除位宽
+	/// @note 由 ~0 / (2^S + 1) 构造；要求 2S 整除位宽，否则高位不完整会导致溢出
+	template<std::unsigned_integral UT, size_t S>
+	requires(S >= 1 && ((size_t)std::numeric_limits<UT>::digits % (2 * S) == 0))
+	static constexpr UT LowMask = (UT)((UT)(~((UT)0)) / (UT)((UT)((UT)1 << S) + (UT)1));
+
+	/// @brief 高位交替掩码，每 2S 位为一周期：低 S 位为 0，高 S 位为 1
+	/// @tparam UT 无符号整数类型
+	/// @tparam S  交替步长，需满足 S >= 1 且 2S 整除位宽
+	/// @note 由 ~LowMask 得到
+	template<std::unsigned_integral UT, size_t S>
+	requires(S >= 1 && ((size_t)std::numeric_limits<UT>::digits % (2 * S) == 0))
+	static constexpr UT HighMask = (UT)(~LowMask<UT, S>);
+
 public:
 	/// @brief 颠倒字节序，需要整数字节数为2的倍数或字节数为1
 	/// @tparam T 任意整数类型
 	/// @param data 任意整数类型的值
 	/// @return 字节序的颠倒形式
 	/// @note 保守实现，仅需平台支持位操作
-	template<typename T>
-	requires std::integral<T>
+	template<std::integral T>
+	requires(std::has_single_bit(sizeof(T)) && std::numeric_limits<uint8_t>::digits == 8)//必须是2的幂才能正确执行byteswap
 	constexpr static T ByteSwapAny(T data) noexcept
 	{
-		//必须是2的倍数才能正确执行byteswap
-		static_assert(sizeof(T) % 2 == 0 || sizeof(T) == 1, "The size of T is not a multiple of 2 or equal to 1");
-
 		//如果大小是1直接返回
 		if constexpr (sizeof(T) == 1)
 		{
 			return data;
 		}
-
-		//统一到无符号类型
-		using UT = std::make_unsigned_t<T>;
-		static_assert(sizeof(UT) == sizeof(T), "Unsigned type size mismatch");
-
-		//获取静态大小
-		constexpr size_t szSize = sizeof(T);
-		constexpr size_t szHalf = sizeof(T) / 2;
-
-		//临时交换量
-		UT tmp = 0;
-
-		//(i < sizeof(T) / 2)前半，左移
-		[&] <size_t... i>(std::index_sequence<i...>) -> void
+		else
 		{
-			((tmp |= ((UT)data & ((UT)0xFF << (8 * i))) << 8 * (szSize - (i * 2) - 1)), ...);
-		}(std::make_index_sequence<szHalf>{});
+			//统一到无符号类型
+			using UT = std::make_unsigned_t<T>;
 
-		//(i + szHalf >= sizeof(T) / 2)后半，右移
-		[&] <size_t... i>(std::index_sequence<i...>) -> void
-		{
-			((tmp |= ((UT)data & ((UT)0xFF << (8 * (i + szHalf)))) >> 8 * (i * 2 + 1)), ...);
-		}(std::make_index_sequence<szHalf>{});
+			//临时交换量
+			UT uTmp = (UT)data;
 
-		//转换回原先的类型并返回
-		return (T)tmp;
+			constexpr size_t szBytes = sizeof(T);
+			constexpr size_t szExponent = std::countr_zero(szBytes);//确定数值由多少个2组成（2的指数）
+			[&] <size_t... i>(std::index_sequence<i...>) -> void
+			{
+				((uTmp = (UT)(uTmp & LowMask<UT, (8ULL << i)>) << (8ULL << i) | (UT)(uTmp & HighMask<UT, (8ULL << i)>) >> (8ULL << i)), ...);
+			}(std::make_index_sequence<szExponent>{});
+
+			//转换回原先的类型并返回
+			return (T)uTmp;
+		}
 	}
 
 	/// @brief 颠倒字节序16位特化版
