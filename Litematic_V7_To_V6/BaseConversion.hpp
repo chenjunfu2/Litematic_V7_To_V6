@@ -15,7 +15,7 @@
 #include <charconv>
 
 //定义
-#define MC_1_21_5_MINECRAFT_DATA_VERSION 4325//物品组件二次修改关键版本
+//#define MC_1_21_5_MINECRAFT_DATA_VERSION 4325//物品组件二次修改关键版本
 #define MC_1_21_4_MINECRAFT_DATA_VERSION 4189//文本组件修改关键版本
 #define MC_1_21_2_MINECRAFT_DATA_VERSION 4080//属性ID修改关键版本
 #define MC_1_21_0_MINECRAFT_DATA_VERSION 3953//属性uuid+name → id关键版本
@@ -662,7 +662,7 @@ enum class HideFlag : NBT_Type::Int
 	UPGRADES		= 1 << 7,	//盔甲纹饰
 };
 
-//use < MC_1_21_5_MINECRAFT_DATA_VERSION
+//use <= MC_1_21_4_MINECRAFT_DATA_VERSION
 void TrySetHideFlag(NBT_Type::Compound &cpdV7, NBT_Type::Compound &cpdV6, HideFlag tag)
 {
 	if (auto *pShow = cpdV7.HasByte(MU8STRV("show_in_tooltip")); pShow != NULL && *pShow == 0)
@@ -680,6 +680,7 @@ void TrySetHideFlag(NBT_Type::Compound &cpdV7, NBT_Type::Compound &cpdV6, HideFl
 //TODO:其它组件转换
 //TODO:方块替换功能（配置文件与LUA脚本支持）
 //TODO:方块实体替换功能（仅LUA脚本支持）
+//TODO:全面重构注册表，用模板自动匹配+注册式编译期绑定API替代原始普通绑定，并处理类型回退
 
 void ProcessBlockPos(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {

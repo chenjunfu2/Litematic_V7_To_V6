@@ -7,11 +7,14 @@
 //可能递归调用，前向声明
 void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion);
 
-void ProcessEnchantments(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+template<IsMU8StringArray auto NewKey>
+void ProcessEnchantments(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsCompound())
+	auto strNewKey = RAWARR2STR(NewKey);
+
+	if (!nodeV7TagVal.IsCompound())
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
+		cpdV6TagData.Put(strNewKey, std::move(nodeV7TagVal));
 		return;
 	}
 
@@ -19,10 +22,13 @@ void ProcessEnchantments(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Typ
 
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)//1.21.4及之前，附魔在二级Compound："levels"中
 	{
-		auto *pLevels = GetCompound(nodeV7Tag).HasCompound(MU8STR("levels"));
+		auto &cpdV7 = nodeV7TagVal.GetCompound();
+		TrySetHideFlag(cpdV7, cpdV6, HideFlag::ENCHANTMENTS);//尝试设置HideFlag
+
+		auto *pLevels = cpdV7.HasCompound(MU8STR("levels"));
 		if (pLevels == NULL)
 		{
-			nodeV6Tag = std::move(nodeV7Tag);
+			cpdV6TagData.Put(strNewKey, std::move(nodeV7TagVal));
 			return;
 		}
 
@@ -30,10 +36,10 @@ void ProcessEnchantments(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Typ
 	}
 	else//1.21.4之后，附魔在当前一级Compound中
 	{
-		pEnchantments = &GetCompound(nodeV7Tag);
+		pEnchantments = &GetCompound(nodeV7TagVal);
 	}
 
-	auto &listV6 = nodeV6Tag.SetList();
+	auto &listV6 = cpdV6TagData.PutList(strNewKey, {}).first->second.GetList();
 	for (auto &[strV7Key, nodeV7Val] : *pEnchantments)//*pEnchantments集合相当于列表，每个key是附魔，val是值
 	{
 		NBT_Type::Compound cpdV6Entry;
@@ -189,8 +195,7 @@ void ProcessMapDecorations(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_T
 	return;
 }
 
-template<auto NewKey>
-requires(IsMU8StringArray<decltype(NewKey)>)
+template<IsMU8StringArray auto NewKey>
 void ProcessUnbreakable(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	static constexpr auto strNewKey = RAWARR2STR(NewKey);
@@ -201,7 +206,7 @@ void ProcessUnbreakable(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7Tag
 		return;
 	}
 
-	if (iV7McDataVersion < MC_1_21_5_MINECRAFT_DATA_VERSION)// else -> empty compound
+	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)// else -> empty compound
 	{
 		auto &cpdV7 = nodeV7TagVal.GetCompound();
 		TrySetHideFlag(cpdV7, cpdV6TagData, HideFlag::UNBREAKABLE);
@@ -938,7 +943,11 @@ void ProcessAttributeModifiers(const NBT_Type::String &strV7TagKey, NBT_Node &no
 	{
 		auto &cpdV7 = nodeV7TagVal.GetCompound();
 		pModifiers = cpdV7.HasList(MU8STRV("modifiers"));
-		TrySetHideFlag(cpdV7, cpdV6TagData, HideFlag::MODIFIERS);//可能隐藏，尝试设置flag
+
+		if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
+		{
+			TrySetHideFlag(cpdV7, cpdV6TagData, HideFlag::MODIFIERS);//可能隐藏，尝试设置flag
+		}
 	}
 	else if (nodeV7TagVal.IsList())//列表show默认true，无需设置hide flag
 	{
@@ -1080,13 +1089,12 @@ NBT_Type::List BlockPredicateComponent2StringList(NBT_Type::Compound &cpdBlockPr
 	return listBlockPredicateString;
 }
 
-template<auto NewKey, bool IsPlace>
-requires(IsMU8StringArray<decltype(NewKey)>)
+template<IsMU8StringArray auto NewKey, bool IsPlace>
 void ProcessCanDo(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	static constexpr auto strNewKey = RAWARR2STR(NewKey);
 
-	if (iV7McDataVersion >= MC_1_21_5_MINECRAFT_DATA_VERSION)//1.21.5+
+	if (iV7McDataVersion > MC_1_21_4_MINECRAFT_DATA_VERSION)//1.21.5+
 	{
 		//只能是Compound
 		if (nodeV7TagVal.IsCompound())
@@ -1188,8 +1196,6 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 		{ MU8STR("minecraft:repair_cost"),				{ false,	UseTagType::V6Tag,			RenameOnly<MU8RAW("RepairCost")> } },
 
 		{ MU8STR("minecraft:bundle_contents"),			{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Items"),				ProcessItems> } },
-		{ MU8STR("minecraft:enchantments"),				{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Enchantments"),		ProcessEnchantments> } },
-		{ MU8STR("minecraft:stored_enchantments"),		{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("StoredEnchantments"),	ProcessEnchantments> } },
 		{ MU8STR("minecraft:entity_data"),				{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("EntityTag"),			ProcessEntityTag> } },
 		{ MU8STR("minecraft:firework_explosion"),		{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Explosion"),			ProcessFireworkExplosion> } },
 		{ MU8STR("minecraft:fireworks"),				{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Fireworks"),			ProcessFireworks> } },
@@ -1197,6 +1203,8 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 		{ MU8STR("minecraft:profile"),					{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("SkullOwner"),			ProcessSkullProfile> } },
 		{ MU8STR("minecraft:axolotl/variant"),			{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Variant"),				ProcessAxolotlVariant> } },
 
+		{ MU8STR("minecraft:enchantments"),				{ false,	UseTagType::V6Tag,			ProcessEnchantments<MU8RAW("Enchantments")> } },
+		{ MU8STR("minecraft:stored_enchantments"),		{ false,	UseTagType::V6Tag,			ProcessEnchantments<MU8RAW("StoredEnchantments")> } },
 		{ MU8STR("minecraft:unbreakable"),				{ false,	UseTagType::V6Tag,			ProcessUnbreakable<MU8RAW("Unbreakable")> } },
 		{ MU8STR("minecraft:can_break"),				{ false,	UseTagType::V6Tag,			ProcessCanDo<MU8RAW("CanDestroy"), false> } },
 		{ MU8STR("minecraft:can_place_on"),				{ false,	UseTagType::V6Tag,			ProcessCanDo<MU8RAW("CanPlaceOn"), true> } },
