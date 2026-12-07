@@ -8,27 +8,9 @@
 #include <optional>
 #include <initializer_list>
 #include <tuple>
+#include <charconv>
 
-template<typename T>
-struct TypeToTagSafe
-{
-	static constexpr NBT_TAG value = NBT_Type::TypeTag_V<T>;
-	static_assert((NBT_TAG_RAW_TYPE)value != (NBT_TAG_RAW_TYPE)-1, "不是NBT类型");
-};
-
-template<>
-struct TypeToTagSafe<NBT_Node>
-{
-	static constexpr NBT_TAG value = NBT_TAG::ENUM_END;
-};
-
-template<typename T>
-constexpr NBT_TAG TypeToTagSafe_V = TypeToTagSafe<std::remove_cv_t<T>>::value;
-
-
-
-struct NoneValue//空值占位符
-{};
+#include <nbt_cpp/NBT_Node.hpp>
 
 template<NBT_TAG tagType>
 requires(tagType <= NBT_TAG::ENUM_END)
@@ -43,10 +25,30 @@ struct TagToTypeSafe<NBT_TAG::ENUM_END>
 	using type = NBT_Node;
 };
 
+template<typename T>
+requires(NBT_Type::IsValidType_V<T>)
+struct TypeToTagSafe
+{
+	static constexpr NBT_TAG value = NBT_Type::TypeTag_V<T>;
+};
+
+template<>
+struct TypeToTagSafe<NBT_Node>
+{
+	static constexpr NBT_TAG value = NBT_TAG::ENUM_END;
+};
+
+template<typename T>
+constexpr NBT_TAG TypeToTagSafe_V = TypeToTagSafe<std::remove_cv_t<T>>::value;
+
 static_assert(std::same_as<typename TagToTypeSafe<NBT_TAG::ENUM_END>::type, NBT_Node>);
 
 template<NBT_TAG tagType>
 using TagToTypeSafe_T = TagToTypeSafe<tagType>::type;
+
+
+struct NoneValue//空值占位符
+{};
 
 
 template<NBT_TAG tagType = NBT_TAG::ENUM_END, typename DV = NoneValue, typename SS, typename ST>
