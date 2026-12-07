@@ -23,7 +23,7 @@ void ProcessEnchantments(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7Ta
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)//1.21.4及之前，附魔在二级Compound："levels"中
 	{
 		auto &cpdV7 = nodeV7TagVal.GetCompound();
-		TrySetHideFlag(cpdV7, cpdV6, HideFlag::ENCHANTMENTS);//尝试设置HideFlag
+		TrySetHideFlag(cpdV7, cpdV6TagData, HideFlag::ENCHANTMENTS);//尝试设置HideFlag
 
 		auto *pLevels = cpdV7.HasCompound(MU8STR("levels"));
 		if (pLevels == NULL)
