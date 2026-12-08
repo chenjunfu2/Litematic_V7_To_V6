@@ -104,8 +104,8 @@ requires
 	NBT_String_Helper::Is_NBT_String_Or_View<std::remove_cvref_t<SS>> &&
 	NBT_String_Helper::Is_NBT_String_Or_View<std::remove_cvref_t<ST>> &&
 	tagSourceType != tagTargetType &&
-	tagSourceType != NBT_TAG::ENUM_END &&
-	tagTargetType != NBT_TAG::ENUM_END &&
+	tagSourceType < NBT_TAG::ENUM_END &&
+	tagTargetType < NBT_TAG::ENUM_END &&
 	std::is_constructible_v<NBT_Type::TagToType_T<tagTargetType>, NBT_Type::TagToType_T<tagSourceType> &&> &&
 	(
 		std::is_same_v<std::remove_cvref_t<DV>, NoneValue> ||
@@ -155,7 +155,7 @@ requires
 			std::same_as<std::invoke_result_t<F, NBT_Node &, NBT_Node &>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
 		) ||
 		(
-			tagType != NBT_TAG::ENUM_END &&//短路求值保护NBT_Type::TagToType_T<tagType>中的requires，否则硬错误
+			tagType < NBT_TAG::ENUM_END &&//短路求值保护NBT_Type::TagToType_T<tagType>中的requires，否则硬错误
 			std::same_as<std::invoke_result_t<F, NBT_Type::TagToType_T<tagType> &, NBT_Node &>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
 		)
 	)
@@ -451,13 +451,27 @@ TypeList<> PopBackImpl(TypeList<Ts...>);
 
 template<typename... Ts>
 requires(sizeof...(Ts) > 0)
-auto EndImpl(TypeList<Ts...>) -> decltype((std::type_identity<Ts>{}, ...));
+auto EndImpl(TypeList<Ts...>) -> typename decltype((std::type_identity<Ts>{}, ...))::type;
 
 template<typename T>
 using TypeListPopBack = decltype(PopBackImpl(T{}));
 
 template<typename T>
-using TypeListEnd = typename decltype(EndImpl(T{}))::type;
+using TypeListEnd = decltype(EndImpl(T{}));
+
+template<typename T, typename... Ts>
+TypeList<Ts...> PopFrontImpl(TypeList<T, Ts...>);
+
+template<typename T>
+requires(T::TypeSize > 0)
+using TypeListPopFront = decltype(PopFrontImpl(T{}));
+
+template<typename T, typename... Ts>
+T FrontImpl(TypeList<T, Ts...>);
+
+template<typename T>
+requires(T::TypeSize > 0)
+using TypeListFront = decltype(FrontImpl(T{}));
 
 
 template<typename... Types>
@@ -565,10 +579,10 @@ requires
 	(std::is_same_v<In, NBT_Node> || NBT_Type::IsValidType_V<In>) &&
 	(sizeof...(Args) > 0 && std::is_same_v<LastType_T<Args...>, NBT_Type::Int>)//至少有一个，也就是末尾Int
 )
-struct ProcessTraits<R(*)(In &tagIn, NBT_Node &tagOut, Args...) noexcept(NE)>//普通函数指针
+struct ProcessTraits<R(*)(In &tagIn, Args...) noexcept(NE)>//普通函数指针
 {
 	using InType = In;
-	using ArgList = TypeListPopBack<TypeList<Args...>>;
+	using ArgList = TypeListPopBack<TypeList<Args...>>;//去除末尾Int
 	static constexpr NBT_TAG tag = TypeToTagSafe_V<In>;
 	static constexpr bool IsLegacy = std::is_void_v<R>;
 };
@@ -653,11 +667,71 @@ struct CapsArgListMatchImpl<TypeList<Args...>, TypeList<Caps...>>
 	: public std::bool_constant<(CapArgMatch<Args, Caps> && ...)>
 {};
 
-template<typename F, typename... Caps>
+template<typename T>
+struct IsUniqueCaps;
+
+template<typename... Caps>
+struct IsUniqueCaps<TypeList<Caps...>>
+	: public std::bool_constant<IsUniqueTypes<std::remove_cvref_t<typename Caps::Type>...>>
+{};
+
+
+template<typename ArgList, typename CapList>
 concept ArgsCapsMatch =
-ProcessFunc<F> &&
-CapsArgListMatchImpl<typename ProcessTraits<F>::ArgList, TypeList<Caps...>>::value &&
-IsUniqueTypes<std::remove_cvref_t<typename Caps::Type::Storage>...>;
+IsTypeList<ArgList> && IsTypeList<CapList> &&
+ArgList::TypeSize == CapList::TypeSize &&
+CapsArgListMatchImpl<ArgList, CapList>::value &&
+IsUniqueCaps<CapList>::value;
+
+//Transfer首个其余参数必须是NBT_Node&，去掉后才是Caps
+template<typename F>
+concept TransferFunc = ProcessFunc<F> &&
+ProcessTraits<F>::ArgList::TypeSize > 0 &&
+std::is_same_v<TypeListFront<typename ProcessTraits<F>::ArgList>, NBT_Node &>;
+
+template<TransferFunc F>
+using TransferCaps = TypeListPopFront<typename ProcessTraits<F>::ArgList>;
+
+//Inject默认无特殊参数
+template<ProcessFunc F>
+using InjectCaps = typename ProcessTraits<F>::ArgList;
+
+struct KeepRenamed//原值放到新key下
+{
+	static void Apply(const NBT_Type::String &strOld, NBT_Type::String::View strNew, NBT_Node &nodeMove, NBT_Type::Compound &cpdTarget)
+	{
+		cpdTarget.Put(strNew, std::move(nodeMove));
+	}
+};
+
+struct KeepOriginal//原值保留在原key下
+{
+	static void Apply(const NBT_Type::String &strOld, NBT_Type::String::View strNew, NBT_Node &nodeMove, NBT_Type::Compound &cpdTarget)
+	{
+		cpdTarget.Put(strOld, std::move(nodeMove));
+	}
+};
+
+struct Drop//丢弃
+{
+	static void Apply(const NBT_Type::String &strOld, NBT_Type::String::View strNew, NBT_Node &nodeMove, NBT_Type::Compound &cpdTarget)
+	{
+		return;
+	}
+};
+
+template<typename T>
+concept FallbackPolicy =
+requires(const NBT_Type::String &strOld, NBT_Type::String::View strNew, NBT_Node &nodeMove, NBT_Type::Compound &cpdTarget)
+{
+	{
+		T::Apply(strOld, strNew, nodeMove, cpdTarget)
+	} -> std::same_as<void>;
+};
+
+static_assert(FallbackPolicy<KeepRenamed>);
+static_assert(FallbackPolicy<KeepOriginal>);
+static_assert(FallbackPolicy<Drop>);
 
 
 template<ValidMappingContext Context>
@@ -672,8 +746,8 @@ public:
 	using ContextType = Context;
 
 protected:
-	template<auto Func, IsRW... Capacity>
-	static bool InvokeProcessFunc(NBT_Node &nodeV6Out, const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	template<auto Func, IsRW... Capacity, typename... Front>
+	static bool InvokeProcessFunc(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer, Front&... front)
 	{
 		using PT = ProcessTraits<decltype(Func)>;
 
@@ -694,55 +768,87 @@ protected:
 			}
 		};
 
-		auto Call = [&](auto &in) -> bool
+		[[nodiscard]] auto CallFunc = [&](auto &in) -> bool
 		{
 			if constexpr (PT::IsLegacy)
 			{
-				std::invoke(Func, in, nodeV6Out, ContextTypeSwitcher(Capacity{})..., iMcVer);
+				std::invoke(Func, in, front..., ContextTypeSwitcher(Capacity{})..., iMcVer);
 				return true;
 			}
 			else
 			{
-				return std::invoke(Func, in, nodeV6Out, ContextTypeSwitcher(Capacity{})..., iMcVer);
+				return std::invoke(Func, in, front..., ContextTypeSwitcher(Capacity{})..., iMcVer);
 			}
 		};
 
 		if constexpr (PT::tag == NBT_TAG::ENUM_END)
 		{
-			return Call(nodeV7Val);
+			return CallFunc(nodeV7Val);
 		}
 		else
 		{
-			return nodeV7Val.GetTag() == PT::tag && Call(nodeV7Val.Get<typename PT::InType>());//短路保护Get
+			return nodeV7Val.GetTag() == PT::tag && CallFunc(nodeV7Val.Get<typename PT::InType>());//短路保护Get
 		}
 	}
 
+	template<NBT_TAG tagFrom, NBT_TAG tagTo>
+	static bool CastFunc(NBT_Type::TagToType_T<tagFrom> &in, NBT_Node &out, const NBT_Type::Int iMcVer)
+	{
+		out.Set<NBT_Type::TagToType_T<tagTo>>(std::move(in));
+		return true;
+	}
+
 public:
-	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, bool FallbackAsNewKey = true, IsRW... Capacity>
+	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail = KeepRenamed, IsRW... Capacity>
 	requires
 	(
 		(IsInTypeList<typename Capacity::Type, TypeListMerge<typename Context::StoragedTypeList, TypeList<UseV6Parent, UseKeyV7>>> && ...) && //约束Capacity至少必须在Context或者是两个特定Tag中
-		ArgsCapsMatch<decltype(Func), Capacity...>
+		TransferFunc<decltype(Func)> && ArgsCapsMatch<TransferCaps<decltype(Func)>, TypeList<Capacity...>>
 	)
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		static constexpr auto strNewKey = RAWARR2STR(NewKey);
 		NBT_Node nodeV6Out;
-		if (InvokeProcessFunc<Func, Capacity...>(nodeV6Out, strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer))
+		if (InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer, nodeV6Out))
 		{
 			cpdV6Val.Put(strNewKey, std::move(nodeV6Out));
 		}
 		else
 		{
-			if constexpr (FallbackAsNewKey)
-			{
-				cpdV6Val.Put(strNewKey, std::move(nodeV7Val));
-			}
-			else
-			{
-				cpdV6Val.Put(strV7Key, std::move(nodeV7Val));
-			}
+			OnFail::Apply(strV7Key, strNewKey, nodeV7Val, cpdV6Val);
 		}
 	}
 
+	template<IsMU8StringArray auto NewKey, NBT_TAG tagFrom, NBT_TAG tagTo, FallbackPolicy OnFail = KeepRenamed>
+	requires
+	(
+		tagFrom != tagTo && tagFrom < NBT_TAG::ENUM_END && tagTo < NBT_TAG::ENUM_END &&
+		std::is_constructible_v<NBT_Type::TagToType_T<tagTo>, NBT_Type::TagToType_T<tagFrom> &&>
+	)
+	static void RenameCast(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		RenameTransfer<NewKey, &CastFunc<tagFrom, tagTo>, OnFail>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+	}
+
+	template<IsMU8StringArray auto NewKey>
+	static void RenameMove(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		static constexpr auto strNewKey = RAWARR2STR(NewKey);
+		cpdV6Val.Put(strNewKey, std::move(nodeV7Val));
+	}
+
+	template<ProcessFunc auto Func, FallbackPolicy OnFail = Drop, IsRW... Capacity>
+	requires
+	(
+		!std::same_as<OnFail, KeepRenamed> &&//不存在rename，总是空
+		(IsInTypeList<typename Capacity::Type, TypeListMerge<typename Context::StoragedTypeList, TypeList<UseV6Parent, UseKeyV7>>> && ...) &&
+		ArgsCapsMatch<InjectCaps<decltype(Func)>, TypeList<Capacity...>>
+	)
+	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		if (!Invoke<Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer))
+		{
+			OnFail::Apply(strV7Key, {}, nodeV7Val, cpdV6Val);
+		}
+	}
 };
