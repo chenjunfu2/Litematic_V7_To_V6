@@ -373,7 +373,6 @@ public://accessor
 	}
 
 	const auto &Value(void) const//r
-	requires(IsConst)
 	{
 		return value;
 	}
@@ -388,7 +387,7 @@ public:
 };
 
 static_assert(HasConstValue<ContextSolt<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
-static_assert(!HasConstValue<ContextSolt<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
+static_assert(HasConstValue<ContextSolt<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
 
 static_assert(!HasMutableValue<ContextSolt<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
 static_assert(HasMutableValue<ContextSolt<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
@@ -605,10 +604,10 @@ concept IsRW = IsRWImpl<T>::value;
 template<typename F>
 concept ProcessFunc = requires { typename ProcessTraits<F>::InType; };
 
-struct UseNodeV6 : public ContextSolt<NoneValue>
+struct UseV6Parent : public ContextSolt<NoneValue>
 {};
 
-struct UseKeyV7 : public ContextSolt<NoneValue>
+struct UseKeyV7 : public ContextSolt<const NoneValue>
 {};
 
 
@@ -623,7 +622,7 @@ struct ArgInfo
 template<typename Arg, typename Cap>
 concept CapArgMatch =
 IsRW<Cap> &&
-std::is_same_v<typename ArgInfo<Arg>::BareType, typename Cap::Type> &&
+std::is_same_v<typename ArgInfo<Arg>::BareType, std::remove_cvref_t<typename Cap::Type::Storage>> &&
 (
 	(Cap::IsR && ArgInfo<Arg>::IsConstRef) ||// R -> const X&
 	(Cap::IsW && ArgInfo<Arg>::IsLValueRef)// W -> X& or const X&
@@ -663,7 +662,7 @@ protected:
 		[[maybe_unused]] auto ContextTypeSwitcher =
 		[&]<IsRW T>(T) -> auto &
 		{
-			if constexpr (std::same_as<typename T::Type, UseNodeV6>)
+			if constexpr (std::same_as<typename T::Type, UseV6Parent>)
 			{
 				return cpdV6Val;
 			}
@@ -715,7 +714,7 @@ public:
 	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, bool FallbackAsNewKey = true, IsRW... Capacity>
 	requires
 	(
-		(IsInTypeList<typename Capacity::Type, TypeListMerge<typename Context::StoragedTypeList, TypeList<UseNodeV6, UseKeyV7>>> && ...) && //约束Capacity至少必须在Context或者是两个特定Tag中
+		(IsInTypeList<typename Capacity::Type, TypeListMerge<typename Context::StoragedTypeList, TypeList<UseV6Parent, UseKeyV7>>> && ...) && //约束Capacity至少必须在Context或者是两个特定Tag中
 		ArgsCapsMatch<decltype(Func), Capacity...>
 	)
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
