@@ -451,13 +451,13 @@ TypeList<> PopBackImpl(TypeList<Ts...>);
 
 template<typename... Ts>
 requires(sizeof...(Ts) > 0)
-auto EndImpl(TypeList<Ts...>) -> typename decltype((std::type_identity<Ts>{}, ...))::type;
+auto EndImpl(TypeList<Ts...>) -> decltype((std::type_identity<Ts>{}, ...));
 
 template<typename T>
 using TypeListPopBack = decltype(PopBackImpl(T{}));
 
 template<typename T>
-using TypeListEnd = decltype(EndImpl(T{}));
+using TypeListEnd = typename decltype(EndImpl(T{}))::type;
 
 template<typename T, typename... Ts>
 TypeList<Ts...> PopFrontImpl(TypeList<T, Ts...>);
@@ -467,11 +467,11 @@ requires(T::TypeSize > 0)
 using TypeListPopFront = decltype(PopFrontImpl(T{}));
 
 template<typename T, typename... Ts>
-T FrontImpl(TypeList<T, Ts...>);
+std::type_identity<T> FrontImpl(TypeList<T, Ts...>);
 
 template<typename T>
 requires(T::TypeSize > 0)
-using TypeListFront = decltype(FrontImpl(T{}));
+using TypeListFront = typename decltype(FrontImpl(T{}))::type;
 
 
 template<typename... Types>
@@ -733,7 +733,6 @@ static_assert(FallbackPolicy<KeepRenamed>);
 static_assert(FallbackPolicy<KeepOriginal>);
 static_assert(FallbackPolicy<Drop>);
 
-
 template<ValidMappingContext Context>
 class Rules
 {
@@ -746,6 +745,12 @@ public:
 	using ContextType = Context;
 
 protected:
+	template<typename Cap>
+	static constexpr bool CapAvailable = IsInTypeList<typename Cap::Type, TypeListMerge<typename Context::StoragedTypeList, TypeList<UseV6Parent, UseKeyV7>>>;
+
+	template<typename F>
+	using DefaultInjectFail = std::conditional_t<ProcessTraits<F>::IsLegacy && ProcessTraits<F>::tag == NBT_TAG::ENUM_END, Drop, KeepOriginal>;
+
 	template<auto Func, IsRW... Capacity, typename... Front>
 	static bool InvokeProcessFunc(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer, Front&... front)
 	{
@@ -768,7 +773,7 @@ protected:
 			}
 		};
 
-		[[nodiscard]] auto CallFunc = [&](auto &in) -> bool
+		auto CallFunc = [&](auto &in) -> bool
 		{
 			if constexpr (PT::IsLegacy)
 			{
@@ -802,7 +807,7 @@ public:
 	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail = KeepRenamed, IsRW... Capacity>
 	requires
 	(
-		(IsInTypeList<typename Capacity::Type, TypeListMerge<typename Context::StoragedTypeList, TypeList<UseV6Parent, UseKeyV7>>> && ...) && //约束Capacity至少必须在Context或者是两个特定Tag中
+		(CapAvailable<Capacity> && ...) && //约束Capacity至少必须在Context或者是两个特定Tag中
 		TransferFunc<decltype(Func)> && ArgsCapsMatch<TransferCaps<decltype(Func)>, TypeList<Capacity...>>
 	)
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
@@ -837,16 +842,16 @@ public:
 		cpdV6Val.Put(strNewKey, std::move(nodeV7Val));
 	}
 
-	template<ProcessFunc auto Func, FallbackPolicy OnFail = Drop, IsRW... Capacity>
+	template<ProcessFunc auto Func, FallbackPolicy OnFail = DefaultInjectFail<decltype(Func)>, IsRW... Capacity>
 	requires
 	(
 		!std::same_as<OnFail, KeepRenamed> &&//不存在rename，总是空
-		(IsInTypeList<typename Capacity::Type, TypeListMerge<typename Context::StoragedTypeList, TypeList<UseV6Parent, UseKeyV7>>> && ...) &&
+		(CapAvailable<Capacity> && ...) &&
 		ArgsCapsMatch<InjectCaps<decltype(Func)>, TypeList<Capacity...>>
 	)
 	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
-		if (!Invoke<Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer))
+		if (!InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer))
 		{
 			OnFail::Apply(strV7Key, {}, nodeV7Val, cpdV6Val);
 		}
