@@ -362,8 +362,10 @@ struct ContextSolt//用于context的槽位
 {
 public:
 	using Storage = T;
-	Storage value;
 	static constexpr bool IsConst = std::is_const_v<std::remove_reference_t<T>>;
+
+protected:
+	Storage value;
 
 public://accessor
 	auto &Value(void)//r/w
@@ -484,6 +486,12 @@ protected:
 	}
 
 public:
+	// 禁止拷贝与移动（构造、赋值）
+	MappingContext(const MappingContext &) = delete;
+	MappingContext(MappingContext &&) = delete;
+	MappingContext &operator=(const MappingContext &) = delete;
+	MappingContext &operator=(MappingContext &&) = delete;
+
 	template<typename... Args>
 	requires(std::is_constructible_v<StorageType, Args&&...>)
 	MappingContext(Args&&... args)
@@ -604,11 +612,18 @@ concept IsRW = IsRWImpl<T>::value;
 template<typename F>
 concept ProcessFunc = requires { typename ProcessTraits<F>::InType; };
 
-struct UseV6Parent : public ContextSolt<NoneValue>
-{};
+struct UseV6Parent//现场量，不在ctx中，仅用于约束验证
+{
+	using Storage = NBT_Type::Compound;
+	Storage &Value(void);
+	const Storage &Value(void) const;
+};
 
-struct UseKeyV7 : public ContextSolt<const NoneValue>
-{};
+struct UseKeyV7//现场量，不在ctx中，仅用于约束验证
+{
+	using Storage = const NBT_Type::String;
+	const NBT_Type::String &Value(void) const;
+};
 
 
 template<typename Arg>
@@ -639,7 +654,10 @@ struct CapsArgListMatchImpl<TypeList<Args...>, TypeList<Caps...>>
 {};
 
 template<typename F, typename... Caps>
-concept ArgsCapsMatch = ProcessFunc<F> && CapsArgListMatchImpl<typename ProcessTraits<F>::ArgList, TypeList<Caps...>>::value;
+concept ArgsCapsMatch =
+ProcessFunc<F> &&
+CapsArgListMatchImpl<typename ProcessTraits<F>::ArgList, TypeList<Caps...>>::value &&
+IsUniqueTypes<std::remove_cvref_t<typename Caps::Type::Storage>...>;
 
 
 template<ValidMappingContext Context>
@@ -676,37 +694,26 @@ protected:
 			}
 		};
 
-		if constexpr (PT::tag == NBT_TAG::ENUM_END)
+		auto Call = [&](auto &in) -> bool
 		{
 			if constexpr (PT::IsLegacy)
 			{
-				std::invoke(Func, nodeV7Val, nodeV6Out, ContextTypeSwitcher(Capacity{})..., iMcVer);
+				std::invoke(Func, in, nodeV6Out, ContextTypeSwitcher(Capacity{})..., iMcVer);
 				return true;
 			}
 			else
 			{
-				return std::invoke(Func, nodeV7Val, nodeV6Out, ContextTypeSwitcher(Capacity{})..., iMcVer);
+				return std::invoke(Func, in, nodeV6Out, ContextTypeSwitcher(Capacity{})..., iMcVer);
 			}
+		};
+
+		if constexpr (PT::tag == NBT_TAG::ENUM_END)
+		{
+			return Call(nodeV7Val);
 		}
 		else
 		{
-			if (nodeV7Val.GetTag() == PT::tag)
-			{
-				if constexpr (PT::IsLegacy)
-				{
-					std::invoke(Func, nodeV7Val.Get<typename PT::InType>(), nodeV6Out, ContextTypeSwitcher<Capacity>()..., iMcVer);
-					return true;
-				}
-				else
-				{
-					return std::invoke(Func, nodeV7Val.Get<typename PT::InType>(), nodeV6Out, ContextTypeSwitcher<Capacity>()..., iMcVer);
-				}
-			}
-			else
-			{
-				//fallback
-				return false;
-			}
+			return nodeV7Val.GetTag() == PT::tag && Call(nodeV7Val.Get<typename PT::InType>());//短路保护Get
 		}
 	}
 
@@ -720,9 +727,6 @@ public:
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		static constexpr auto strNewKey = RAWARR2STR(NewKey);
-
-		using PT = ProcessTraits<decltype(Func)>;
-
 		NBT_Node nodeV6Out;
 		if (InvokeProcessFunc<Func, Capacity...>(nodeV6Out, strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer))
 		{
