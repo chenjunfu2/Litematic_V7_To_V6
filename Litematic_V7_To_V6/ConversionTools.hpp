@@ -9,6 +9,7 @@
 #include <initializer_list>
 #include <tuple>
 #include <charconv>
+#include <array>
 
 #include <nbt_cpp/NBT_Node.hpp>
 
@@ -26,16 +27,21 @@ struct TagToTypeSafe<NBT_TAG::ENUM_END>
 };
 
 template<typename T>
-requires(NBT_Type::IsValidType_V<T>)
+requires(NBT_Type::IsValidType_V<T> || std::same_as<T, NBT_Node>)
 struct TypeToTagSafe
 {
-	static constexpr NBT_TAG value = NBT_Type::TypeTag_V<T>;
-};
-
-template<>
-struct TypeToTagSafe<NBT_Node>
-{
-	static constexpr NBT_TAG value = NBT_TAG::ENUM_END;
+	static constexpr NBT_TAG value =
+	[]
+	{
+		if constexpr (std::same_as<T, NBT_Node>)
+		{
+			return NBT_TAG::ENUM_END;
+		}
+		else
+		{
+			return NBT_Type::TypeTag_V<T>;
+		}	
+	}();
 };
 
 template<typename T>
@@ -341,7 +347,7 @@ template<IsMU8StringArray auto Key>
 struct CompoundCommit
 {
 	template<typename T, typename U>
-	void operator()(T &data, U &value)
+	void operator()(T &data, U &value) const
 	{
 		constexpr static auto strKey = RAWARR2STR(Key);
 		if (!value.Empty())
@@ -373,9 +379,9 @@ public://accessor
 	}
 
 public:
-	template<typename T>
+	template<typename D>
 	requires(!std::same_as<decltype(Func), NoneValue>)
-	void Commit(T &data)
+	void Commit(D &data)
 	{
 		std::invoke(Func, value, data);
 	}
@@ -434,7 +440,7 @@ auto PopBackImpl(TypeList<Ts...>, std::index_sequence<I...>)
 -> decltype((TypeList<>{} + ... + std::conditional_t<(I + 1 < sizeof...(Ts)), TypeList<Ts>, TypeList<>>{}));
 
 template<typename... Ts>
-requires(sizeof...(Ts) > 0)
+requires(sizeof...(Ts) > 1)
 auto PopBackImpl(TypeList<Ts...> l) -> decltype(PopBackImpl(l, std::index_sequence_for<Ts...>{}));
 
 
@@ -467,7 +473,7 @@ protected:
 	template<typename T, typename D>
 	static auto TryCommit(T &val, D &data)
 	{
-		if constexpr (requires{val.Commit(data)})//has commit
+		if constexpr (requires{ val.Commit(data); })//has commit
 		{
 			return val.Commit(data);
 		}
@@ -501,7 +507,7 @@ public:
 	void Commit(T &data)
 	{
 		std::apply(
-			[this](auto&... vals) -> void
+			[&](auto&... vals) -> void
 			{
 				(TryCommit(vals, data), ...);
 			},
@@ -650,16 +656,16 @@ public:
 
 protected:
 	template<auto Func, IsRW... Capacity>
-	static bool InvokeProcessFunc(NBT_Node &nodeV6Out, const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Node &nodeV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	static bool InvokeProcessFunc(NBT_Node &nodeV6Out, const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		using PT = ProcessTraits<decltype(Func)>;
 
 		[[maybe_unused]] auto ContextTypeSwitcher =
-		[&]<IsRW T>(void) -> auto &
+		[&]<IsRW T>(T) -> auto &
 		{
 			if constexpr (std::same_as<typename T::Type, UseNodeV6>)
 			{
-				return nodeV6Val;
+				return cpdV6Val;
 			}
 			else if constexpr (std::same_as<typename T::Type, UseKeyV7>)
 			{
@@ -667,7 +673,7 @@ protected:
 			}
 			else
 			{
-				return ctx.Value<typename T::Type>();
+				return ctx.template Value<typename T::Type>();
 			}
 		};
 
@@ -675,12 +681,12 @@ protected:
 		{
 			if constexpr (PT::IsLegacy)
 			{
-				std::invoke(Func, nodeV7Val, nodeV6Out, ContextTypeSwitcher<Capacity>()..., iMcVer);
+				std::invoke(Func, nodeV7Val, nodeV6Out, ContextTypeSwitcher(Capacity{})..., iMcVer);
 				return true;
 			}
 			else
 			{
-				return std::invoke(Func, nodeV7Val, nodeV6Out, ContextTypeSwitcher<Capacity>()..., iMcVer);
+				return std::invoke(Func, nodeV7Val, nodeV6Out, ContextTypeSwitcher(Capacity{})..., iMcVer);
 			}
 		}
 		else
@@ -712,14 +718,14 @@ public:
 		(IsInTypeList<typename Capacity::Type, TypeListMerge<typename Context::StoragedTypeList, TypeList<UseNodeV6, UseKeyV7>>> && ...) && //约束Capacity至少必须在Context或者是两个特定Tag中
 		ArgsCapsMatch<decltype(Func), Capacity...>
 	)
-	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Node &nodeV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		static constexpr auto strNewKey = RAWARR2STR(NewKey);
 
 		using PT = ProcessTraits<decltype(Func)>;
 
 		NBT_Node nodeV6Out;
-		if (InvokeProcessFunc<Func, Capacity...>(strNewKey, nodeV6Out, strV7Key, nodeV7Val, nodeV6Val, ctx, iMcVer))
+		if (InvokeProcessFunc<Func, Capacity...>(nodeV6Out, strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer))
 		{
 			cpdV6Val.Put(strNewKey, std::move(nodeV6Out));
 		}
