@@ -551,14 +551,14 @@ struct ProcessTraits<R(C:: *)(Args...) noexcept(NE)>//类成员函数no const
 	: public ProcessTraits<R(*)(Args...)>//类成员转函数指针
 {};
 
-template<typename R, typename In, typename... Args>
+template<typename R, typename In, typename... Args, bool NE>
 requires
 (
 	(std::is_void_v<R> || std::is_same_v<R, bool>) &&
 	(std::is_same_v<In, NBT_Node> || NBT_Type::IsValidType_V<In>) &&
 	(sizeof...(Args) > 0 && std::is_same_v<LastType_T<Args...>, NBT_Type::Int>)//至少有一个，也就是末尾Int
 )
-struct ProcessTraits<R(*)(In &tagIn, NBT_Node &tagOut, Args...)>//普通函数指针
+struct ProcessTraits<R(*)(In &tagIn, NBT_Node &tagOut, Args...) noexcept(NE)>//普通函数指针
 {
 	using InType = In;
 	using ArgList = TypeListPopBack<TypeList<Args...>>;
@@ -622,7 +622,7 @@ struct ArgInfo
 
 template<typename Arg, typename Cap>
 concept CapArgMatch =
-IsRW<typename Cap::Type> &&
+IsRW<Cap> &&
 std::is_same_v<typename ArgInfo<Arg>::BareType, typename Cap::Type> &&
 (
 	(Cap::IsR && ArgInfo<Arg>::IsConstRef) ||// R -> const X&
