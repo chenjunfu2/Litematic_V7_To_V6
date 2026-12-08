@@ -307,17 +307,13 @@ static_assert(!IsUniqueTypes<int, bool, int>);
 static_assert(!IsUniqueTypes<bool, bool, int>);
 static_assert(!IsUniqueTypes<int, int>);
 
-template<typename T, typename... Ts>
-concept IsInTypeList = (std::is_same_v<T, Ts> && ...);
-
 template <typename T>
-concept HasConstValue = requires(const T & t)
+concept HasConstValue = requires(const T &t)
 {
 	{
 		t.Value()
 	};
 	requires
-	!std::is_reference_v<decltype(t.Value())> ||
 	(
 		std::is_lvalue_reference_v<decltype(t.Value())> &&
 		std::is_const_v<std::remove_reference_t<decltype(t.Value())>>
@@ -339,61 +335,131 @@ requires(T &t)
 };
 
 template<typename T>
-concept IsStorageType = HasConstValue<T> || HasMutableValue<T>;
+concept IsStorageSlotType = HasConstValue<T> || HasMutableValue<T>;
 
-template<HasConstValue T>
-struct I
+template<IsMU8StringArray auto Key>
+struct CompoundCommit
 {
-	using Type = T;
+	template<typename T, typename U>
+	void operator()(T &data, U &value)
+	{
+		constexpr static auto strKey = RAWARR2STR(Key);
+		if (!value.Empty())
+		{
+			data.Put(strKey, std::move(value));
+		}
+	}
 };
 
-template<HasMutableValue T>
-struct O
-{
-	using Type = T;
-};
-
-template<typename T>
-requires(HasConstValue<T> &&HasMutableValue<T>)
-struct IO
-{
-	using Type = T;
-};
-
-
-struct StorageTypeExample
+template<typename T, auto Func = NoneValue{}>
+struct ContextSolt//用于context的槽位
 {
 public:
-	int val;
+	using Storage = T;
+	Storage value;
+	static constexpr bool IsConst = std::is_const_v<std::remove_reference_t<T>>;
 
 public://accessor
 	auto &Value(void)//r/w
+	requires(!IsConst)
 	{
-		return val;
+		return value;
 	}
 
 	const auto &Value(void) const//r
+	requires(IsConst)
 	{
-		return val;
+		return value;
 	}
 
 public:
 	template<typename T>
+	requires(!std::same_as<decltype(Func), NoneValue>)
 	void Commit(T &data)
 	{
-		data.Put("val", val);
+		std::invoke(Func, value, data);
 	}
-
 };
 
-static_assert(IsStorageType<StorageTypeExample>);
+static_assert(HasConstValue<ContextSolt<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
+static_assert(!HasConstValue<ContextSolt<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
+
+static_assert(!HasMutableValue<ContextSolt<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
+static_assert(HasMutableValue<ContextSolt<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
+
+template<typename... Ts>
+struct TypeList
+{
+	static constexpr size_t TypeSize = sizeof...(Ts);
+};
+
+template<typename T, typename TList>
+struct IsInTypeListImpl
+{
+	static constexpr bool value = false;
+};
+
+template<typename T, typename... Ts>
+struct IsInTypeListImpl<T, TypeList<Ts...>>
+{
+	static constexpr bool value = (std::same_as<T, Ts> || ...);
+};
+
+template<typename T, typename TList>
+concept IsInTypeList = IsInTypeListImpl<T, TList>::value;
+
+
+template<typename T>
+struct IsTypeListImpl : public std::false_type
+{};
+
+template<typename... Ts>
+struct IsTypeListImpl<TypeList<Ts...>> : public std::true_type
+{};
+
+template<typename T>
+concept IsTypeList = IsTypeListImpl<T>::value;
+
+template<typename... A, typename... B>
+TypeList<A..., B...> operator+(TypeList<A...>, TypeList<B...>);
+
+template<IsTypeList TL, IsTypeList TR>
+using TypeListMerge = decltype(TL{} + TR{});
+
+template<IsTypeList... Ls>
+using TypeListConcat = decltype((TypeList<>{} + ... + Ls{}));
+
+template<typename... Ts, std::size_t... I>
+auto PopBackImpl(TypeList<Ts...>, std::index_sequence<I...>)
+-> decltype((TypeList<>{} + ... + std::conditional_t<(I + 1 < sizeof...(Ts)), TypeList<Ts>, TypeList<>>{}));
+
+template<typename... Ts>
+requires(sizeof...(Ts) > 0)
+auto PopBackImpl(TypeList<Ts...> l) -> decltype(PopBackImpl(l, std::index_sequence_for<Ts...>{}));
+
+
+template<typename... Ts>
+requires(sizeof...(Ts) == 0 || sizeof...(Ts) == 1)
+TypeList<> PopBackImpl(TypeList<Ts...>);
+
+template<typename... Ts>
+requires(sizeof...(Ts) > 0)
+auto EndImpl(TypeList<Ts...>) -> decltype((std::type_identity<Ts>{}, ...));
+
+template<typename T>
+using TypeListPopBack = decltype(PopBackImpl(T{}));
+
+template<typename T>
+using TypeListEnd = typename decltype(EndImpl(T{}))::type;
+
 
 template<typename... Types>
-requires IsUniqueTypes<Types...> && (IsStorageType<Types> && ...)
+requires(IsUniqueTypes<Types...> && (IsStorageSlotType<Types> && ...))
 class MappingContext
 {
 public:
 	using StorageType = std::tuple<Types...>;
+	using StoragedTypeList = TypeList<Types...>;
 
 protected:
 	StorageType storage;
@@ -420,7 +486,7 @@ public:
 	{}
 
 	template<typename T>
-	requires IsInTypeList<T, Types...>
+	requires IsInTypeList<T, StoragedTypeList>
 	auto &Value(void)
 	{
 		return std::get<T>(storage).Value();
@@ -444,27 +510,215 @@ public:
 	}
 };
 
+template <typename T>
+struct ValidMappingContextImpl : public std::false_type
+{};
 
+template <typename... Ts>
+requires(IsUniqueTypes<Ts...> && (IsStorageSlotType<Ts> && ...))
+struct ValidMappingContextImpl<MappingContext<Ts...>> : public std::true_type
+{};
+
+template <typename T>
+concept ValidMappingContext = ValidMappingContextImpl<T>::value;
+
+template <typename... Args>
+requires(sizeof...(Args) > 0)
+using LastType_T = typename decltype((std::type_identity<Args>{}, ...))::type;
 
 template<typename F>
-struct ProcTraits : public ProcTraits<decltype(&F::operator())>//非泛型lambda转类成员
+struct ProcessTraits;
+
+template<typename F>
+requires(requires(F f) { &F::operator(); })
+struct ProcessTraits<F>
+	: public ProcessTraits<decltype(&F::operator())>//非泛型lambda转类成员
 {};
 
-template<typename C, typename R, typename In, typename... Caps>
-struct ProcTraits<R(C:: *)(In &, NBT_Node &, Caps...) const> : public ProcTraits<R(*)(In &, NBT_Node &, Caps...)>//类成员函数const
+template<typename C, typename R, typename... Args, bool NE>
+struct ProcessTraits<R(C:: *)(Args...) const noexcept(NE)>//类成员函数const
+	: public ProcessTraits<R(*)(Args...)>//类成员转函数指针
 {};
 
-template<typename C, typename R, typename In, typename... Caps>
-struct ProcTraits<R(C:: *)(In &, NBT_Node &, Caps...)> : public ProcTraits<R(*)(In &, NBT_Node &, Caps...)>//类成员函数no const
+template<typename C, typename R, typename... Args, bool NE>
+struct ProcessTraits<R(C:: *)(Args...) noexcept(NE)>//类成员函数no const
+	: public ProcessTraits<R(*)(Args...)>//类成员转函数指针
 {};
 
-template<typename R, typename In, typename... Caps>
-struct ProcTraits<R(*)(In &tagIn, NBT_Node &tagOut, Caps...)>//普通指针
+template<typename R, typename In, typename... Args>
+requires
+(
+	(std::is_void_v<R> || std::is_same_v<R, bool>) &&
+	(std::is_same_v<In, NBT_Node> || NBT_Type::IsValidType_V<In>) &&
+	(sizeof...(Args) > 0 && std::is_same_v<LastType_T<Args...>, NBT_Type::Int>)//至少有一个，也就是末尾Int
+)
+struct ProcessTraits<R(*)(In &tagIn, NBT_Node &tagOut, Args...)>//普通函数指针
 {
-	using In_T = In;
-	using Caps_T = std::tuple<Caps...>;
+	using InType = In;
+	using ArgList = TypeListPopBack<TypeList<Args...>>;
 	static constexpr NBT_TAG tag = TypeToTagSafe_V<In>;
-	static constexpr bool bLegacy = std::is_void_v<R>;
+	static constexpr bool IsLegacy = std::is_void_v<R>;
 };
 
+template<HasConstValue T>
+requires(std::is_same_v<std::remove_cvref_t<T>, T>)
+struct R
+{
+	using Type = T;
+	static constexpr bool IsR = true;
+	static constexpr bool IsW = false;
+};
 
+template<HasMutableValue T>
+requires(std::is_same_v<std::remove_cvref_t<T>, T>)
+struct W
+{
+	using Type = T;
+	static constexpr bool IsR = false;
+	static constexpr bool IsW = true;
+};
+
+template<typename T>
+requires(std::is_same_v<std::remove_cvref_t<T>, T>)
+struct IsRWImpl : public std::false_type
+{};
+
+template<HasConstValue T>
+requires(std::is_same_v<std::remove_cvref_t<T>, T>)
+struct IsRWImpl<R<T>> : public std::true_type
+{};
+
+template<HasMutableValue T>
+requires(std::is_same_v<std::remove_cvref_t<T>, T>)
+struct IsRWImpl<W<T>> : public std::true_type
+{};
+
+template<typename T>
+concept IsRW = IsRWImpl<T>::value;
+
+template<typename F>
+concept ProcessFunc = requires { typename ProcessTraits<F>::InType; };
+
+struct UseNodeV6 : public ContextSolt<NoneValue>
+{};
+
+struct UseKeyV7 : public ContextSolt<NoneValue>
+{};
+
+
+template<typename Arg>
+struct ArgInfo
+{
+	using BareType = std::remove_cvref_t<Arg>;
+	static constexpr bool IsLValueRef = std::is_lvalue_reference_v<Arg>;
+	static constexpr bool IsConstRef = IsLValueRef && std::is_const_v<std::remove_reference_t<Arg>>;
+};
+
+template<typename Arg, typename Cap>
+concept CapArgMatch =
+IsRW<typename Cap::Type> &&
+std::is_same_v<typename ArgInfo<Arg>::BareType, typename Cap::Type> &&
+(
+	(Cap::IsR && ArgInfo<Arg>::IsConstRef) ||// R -> const X&
+	(Cap::IsW && ArgInfo<Arg>::IsLValueRef)// W -> X& or const X&
+);
+
+template<typename ArgsList, typename CapsList>
+struct CapsArgListMatchImpl : public std::false_type
+{};
+
+template<typename... Args, typename... Caps>
+requires(sizeof...(Args) == sizeof...(Caps))
+struct CapsArgListMatchImpl<TypeList<Args...>, TypeList<Caps...>>
+	: public std::bool_constant<(CapArgMatch<Args, Caps> && ...)>
+{};
+
+template<typename F, typename... Caps>
+concept ArgsCapsMatch = ProcessFunc<F> && CapsArgListMatchImpl<typename ProcessTraits<F>::ArgList, TypeList<Caps...>>::value;
+
+
+template<ValidMappingContext Context>
+class Rules
+{
+	Rules(void) = delete;
+	~Rules(void) = delete;
+
+public:
+	using FuncType = void(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer);
+	using FuncPointer = FuncType *;
+	using ContextType = Context;
+
+protected:
+	template<auto Func, IsRW... Capacity>
+	static auto InvokeProcessFunc(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, const NBT_Type::String::View &strNewKey, NBT_Node &nodeV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		using PT = ProcessTraits<decltype(Func)>;
+
+		auto ContextTypeSwitcher =
+		[&]<IsRW T>(void) -> auto &
+		{
+			if constexpr (std::same_as<typename T::Type, UseNodeV6>)
+			{
+				return nodeV6Val;
+			}
+			else if constexpr (std::same_as<typename T::Type, UseKeyV7>)
+			{
+				return strV7Key;
+			}
+			else
+			{
+				return ctx.Value<typename T::Type>();
+			}
+		};
+
+		TypeToTagSafe_V<PT::>
+
+		return std::invoke(Func, ContextTypeSwitcher<Capacity>()...);
+	}
+
+
+public:
+	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, bool FallbackAsNewKey = true, IsRW... Capacity>
+	requires
+	(
+		(IsInTypeList<typename Capacity::Type, TypeListMerge<typename Context::StoragedTypeList, TypeList<UseNodeV6, UseKeyV7>>> && ...) && //约束Capacity至少必须在Context或者是两个特定Tag中
+		ArgsCapsMatch<decltype(Func), Capacity...>
+	)
+	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Node &nodeV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		static constexpr auto strNewKey = RAWARR2STR(NewKey);
+
+		using PT = ProcessTraits<decltype(Func)>;
+
+		if constexpr (PT::IsLegacy)
+		{
+
+		}
+		else
+		{
+
+		}
+
+		NBT_Node tmp;
+		if (std::invoke(Func, nodeV7Val, nodeV6, ctx))
+		{
+			cpdV6Val.Put(strNewKey, std::move(nodeV6));
+			return;
+		}
+		else
+		{
+			if constexpr (FallbackAsNewKey)
+			{
+				cpdV6Val.Put(strNewKey, std::move(nodeV7Val));
+			}
+			else
+			{
+				cpdV6Val.Put(strV7Key, std::move(nodeV7Val));
+			}
+		}
+	}
+
+
+
+
+};
