@@ -228,7 +228,7 @@ concept IsStdArray = IsStdArrayImpl<std::remove_cvref_t<T>>::value;
 template<typename SL>
 concept IsMU8StringArray = IsStdArray<SL> && std::same_as<typename std::remove_cvref_t<SL>::value_type, MUTF8_Char_Type>;
 
-template<typename Map, typename Context, typename In, typename Out>
+template<typename Map, typename Context, typename In = NBT_Type::Compound, typename Out = NBT_Type::Compound>
 class TagMappingImpl
 {
 public:
@@ -242,7 +242,7 @@ public:
 	using MapValType = MapType::mapped_type;
 
 protected:
-	Map mapTagProcessing;
+	const Map mapTagProcessing;
 
 public:
 	TagMappingImpl(std::initializer_list<MapEntryType> initlist)
@@ -255,31 +255,31 @@ public:
 		: mapTagProcessing(std::forward<Args>(args)...)
 	{}
 
-	template<typename F>
-	auto Before(F &&f)
+	template<typename F = NoneValue>//f: 提交前执行
+	void DoMapping(InType &in, OutType &out, ContextType &ctx, const NBT_Type::Int iMcVer, F &&f = {}) const
 	{
-		return std::invoke(std::forward<F>(f), mapTagProcessing);
+		for (auto &[strV7Key, nodeV7Val] : in)
+		{
+			auto itFind = mapTagProcessing.find(strV7Key);
+			if (itFind == mapTagProcessing.end())
+			{
+				out.Put(strV7Key, std::move(nodeV7Val));//未注册：原样移动
+				continue;
+			}
+			std::invoke(itFind->second, strV7Key, nodeV7Val, out, ctx, iMcVer);//注册，处理
+		}
+
+		if constexpr (!std::same_as<F, NoneValue>)
+		{
+			std::invoke(std::forward<F>(f), mapTagProcessing, in, out, ctx, iMcVer);//在提交之前执行
+		}
+		
+		ctx.Commit(out);//槽位的产物提交
 	}
-
-	template<typename F>
-	auto After(F &&f)
-	{
-		return std::invoke(std::forward<F>(f), mapTagProcessing);
-	}
-
-	void DoMapping(InType &in, OutType &out, ContextType &ctx)
-	{
-		//TODO
-
-
-
-	}
-
-
 };
 
 
-template<typename K, typename V, typename Ctx, typename I, typename O>
+template<typename K, typename V, typename Ctx, typename I = NBT_Type::Compound, typename O = NBT_Type::Compound>
 class TagMapping : public TagMappingImpl<std::unordered_map<K, V>, Ctx, I, O>
 {
 	using Base = TagMappingImpl<std::unordered_map<K, V>, Ctx, I, O>;
@@ -776,6 +776,9 @@ static_assert(FallbackPolicy<KeepRenamed>);
 static_assert(FallbackPolicy<KeepOriginal>);
 static_assert(FallbackPolicy<Drop>);
 
+template<typename T, typename S>
+concept IsDest = IsRW<T, S> && std::same_as<RWRetType<T, S>, NBT_Type::Compound &>;
+
 template<ValidMappingContext Context>
 class Rules
 {
@@ -833,6 +836,32 @@ protected:
 	}
 
 public:
+	template<typename Dest, FuncPointer Inner>
+	requires(IsDest<Dest, Site> && Inner != nullptr)
+	static void Into(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		Site site{ ctx, cpdV6Val, strV7Key };
+		Inner(strV7Key, nodeV7Val, Dest::Value(site), ctx, iMcVer);
+	}
+
+	template<IsMU8StringArray auto NewKey>
+	static void RenameMove(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		static constexpr auto strNewKey = RAWARR2STR(NewKey);
+		cpdV6Val.Put(strNewKey, std::move(nodeV7Val));
+	}
+
+	template<IsMU8StringArray auto NewKey, NBT_TAG tagFrom, NBT_TAG tagTo, FallbackPolicy OnFail = KeepRenamed>
+	requires
+	(
+		tagFrom != tagTo && tagFrom < NBT_TAG::ENUM_END && tagTo < NBT_TAG::ENUM_END &&
+		std::is_constructible_v<NBT_Type::TagToType_T<tagTo>, NBT_Type::TagToType_T<tagFrom> &&>
+	)
+	static void RenameCast(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		RenameTransfer<NewKey, &CastFunc<tagFrom, tagTo>, OnFail>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+	}
+
 	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail = KeepRenamed, IsRW<Site>... Capacity>
 	requires
 	(
@@ -851,24 +880,6 @@ public:
 		{
 			OnFail::Apply(strV7Key, strNewKey, nodeV7Val, cpdV6Val);
 		}
-	}
-
-	template<IsMU8StringArray auto NewKey, NBT_TAG tagFrom, NBT_TAG tagTo, FallbackPolicy OnFail = KeepRenamed>
-	requires
-	(
-		tagFrom != tagTo && tagFrom < NBT_TAG::ENUM_END && tagTo < NBT_TAG::ENUM_END &&
-		std::is_constructible_v<NBT_Type::TagToType_T<tagTo>, NBT_Type::TagToType_T<tagFrom> &&>
-	)
-	static void RenameCast(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
-	{
-		RenameTransfer<NewKey, &CastFunc<tagFrom, tagTo>, OnFail>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
-	}
-
-	template<IsMU8StringArray auto NewKey>
-	static void RenameMove(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
-	{
-		static constexpr auto strNewKey = RAWARR2STR(NewKey);
-		cpdV6Val.Put(strNewKey, std::move(nodeV7Val));
 	}
 
 	template<ProcessFunc auto Func, IsRW<Site>... Capacity>
