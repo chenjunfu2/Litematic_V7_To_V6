@@ -501,31 +501,31 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 	const static EntityMapping mapProcess =
 	{
 		{ MU8STR("custom_name"),		&R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },
-		//{ MU8STR("CustomName"),			&R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },
+		{ MU8STR("CustomName"),			&R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },
 
-		//{ MU8STR("has_egg"),			&R::RenameMove<MU8RAW("HasEgg")> },
-		//{ MU8STR("life_ticks"),			&R::RenameMove<MU8RAW("LifeTicks")> },
-		//{ MU8STR("size"),				&R::RenameMove<MU8RAW("Size")> },
-		//{ MU8STR("fall_distance"),		&R::RenameMove<MU8RAW("FallDistance")> },
-		//
-		//{ MU8STR("anchor_pos"),			&R::Legacy<ProcessBlockPosExternal<MU8RAW("A")>> },
-		//{ MU8STR("block_pos"),			&R::Legacy<ProcessBlockPosExternal<MU8RAW("Tile")>> },
-		//{ MU8STR("bound_pos"),			&R::Legacy<ProcessBlockPosExternal<MU8RAW("Bound")>> },
-		//{ MU8STR("home_pos"),			&R::Legacy<ProcessBlockPosExternal<MU8RAW("HomePos")>> },
-		//{ MU8STR("sleeping_pos"),		&R::Legacy<ProcessBlockPosExternal<MU8RAW("Sleeping")>> },
-		//
-		//{ MU8STR("flower_pos"),			&R::RenameTransfer<MU8RAW("FlowerPos"),	ProcessBlockPos> },
-		//{ MU8STR("hive_pos"),			&R::RenameTransfer<MU8RAW("HivePos"),	ProcessBlockPos> },
-		//{ MU8STR("Item"),				&R::RenameTransfer<MU8RAW("Item"),		ProcessSingleItem> },
-		//{ MU8STR("Items"),				&R::RenameTransfer<MU8RAW("Items"),		ProcessItems> },
-		//
-		//{ MU8STR("ArmorItems"),			&R::RenameTransfer<MU8RAW("ArmorItems"),ProcessEntityItems<4>> },
-		//{ MU8STR("HandItems"),			&R::RenameTransfer<MU8RAW("HandItems"),	ProcessEntityItems<2>> },
-		//{ MU8STR("Inventory"),			&R::RenameTransfer<MU8RAW("Inventory"),	ProcessEntityItems<1>> },
-		//
-		//{ MU8STR("attributes"),			&R::Legacy<ProcessAttributes> },
-		//{ MU8STR("equipment"),			&R::Legacy<ProcessEntityEquipment> },
-		//{ MU8STR("drop_chances"),		&R::Legacy<ProcessEntityDropChances> },
+		{ MU8STR("has_egg"),			&R::RenameMove<MU8RAW("HasEgg")> },
+		{ MU8STR("life_ticks"),			&R::RenameMove<MU8RAW("LifeTicks")> },
+		{ MU8STR("size"),				&R::RenameMove<MU8RAW("Size")> },
+		{ MU8STR("fall_distance"),		&R::RenameMove<MU8RAW("FallDistance")> },
+		
+		{ MU8STR("anchor_pos"),			&R::Legacy<ProcessBlockPosExternal<MU8RAW("A")>> },
+		{ MU8STR("block_pos"),			&R::Legacy<ProcessBlockPosExternal<MU8RAW("Tile")>> },
+		{ MU8STR("bound_pos"),			&R::Legacy<ProcessBlockPosExternal<MU8RAW("Bound")>> },
+		{ MU8STR("home_pos"),			&R::Legacy<ProcessBlockPosExternal<MU8RAW("HomePos")>> },
+		{ MU8STR("sleeping_pos"),		&R::Legacy<ProcessBlockPosExternal<MU8RAW("Sleeping")>> },
+		
+		{ MU8STR("flower_pos"),			&R::RenameTransfer<MU8RAW("FlowerPos"),	ProcessBlockPos> },
+		{ MU8STR("hive_pos"),			&R::RenameTransfer<MU8RAW("HivePos"),	ProcessBlockPos> },
+		{ MU8STR("Item"),				&R::RenameTransfer<MU8RAW("Item"),		ProcessSingleItem> },
+		{ MU8STR("Items"),				&R::RenameTransfer<MU8RAW("Items"),		ProcessItems> },
+		
+		{ MU8STR("ArmorItems"),			&R::RenameTransfer<MU8RAW("ArmorItems"),ProcessEntityItems<4>> },
+		{ MU8STR("HandItems"),			&R::RenameTransfer<MU8RAW("HandItems"),	ProcessEntityItems<2>> },
+		{ MU8STR("Inventory"),			&R::RenameTransfer<MU8RAW("Inventory"),	ProcessEntityItems<1>> },
+		
+		{ MU8STR("attributes"),			&R::Legacy<ProcessAttributes> },
+		{ MU8STR("equipment"),			&R::Legacy<ProcessEntityEquipment> },
+		{ MU8STR("drop_chances"),		&R::Legacy<ProcessEntityDropChances> },
 	};
 
 	//首先处理id：先移入V6，业务函数需要时通过 RV6Parent 读取

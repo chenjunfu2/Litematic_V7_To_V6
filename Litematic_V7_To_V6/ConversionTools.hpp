@@ -793,6 +793,13 @@ static_assert(FallbackPolicy<Drop>);
 template<typename T, typename S>
 concept IsDest = IsRW<T, S> && std::same_as<RWRetType<T, S>, NBT_Type::Compound &>;
 
+template<auto F>//func f
+#ifdef _MSC_VER
+using FuncType_T = std::decay_t<decltype(F)>;
+#else
+using FuncType_T = decltype(F);
+#endif
+
 template<ValidMappingContext Context>
 class Rules
 {
@@ -815,7 +822,7 @@ protected:
 	template<auto Func, IsRW<Site>... Capacity, typename... Front>
 	static bool InvokeProcessFunc(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer, Front&... front)
 	{
-		using PT = ProcessTraits<decltype(Func)>;
+		using PT = ProcessTraits<FuncType_T<Func>>;
 
 		Site site{ ctx, cpdV6Val, strV7Key };
 
@@ -880,7 +887,7 @@ public:
 	requires
 	(
 		!std::same_as<Capacity, WV6Parent> &&//禁止写入parent，使用Capacity或注入，而不是Transfer
-		TransferFunc<decltype(Func)> && ArgsCapsMatch<TransferCaps<decltype(Func)>, TypeList<Capacity...>, Site>
+		TransferFunc<FuncType_T<Func>> && ArgsCapsMatch<TransferCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site>
 	)
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
@@ -899,8 +906,8 @@ public:
 	template<ProcessFunc auto Func, IsRW<Site>... Capacity>
 	requires
 	(
-		ArgsCapsMatch<InjectCaps<decltype(Func)>, TypeList<Capacity...>, Site> &&
-		ProcessTraits<decltype(Func)>::IsLegacy && ProcessTraits<decltype(Func)>::tag == NBT_TAG::ENUM_END
+		ArgsCapsMatch<InjectCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site> &&
+		ProcessTraits<FuncType_T<Func>>::IsLegacy && ProcessTraits<FuncType_T<Func>>::tag == NBT_TAG::ENUM_END
 	)
 	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
