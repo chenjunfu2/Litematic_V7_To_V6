@@ -9,9 +9,11 @@
 #include <initializer_list>
 #include <tuple>
 #include <charconv>
+#include <system_error>
 #include <array>
 
 #include <nbt_cpp/NBT_Node.hpp>
+#include <util/MyAssert.hpp>
 
 template<NBT_TAG tagType>
 requires(tagType <= NBT_TAG::ENUM_END)
@@ -63,7 +65,7 @@ requires
 	NBT_String_Helper::Is_NBT_String_Or_View<std::remove_cvref_t<SS>> &&
 	NBT_String_Helper::Is_NBT_String_Or_View<std::remove_cvref_t<ST>> &&
 	(
-		std::is_same_v<std::remove_cvref_t<DV>, NoneValue> ||
+		std::same_as<std::remove_cvref_t<DV>, NoneValue> ||
 		std::is_constructible_v<TagToTypeSafe_T<tagType>, DV>//如果NoneValue，那么前面短路，否则tagType是END，那么测试NBT_NODE，否则按类型要求测试
 	)
 )
@@ -108,7 +110,7 @@ requires
 	tagTargetType < NBT_TAG::ENUM_END &&
 	std::is_constructible_v<NBT_Type::TagToType_T<tagTargetType>, NBT_Type::TagToType_T<tagSourceType> &&> &&
 	(
-		std::is_same_v<std::remove_cvref_t<DV>, NoneValue> ||
+		std::same_as<std::remove_cvref_t<DV>, NoneValue> ||
 		std::is_constructible_v<NBT_Type::TagToType_T<tagTargetType>, DV>
 	)
 )
@@ -258,6 +260,8 @@ public:
 	template<typename F = NoneValue>//f: 提交前执行
 	void DoMapping(InType &in, OutType &out, ContextType &ctx, const NBT_Type::Int iMcVer, F &&f = {}) const
 	{
+		MyAssert(std::addressof(in) != std::addressof(out), "in same as out");
+
 		for (auto &[strV7Key, nodeV7Val] : in)
 		{
 			auto itFind = mapTagProcessing.find(strV7Key);
@@ -596,9 +600,9 @@ struct ProcessTraits<R(*)(Args...) noexcept> : public ProcessTraits<R(*)(Args...
 template<typename R, typename In, typename... Args>
 requires
 (
-	(std::is_void_v<R> || std::is_same_v<R, bool>) &&
-	(std::is_same_v<In, NBT_Node> || NBT_Type::IsValidType_V<In>) &&
-	(sizeof...(Args) > 0 && std::is_same_v<LastType_T<Args...>, NBT_Type::Int>)//至少有一个，也就是末尾Int
+	(std::is_void_v<R> || std::same_as<R, bool>) &&
+	(std::same_as<In, NBT_Node> || NBT_Type::IsValidType_V<In>) &&
+	(sizeof...(Args) > 0 && std::same_as<std::remove_cvref_t<LastType_T<Args...>>, NBT_Type::Int>)//至少有一个，也就是末尾Int
 )
 struct ProcessTraits<R(*)(In &tagIn, Args...)>//普通函数指针
 {
@@ -612,7 +616,7 @@ template<typename T>
 concept LvalueRef = std::is_lvalue_reference_v<T>;
 
 template<HasConstValue T>
-requires(std::is_same_v<std::remove_cvref_t<T>, T>)
+requires(std::same_as<std::remove_cvref_t<T>, T>)
 struct Read
 {
 public:
@@ -627,7 +631,7 @@ public:
 };
 
 template<HasMutableValue T>
-requires(std::is_same_v<std::remove_cvref_t<T>, T>)
+requires(std::same_as<std::remove_cvref_t<T>, T>)
 struct Write
 {
 public:
@@ -711,7 +715,7 @@ concept IsConstV = std::is_const_v<T>;
 template<typename Arg, typename Cap, typename Site>
 concept CapArgMatch =
 IsRW<Cap, Site> && LvalueRef<Arg> &&
-std::is_same_v<std::remove_cvref_t<Arg>, std::remove_cvref_t<RWRetType<Cap, Site>>> &&
+std::same_as<std::remove_cvref_t<Arg>, std::remove_cvref_t<RWRetType<Cap, Site>>> &&
 std::is_convertible_v<RWRetType<Cap, Site>, Arg>;
 
 template<typename ArgsList, typename CapsList, typename Site>
@@ -744,7 +748,7 @@ IsUniqueCaps<CapList>::value;
 template<typename F>
 concept TransferFunc = ProcessFunc<F> &&
 ProcessTraits<F>::ArgList::TypeSize > 0 &&
-std::is_same_v<TypeListFront<typename ProcessTraits<F>::ArgList>, NBT_Node &>;
+std::same_as<TypeListFront<typename ProcessTraits<F>::ArgList>, NBT_Node &>;
 
 template<TransferFunc F>
 using TransferCaps = TypeListPopFront<typename ProcessTraits<F>::ArgList>;
@@ -920,3 +924,485 @@ public:
 		(void)Func(strV7Key, nodeV7Val, cpdV6Val, iMcVer);
 	}
 };
+
+/*
+# 依赖图
+
+图例：`──▶` 直接依赖；`┄┄▶` 间接依赖（经 concept / `decltype` 传递）；`⚠` requires 敏感点（短路/良定义性/多层间接）；`[外]` 外部库；`{ }` concept；`< >` 模板特化；`L#` 层级。
+
+---
+
+## 主图：全局层次
+
+```
+┌────────────────────────────────────────────────────────────────────────────┐
+│ [外] nbt_cpp/NBT_Node.hpp                                                  │
+│  NBT_Node  NBT_TAG  NBT_Type::{Compound,String,Int,TagToType_T,            │
+│                                TypeTag_V,IsValidType_V}                    │
+│  NBT_String_Helper::Is_NBT_String_Or_View   MUTF8_Char_Type   U8TOMU8RAW   │
+└───────────────────────────────────┬────────────────────────────────────────┘
+									│
+   ┌─────────────┬─────────────┬────┴────────┬──────────────────┐
+   ▼             ▼             ▼             ▼                  ▼
+NBT_Node   NBT_Type::*     NBT_TAG   NBT_String_Helper    MUTF8_Char_Type
+   │             │             │             │                  │
+   └──────┬──────┴──────┬──────┴──────┬──────┴────────┬─────────┘
+		  ▼             ▼             ▼               ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ L1 类型桥接 / 字面量                                                       │
+│  TagToTypeSafe<TAG> ◀──互逆──▶ TypeToTagSafe<T>                            │
+│  TagToTypeSafe_T<TAG>          TypeToTagSafe_V<T>                          │
+│  NoneValue        MU8RAW()        RAWARR2STR()                             │
+└───────────────────────────────────┬────────────────────────────────────────┘
+									│
+		  ┌─────────────────────────┴─────────────────────────┐
+		  ▼                                                   ▼
+┌─────────────────────────────┐                   ┌─────────────────────────────┐
+│ L2a  TypeList 家族          │                   │ L2b  唯一性 / Array         │
+│   (细化图 A)                │                   │   (细化图 B)                │
+└─────────────┬───────────────┘                   └─────────────┬───────────────┘
+			  └───────────────────────┬─────────────────────────┘
+									  ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ L3  Slot / Context        (细化图 C)                                       │
+│   HasConstValue / HasMutableValue → IsStorageSlotType                      │
+│   CompoundCommit<Key>  →  ContextSlot<T,Func>  →  MappingContext<Ts...>    │
+│   ValidMappingContext {concept}                                            │
+└───────────────────────────────────┬────────────────────────────────────────┘
+									│
+		  ┌─────────────────────────┴──────────────────────────┐
+		  ▼                                                    ▼
+┌─────────────────────────────┐                   ┌─────────────────────────────┐
+│ L4  ProcessTraits           │◀────── ArgList ───│ L5  Capacity 体系 + 匹配    │
+│   (细化图 E)                │                   │   (细化图 D)                │
+│   ProcessFunc {concept}     │                   │   ArgsCapsMatch {concept}   │
+│                             │                   │   TransferFunc / InjectCaps │
+└─────────────┬───────────────┘                   └─────────────┬───────────────┘
+			  │                                                 │
+			  └──────────────────────┬──────────────────────────┘
+									 ▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ L6  Fallback 策略                                                          │
+│   KeepRenamed / KeepOriginal / Drop   →   FallbackPolicy {concept}         │
+└───────────────────────────────────┬────────────────────────────────────────┘
+									▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ L7  Rules<Context>          (细化图 F)                                     │
+│   requires ValidMappingContext<Context>                                    │
+│   Site   InvokeProcessFunc   CastFunc                                      │
+│   Into / RenameMove / RenameCast / RenameTransfer / Inject / Legacy        │
+│   IsDest {concept}                                                         │
+└───────────────────────────────────┬────────────────────────────────────────┘
+									▼
+┌────────────────────────────────────────────────────────────────────────────┐
+│ L8  TagMappingImpl<Map,Ctx,In,Out>   →   TagMapping<V,Ctx>                 │
+│   DoMapping: 遍历 in → 命中 mapTagProcessing → invoke(rule) → ctx.Commit   │
+└────────────────────────────────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│ 独立自由函数（不依赖 L3–L8，仅依赖 L1 + 外部）                              │
+│   TryRenameMove<TAG,DV>         ⚠ 依赖 TagToTypeSafe_T<TAG>                │
+│   TryRenameCast<Src,Tgt,DV>     ⚠ 依赖 NBT_Type::TagToType_T<both>         │
+│   TryRenameTransfer<TAG,F>      ⚠ 依赖 std::invoke + NBT_Node::Get<T>      │
+│   String2Int(String)            ⚠ 缺 inline（ODR），依赖 from_chars<char>  │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 细化图 A — TypeList 家族
+
+```
+┌─ TypeList<Ts...> ──────────────────────────────────────────────────────────┐
+│  { TypeSize = sizeof...(Ts) }                                              │
+│                                                                            │
+│  operator+(TypeList<A...>, TypeList<B...>) → TypeList<A...,B...>           │
+│       │  (仅声明，仅用于 decltype)                                          │
+│       ├── TypeListMerge<TL,TR> = decltype(TL{} + TR{})                     │
+│       └── TypeListConcat<Ls...> = decltype((TypeList<>{} + ... + Ls{}))    │
+│                                                                            │
+│  PopBackImpl<TypeList<Ts...>, index_sequence<I...>>                        │
+│       ⚠ 折叠: (TypeList<>{} + ... +                                         │
+│                std::conditional_t<(I+1<N), TypeList<Ts>, TypeList<>>{})    │
+│       ├── PopBackImpl(TypeList<Ts...>) requires sizeof...>1  ──┐           │
+│       ├── PopBackImpl(TypeList<Ts...>) requires sizeof...∈{0,1} → TypeList<>│
+│       └── TypeListPopBack<L> = decltype(PopBackImpl(L{}))      │           │
+│                                                                │           │
+│  EndImpl<TypeList<Ts...>> → decltype((type_identity<Ts>{}, ...))│           │
+│       └── TypeListEnd<L> = decltype(EndImpl(L{}))::type        │           │
+│                                                                │           │
+│  PopFrontImpl<TypeList<T, Ts...>> → TypeList<Ts...>            │           │
+│       └── TypeListPopFront<L> requires L::TypeSize>0           │           │
+│                                                                │           │
+│  FrontImpl<TypeList<T, Ts...>> → type_identity<T>              │           │
+│       └── TypeListFront<L> requires L::TypeSize>0              │           │
+│                                                                │           │
+│  IsInTypeListImpl<T, TypeList<Ts...>> = (same_as<T,Ts> || ...) │           │
+│       └── IsInTypeList<T,L> {concept}                          │           │
+│                                                                │           │
+│  IsTypeListImpl<TypeList<...>> : true_type                     │           │
+│       └── IsTypeList<T> {concept}                              │           │
+│                                                                │           │
+│  LastType_T<Args...> = decltype((type_identity<Args>{}, ...))::type        │
+│       ⚠ 逗号折叠，至少一个参数                                              │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 细化图 B — 唯一性 / Array
+
+```
+┌─ 唯一性（Boost.Mp11 技巧） ────────────────────────────────────────────────┐
+│  TypeBase<T> {}                                                            │
+│  Indexed<i, T> : TypeBase<T> {}                                            │
+│                                                                            │
+│  UniqueCheckerImpl<index_sequence<Is...>, Ts...>                           │
+│         : Indexed<Is, Ts>...        ⚠ 多重继承，重复 T 造成基类歧义        │
+│                                                                            │
+│  UniqueChecker<Ts...> = UniqueCheckerImpl<index_sequence_for<Ts...>, Ts...>│
+│         │                                                                  │
+│         ▼  (is_convertible_v<UniqueChecker*, TypeBase<Ts>*> && ...)        │
+│  IsUniqueTypes<Ts...> {concept}                                            │
+│                                                                            │
+│  static_assert 用例: <int,double,char> ✓  <> ✓                            │
+│                      <int,bool,int> ✗    <bool,bool,int> ✗  <int,int> ✗   │
+└────────────────────────────────────────────────────────────────────────────┘
+
+┌─ Array ────────────────────────────────────────────────────────────────────┐
+│  IsStdArrayImpl<T>           : false_type                                  │
+│  IsStdArrayImpl<std::array<T,N>> : true_type                               │
+│         └── IsStdArray<T> {concept}                                        │
+│                                                                            │
+│  IsMU8StringArray<SL> =                                                    │
+│       IsStdArray<SL>                                                       │
+│     ∧ same_as<SL::value_type, MUTF8_Char_Type>    ⚠ 外部类型              │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 细化图 C — Slot / Context
+
+```
+┌─ 访问探测 ─────────────────────────────────────────────────────────────────┐
+│  HasConstValue<T> = requires(const T& t){                                  │
+│        { t.Value() }                                                       │
+│      requires lvalue_ref<decltype> ∧ is_const<remove_ref> }                │
+│  HasMutableValue<T> = requires(T& t){ ... 同上但 !is_const ... }           │
+│         │                                                                  │
+│         ▼                                                                  │
+│  IsStorageSlotType<T> = HasConstValue<T> || HasMutableValue<T>             │
+└────────────────────────────────────────────────────────────────────────────┘
+
+┌─ Slot 实现 ────────────────────────────────────────────────────────────────┐
+│  CompoundCommit<Key>  (Key: IsMU8StringArray auto)                         │
+│      operator()(T& data, U& value) const                                   │
+│         static constexpr strKey = RAWARR2STR(Key)                          │
+│         if (!value.Empty()) data.Put(strKey, move(value))                  │
+│                                                                            │
+│  ContextSlot<T, Func=NoneValue>                                            │
+│      Storage = T;  value;  ⚠ T 可为引用 T&                                 │
+│      IsConst = is_const<remove_reference<T>>                               │
+│      Value()        requires !IsConst          // r/w                      │
+│      Value() const                             // r                        │
+│      Commit<D>(D&)  requires Func ≠ NoneValue                              │
+│          → std::invoke(Func, data, value)                                  │
+│                                                                            │
+│  static_assert:  HasConstValue / HasMutableValue 组合正确                  │
+└────────────────────────────────────────────────────────────────────────────┘
+			  │
+			  ▼
+┌─ MappingContext ───────────────────────────────────────────────────────────┐
+│  requires IsUniqueTypes<Ts...> ∧ (IsStorageSlotType<Ts> && ...)            │
+│  StorageType = std::tuple<Types...>;  StoragedTypeList = TypeList<Ts...>   │
+│  storage (protected)                                                       │
+│  拷贝/移动 构造与赋值 = delete   ⚠ 因 Slot 可持引用（有意为之）            │
+│                                                                            │
+│  Value<T>() requires IsInTypeList<T, StoragedTypeList>                     │
+│      → std::get<T>(storage).Value()                                        │
+│  Commit(D&) → apply( (TryCommit(vals, D), ...), storage )                  │
+│      TryCommit: requires{ val.Commit(data); } ? val.Commit(data) : ignore  │
+│         ⚠ SFINAE 探测可提交性                                               │
+│                                                                            │
+│  ValidMappingContextImpl<MappingContext<Ts...>> : true_type                │
+│      (特化带同样的 requires)                                                │
+│  ValidMappingContext<T> {concept}                                          │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 细化图 D — Capacity 体系 + 参数匹配
+
+```
+┌─ 读写抽象 ─────────────────────────────────────────────────────────────────┐
+│  LvalueRef<T> = is_lvalue_reference_v<T>                                   │
+│                                                                            │
+│  Read<T>  requires HasConstValue<T> ∧ remove_cvref<T> == T                 │
+│     Value(S&) → std::as_const(site.ctx).template Value<T>()                │
+│     ⚠ requires LvalueRef<decltype(...)> 保护返回类型                        │
+│  Write<T> requires HasMutableValue<T> ∧ remove_cvref<T> == T               │
+│     Value(S&) → site.ctx.template Value<T>()                               │
+│                                                                            │
+│  IsRW<T,S> = requires(S& s){ { T::Value(s) } -> LvalueRef; }               │
+│  RWRetType<T,S> = decltype(T::Value(declval<S&>()))                        │
+│  IsConstRet<T,S> = is_const_v<remove_reference_t<RWRetType<T,S>>>          │
+└────────────────────────────────────────────────────────────────────────────┘
+
+┌─ 内置 Capacity 标记 ───────────────────────────────────────────────────────┐
+│  V6ParentTag {}                                                            │
+│  WV6Parent { Type=V6ParentTag;  Value(S&) → site.cpdV6Parent }             │
+│  RV6Parent { Type=V6ParentTag;  Value(S&) → const cpdV6Parent }            │
+│  RKeyV7    {                     Value(S&) → site.strV7Key }  // 自身去重  │
+│                                                                            │
+│  RWTypeImpl<T>            → Type = T                                       │
+│  RWTypeImpl<T 有 ::Type>  → Type = remove_cvref_t<T::Type>                 │
+│  RWType<T> = RWTypeImpl<T>::Type        // 用于 IsUniqueCaps               │
+│  IsConstV<T> = is_const_v<T>            // 声明但当前未使用                 │
+└────────────────────────────────────────────────────────────────────────────┘
+
+┌─ 参数 ↔ Capacity 匹配 ─────────────────────────────────────────────────────┐
+│  CapArgMatch<Arg,Cap,Site> =                                               │
+│       IsRW<Cap,Site>                                                       │
+│     ∧ LvalueRef<Arg>                                                       │
+│     ∧ same_as<remove_cvref<Arg>, remove_cvref<RWRetType<Cap,Site>>>        │
+│     ∧ is_convertible_v<RWRetType<Cap,Site>, Arg>                           │
+│           │                                                                │
+│           ▼                                                                │
+│  CapsArgListMatchImpl<TypeList<Args...>, TypeList<Caps...>, Site>          │
+│     requires sizeof...(Args) == sizeof...(Caps)                           │
+│     : bool_constant<(CapArgMatch<Args,Caps,Site> && ...)>                  │
+│           │                                                                │
+│           ▼                                                                │
+│  IsUniqueCaps<TypeList<Caps...>> = IsUniqueTypes<RWType<Caps>...>          │
+│           │                                                                │
+│           ▼                                                                │
+│  ArgsCapsMatch<ArgList,CapList,Site> =                                     │
+│       IsTypeList<ArgList> ∧ IsTypeList<CapList>                            │
+│     ∧ ArgList::TypeSize == CapList::TypeSize                               │
+│     ∧ CapsArgListMatchImpl<...>::value                                     │
+│     ∧ IsUniqueCaps<CapList>::value        ⚠ 六层间接，编译报错深           │
+└────────────────────────────────────────────────────────────────────────────┘
+
+┌─ 函数签名分类 ─────────────────────────────────────────────────────────────┐
+│  TransferFunc<F> =                                                         │
+│       ProcessFunc<F>                     ⚠ 依赖顺序：先保证 InType 存在     │
+│     ∧ ProcessTraits<F>::ArgList::TypeSize > 0                             │
+│     ∧ same_as<TypeListFront<ArgList>, NBT_Node&>   ⚠ 依赖顺序：先>0 再Front │
+│           │                                                                │
+│           ├── TransferCaps<F> = TypeListPopFront<ArgList>                  │
+│           └── InjectCaps<F>   = ArgList                                    │
+└────────────────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 细化图 E — ProcessTraits 降级链
+
+```
+┌─ ProcessTraits<F>  (三级降级) ─────────────────────────────────────────────┐
+│                                                                            │
+│  ProcessTraits<F>                                                          │
+│    requires requires(F f){ &F::operator(); }                               │
+│       : ProcessTraits<decltype(&F::operator())>                            │
+│              │   (泛型/非泛型 lambda：成员指针)                            │
+│              ▼                                                             │
+│  ProcessTraits<R(C::*)(Args...)[const][noexcept]>                          │
+│       : ProcessTraits<R(*)(Args...)>                                       │
+│              │   (成员指针 → 函数指针)                                     │
+│              ▼                                                             │
+│  ProcessTraits<R(*)(Args...)[noexcept]>  : ProcessTraits<R(*)(Args...)>    │
+│              │   (去 noexcept)                                             │
+│              ▼                                                             │
+│  ProcessTraits<R(*)(In&, Args...)>        ⚠ 最终落点                       │
+│    requires                                                                │
+│       (is_void<R> || same_as<R,bool>)                                      │
+│     ∧ (same_as<In,NBT_Node> || NBT_Type::IsValidType_V<In>)                │
+│     ∧ sizeof...(Args) > 0                                                  │
+│     ∧ same_as<LastType_T<Args...>, NBT_Type::Int>                          │
+│                                                                            │
+│    提供成员:                                                                │
+│      InType    = In                                                        │
+│      ArgList   = TypeListPopBack<TypeList<Args...>>                        │
+│      tag       = TypeToTagSafe_V<In>                                       │
+│      IsLegacy  = is_void<R>                                                │
+│                                                                            │
+│  ProcessFunc<F> = requires { ProcessTraits<F>::InType; }                   │
+│      ⚠ 依赖 ArgList/tag/IsLegacy 存在性，但仅检查 InType                   │
+└────────────────────────────────────────────────────────────────────────────┘
+
+依赖: L2 LastType_T, TypeListPopBack
+	  L1 TypeToTagSafe_V
+	  [外] NBT_Type::IsValidType_V, NBT_Type::Int, NBT_Node
+```
+
+---
+
+## 细化图 F — Rules
+
+```
+┌─ Rules<Context>  requires ValidMappingContext<Context> ────────────────────┐
+│  构造/析构 = delete                                                        │
+│                                                                            │
+│  FuncType    = void(const String&, NBT_Node&, Compound&, Context&, Int)    │
+│  FuncPointer = FuncType*                                                   │
+│                                                                            │
+│  ┌─ Site { Context& ctx; Compound& cpdV6Parent; const String& strV7Key } ─┐│
+│  │  ⚠ 所有 Capacity 的 IsRW<Capacity, Site> 校验都基于此                  ││
+│  └────────────────────────────────────────────────────────────────────────┘│
+│                                                                            │
+│  InvokeProcessFunc<Func, Caps...>(..., Front&... front)                    │
+│     PT = ProcessTraits<FuncType_T<Func>>                                   │
+│     CallFunc(in):                                                          │
+│        if PT::IsLegacy: invoke(Func,in,front...,Caps::Value(site)...,ver)  │
+│                         return true                                        │
+│        else:            return invoke(...)                                 │
+│     if PT::tag == ENUM_END: return CallFunc(nodeV7Val)                     │
+│     else: return nodeV7Val.GetTag()==PT::tag && CallFunc(Get<InType>())    │
+│              ⚠ 短路保护 Get<InType>()                                       │
+│                                                                            │
+│  CastFunc<from,to>(in, out, ver)                                           │
+│     out.Set<TagToType_T<to>>(std::move(in)); return true                   │
+│                                                                            │
+│  ── 对外规则 ────────────────────────────────────────────────────────────  │
+│                                                                            │
+│  Into<Dest, Inner>        requires IsDest<Dest,Site>                       │
+│     Inner(..., Dest::Value(site), ...)   // 写入重定向，回退仍用 cpdV6Val  │
+│                                                                            │
+│  RenameMove<NewKey>       requires IsMU8StringArray<NewKey>                │
+│     cpdV6Val.Put(strNewKey, move(nodeV7Val))                               │
+│                                                                            │
+│  RenameCast<NewKey, from, to, OnFail=KeepRenamed>                          │
+│     requires from≠to ∧ 均<END ∧ constructible<To, From&&>                  │
+│     → RenameTransfer<NewKey, &CastFunc<from,to>, OnFail>                   │
+│                                                                            │
+│  RenameTransfer<NewKey, Func, OnFail=KeepRenamed, Caps...>                 │
+│     requires TransferFunc<Func>                                            │
+│            ∧ ArgsCapsMatch<TransferCaps<Func>, Caps..., Site>              │
+│            ∧ (!same_as<Capacity, WV6Parent> && ...)  ⚠ 禁写 parent         │
+│     body: NBT_Node nodeV6Out;                                              │
+│           if InvokeProcessFunc<...>(...,nodeV6Out):                        │
+│               Put(strNewKey, move(nodeV6Out))                              │
+│           else OnFail::Apply(...)                                          │
+│                                                                            │
+│  Inject<Func, Caps...>                                                     │
+│     requires ArgsCapsMatch<InjectCaps<Func>, Caps..., Site>                │
+│            ∧ IsLegacy ∧ tag == ENUM_END        ⚠ 仅 void 且不解包          │
+│     (void)InvokeProcessFunc<...>(...)                                      │
+│                                                                            │
+│  Legacy<FuncPtr>                                                           │
+│     FuncPtr = void(*)(const String&, NBT_Node&, Compound&, Int)            │
+│     (void)FuncPtr(...)            // 完全绕过 ProcessTraits 体系            │
+│                                                                            │
+│  IsDest<T,S> = IsRW<T,S> ∧ same_as<RWRetType<T,S>, Compound&>              │
+└────────────────────────────────────────────────────────────────────────────┘
+
+依赖清单:
+  L1  TagToTypeSafe_T / TypeToTagSafe_V
+  L2  IsMU8StringArray / TypeList{PopBack,PopFront,Front} / ArgsCapsMatch
+  L3  ValidMappingContext
+  L4  ProcessTraits / ProcessFunc
+  L5  IsRW / RWRetType / ArgsCapsMatch / TransferFunc / TransferCaps / InjectCaps
+  L6  FallbackPolicy
+  宏  FuncType_T (MSVC 分支)
+  [外] NBT_Type::{TagToType_T,Compound,String,Int}  NBT_Node
+```
+
+---
+
+## 跨层依赖速查（谁用了谁）
+
+```
+		  L1    L2a   L2b   L3    L4    L5    L6    L7    L8
+L1 桥接    -     ·     ·     ·     ·     ·     ·     ·     ·
+L2a TL     -     -     ·     ·     ·     ·     ·     ·     ·
+L2b 唯一   -     ·     -     ·     ·     ·     ·     ·     ·
+L3 Slot    ·     ·     ·     -     ·     ·     ·     ·     ·
+L4 PT      ·     ·     ·     ·     -     ·     ·     ·     ·
+L5 Cap     ·     ·     ·     ·     ·     -     ·     ·     ·
+L6 Fallback·    ·     ·     ·     ·     ·     -     ·     ·
+L7 Rules   ·     ·     ·     ·     ·     ·     ·     -     ·
+L8 Mapping ·     ·     ·     ·     ·     ·     ·     ·     -
+
+⚠ 实际箭头（被依赖 → 依赖方）:
+  L1 ◀── L4(ProcessTraits::tag)
+  L1 ◀── L7(Rules::CastFunc / RenameCast)
+  L1 ◀── 自由函数(TryRenameMove / TryRenameCast)
+  L2a ◀── L4(ArgList = PopBack)
+  L2a ◀── L5(TypeSize, Front, PopFront, bool_constant)
+  L2a ◀── L3(IsInTypeList, StoragedTypeList)
+  L2b ◀── L3(IsUniqueTypes)
+  L2b ◀── L5(IsUniqueCaps)
+  L2b ◀── L7(IsMU8StringArray)
+  L3  ◀── L7(ValidMappingContext)
+  L4  ◀── L5(TransferFunc 先 ProcessFunc)
+  L5  ◀── L7(ArgsCapsMatch / TransferCaps / InjectCaps / IsRW / RWRetType)
+  L6  ◀── L7(FallbackPolicy)
+  L7  ◀── L8(mapTagProcessing 里存 FuncPointer)
+```
+
+---
+
+## 关键依赖路径 Top 6（读代码时最常撞上的）
+
+```
+①  TransferFunc<F>
+		┄▶ ProcessFunc<F> ┄▶ ProcessTraits<F>::InType
+		┄▶ ProcessTraits<F>::ArgList ┄▶ TypeListPopBack ┄▶ conditional_t 折叠
+		┄▶ TypeListFront<ArgList>   ┄▶ FrontImpl 模式匹配
+		┄▶ NBT_Node& (same_as)
+	 ⚠ 约束顺序不可换
+
+②  ArgsCapsMatch<ArgList, Caps..., Site>
+		┄▶ IsTypeList ×2 ┄▶ IsTypeListImpl
+		┄▶ CapsArgListMatchImpl ┄▶ CapArgMatch ┄▶ IsRW / RWRetType
+		┄▶ IsUniqueCaps ┄▶ IsUniqueTypes ┄▶ UniqueChecker ┄▶ Indexed 歧义
+
+③  RenameTransfer 的 requires 链
+		┄▶ TransferFunc<Func>          (见 ①)
+		┄▶ ArgsCapsMatch<TransferCaps<Func>, Capacity..., Site>  (见 ②)
+		┄▶ !same_as<Capacity, WV6Parent> 逐个展开
+
+④  InvokeProcessFunc 运行期路径
+		┄▶ ProcessTraits<Func> ┄▶ IsLegacy / tag / InType
+		┄▶ Capacity::Value(site)  ┄▶ Site ┄▶ ctx / cpdV6Parent / strV7Key
+		┄▶ std::invoke(Func, in, front..., caps..., iMcVer)
+	 ⚠ 参数顺序 = 函数签名顺序，一处不符 requires 全崩
+
+⑤  MappingContext::Commit
+		┄▶ std::apply ┄▶ TryCommit ┄▶ requires{ val.Commit(data); }
+		┄▶ ContextSlot::Commit ┄▶ std::invoke(Func, data, value)
+		┄▶ CompoundCommit::operator() ┄▶ RAWARR2STR ┄▶ NBT_Type::String::View
+
+⑥  String2Int  ⚠ 独立且唯一缺 inline
+		┄▶ GetCharTypeView → basic_string_view<char>
+		┄▶ std::from_chars(const char*, const char*, Int&)   ✓ 类型匹配
+		┄▶ std::errc（缺 <system_error>）
+```
+
+---
+
+## 一句总结图
+
+```
+外部 NBT
+   │
+   ▼
+类型桥接 (TagToTypeSafe / TypeToTagSafe / NoneValue)
+   │
+   ├──▶ 元编程基座 (TypeList, IsUniqueTypes, IsMU8StringArray)
+   │        │
+   │        └──▶ Slot/Context (MappingContext, ContextSlot)
+   │                 │
+   ▼                 ▼
+ProcessTraits ──▶ Capacity 匹配 (ArgsCapsMatch / TransferFunc) ──▶ Fallback
+   │                                                            │
+   └──────────────────┬─────────────────────────────────────────┘
+					  ▼
+				  Rules<Context>  ⚠ 全部约束在此汇聚
+					  │
+					  ▼
+			  TagMappingImpl / TagMapping
+```
+*/
