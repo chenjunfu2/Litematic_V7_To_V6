@@ -420,7 +420,7 @@ void ProcessAttributes(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagV
 };
 
 
-void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion)
+void ProcessEntityOld(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion)
 {
 	const static std::unordered_map<NBT_Type::String, MapProcessFunc_P> mapProccess =
 	{
@@ -483,4 +483,64 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 	}
 
 	return;
+}
+
+
+void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion)
+{
+	using EntityCtx = MappingContext<>;//实体层暂无槽位
+	using EntityRules = Rules<EntityCtx>;
+	using EntityMapping = TagMapping<EntityRules::FuncPointer, EntityCtx>;
+	using R = EntityRules;
+
+	//以后把四参函数改成 Inject（只写父节点的那类）：
+	//template<IsMU8StringArray auto Prefix>
+	//void ProcessBlockPosExternal(NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Parent, const NBT_Type::Int iMcVer);
+	//{ MU8STR("anchor_pos"), &R::Inject<ProcessBlockPosExternal<MU8RAW("A")>, WV6Parent> },
+
+	const static EntityMapping mapProcess =
+	{
+		{ MU8STR("custom_name"),		&R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },
+		//{ MU8STR("CustomName"),			&R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },
+
+		//{ MU8STR("has_egg"),			&R::RenameMove<MU8RAW("HasEgg")> },
+		//{ MU8STR("life_ticks"),			&R::RenameMove<MU8RAW("LifeTicks")> },
+		//{ MU8STR("size"),				&R::RenameMove<MU8RAW("Size")> },
+		//{ MU8STR("fall_distance"),		&R::RenameMove<MU8RAW("FallDistance")> },
+		//
+		//{ MU8STR("anchor_pos"),			&R::Legacy<ProcessBlockPosExternal<MU8RAW("A")>> },
+		//{ MU8STR("block_pos"),			&R::Legacy<ProcessBlockPosExternal<MU8RAW("Tile")>> },
+		//{ MU8STR("bound_pos"),			&R::Legacy<ProcessBlockPosExternal<MU8RAW("Bound")>> },
+		//{ MU8STR("home_pos"),			&R::Legacy<ProcessBlockPosExternal<MU8RAW("HomePos")>> },
+		//{ MU8STR("sleeping_pos"),		&R::Legacy<ProcessBlockPosExternal<MU8RAW("Sleeping")>> },
+		//
+		//{ MU8STR("flower_pos"),			&R::RenameTransfer<MU8RAW("FlowerPos"),	ProcessBlockPos> },
+		//{ MU8STR("hive_pos"),			&R::RenameTransfer<MU8RAW("HivePos"),	ProcessBlockPos> },
+		//{ MU8STR("Item"),				&R::RenameTransfer<MU8RAW("Item"),		ProcessSingleItem> },
+		//{ MU8STR("Items"),				&R::RenameTransfer<MU8RAW("Items"),		ProcessItems> },
+		//
+		//{ MU8STR("ArmorItems"),			&R::RenameTransfer<MU8RAW("ArmorItems"),ProcessEntityItems<4>> },
+		//{ MU8STR("HandItems"),			&R::RenameTransfer<MU8RAW("HandItems"),	ProcessEntityItems<2>> },
+		//{ MU8STR("Inventory"),			&R::RenameTransfer<MU8RAW("Inventory"),	ProcessEntityItems<1>> },
+		//
+		//{ MU8STR("attributes"),			&R::Legacy<ProcessAttributes> },
+		//{ MU8STR("equipment"),			&R::Legacy<ProcessEntityEquipment> },
+		//{ MU8STR("drop_chances"),		&R::Legacy<ProcessEntityDropChances> },
+	};
+
+	//首先处理id：先移入V6，业务函数需要时通过 RV6Parent 读取
+	if (auto *pEntityId = cpdV7EntityData.Has(MU8STR("id")); pEntityId != NULL)
+	{
+		cpdV6EntityData.Put(MU8STR("id"), std::move(*pEntityId));
+		cpdV7EntityData.Remove(MU8STR("id"));//务必删除，防止下方重复使用
+	}
+
+	EntityCtx ctx{};//滚木
+	mapProcess.DoMapping(cpdV7EntityData, cpdV6EntityData, ctx, iV7McDataVersion);
+
+	//最后处理id映射
+	if (auto *pEntityId = cpdV6EntityData.HasString(MU8STR("id")); pEntityId != NULL)
+	{
+		ProcessIdMappings(*pEntityId, cpdV6EntityData, iV7McDataVersion);
+	}
 }

@@ -269,7 +269,7 @@ public:
 			std::invoke(itFind->second, strV7Key, nodeV7Val, out, ctx, iMcVer);//注册，处理
 		}
 
-		if constexpr (!std::same_as<F, NoneValue>)
+		if constexpr (!std::same_as<std::remove_cvref_t<F>, NoneValue>)
 		{
 			std::invoke(std::forward<F>(f), mapTagProcessing, in, out, ctx, iMcVer);//在提交之前执行
 		}
@@ -279,10 +279,10 @@ public:
 };
 
 
-template<typename K, typename V, typename Ctx, typename I = NBT_Type::Compound, typename O = NBT_Type::Compound>
-class TagMapping : public TagMappingImpl<std::unordered_map<K, V>, Ctx, I, O>
+template<typename V, typename Ctx>
+class TagMapping : public TagMappingImpl<std::unordered_map<NBT_Type::String, V>, Ctx, NBT_Type::Compound, NBT_Type::Compound>
 {
-	using Base = TagMappingImpl<std::unordered_map<K, V>, Ctx, I, O>;
+	using Base = TagMappingImpl<std::unordered_map<NBT_Type::String, V>, Ctx, NBT_Type::Compound, NBT_Type::Compound>;
 	using Base::Base;//继承基类构造
 };
 
@@ -381,7 +381,7 @@ public://accessor
 
 public:
 	template<typename D>
-	requires(!std::same_as<decltype(Func), NoneValue>)
+	requires(!std::same_as<std::remove_cvref_t<decltype(Func)>, NoneValue>)
 	void Commit(D &data)
 	{
 		std::invoke(Func, data, value);
@@ -855,7 +855,7 @@ public:
 	static void Into(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		Site site{ ctx, cpdV6Val, strV7Key };
-		Inner(strV7Key, nodeV7Val, Dest::Value(site), ctx, iMcVer);
+		Inner(strV7Key, nodeV7Val, Dest::Value(site), ctx, iMcVer);//狸猫换太子，只影响写入、回退位置。
 	}
 
 	template<IsMU8StringArray auto NewKey>
@@ -905,5 +905,11 @@ public:
 	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		(void)InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+	}
+
+	template<void(*Func)(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)>
+	static void Legacy(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		(void)Func(strV7Key, nodeV7Val, cpdV6Val, iMcVer);
 	}
 };
