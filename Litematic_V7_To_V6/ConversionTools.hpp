@@ -650,11 +650,11 @@ public:
 
 protected:
 	template<auto Func, IsRW... Capacity>
-	static auto InvokeProcessFunc(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, const NBT_Type::String::View &strNewKey, NBT_Node &nodeV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	static bool InvokeProcessFunc(NBT_Node &nodeV6Out, const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Node &nodeV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		using PT = ProcessTraits<decltype(Func)>;
 
-		auto ContextTypeSwitcher =
+		[[maybe_unused]] auto ContextTypeSwitcher =
 		[&]<IsRW T>(void) -> auto &
 		{
 			if constexpr (std::same_as<typename T::Type, UseNodeV6>)
@@ -671,11 +671,39 @@ protected:
 			}
 		};
 
-		TypeToTagSafe_V<PT::>
-
-		return std::invoke(Func, ContextTypeSwitcher<Capacity>()...);
+		if constexpr (PT::tag == NBT_TAG::ENUM_END)
+		{
+			if constexpr (PT::IsLegacy)
+			{
+				std::invoke(Func, nodeV7Val, nodeV6Out, ContextTypeSwitcher<Capacity>()..., iMcVer);
+				return true;
+			}
+			else
+			{
+				return std::invoke(Func, nodeV7Val, nodeV6Out, ContextTypeSwitcher<Capacity>()..., iMcVer);
+			}
+		}
+		else
+		{
+			if (nodeV7Val.GetTag() == PT::tag)
+			{
+				if constexpr (PT::IsLegacy)
+				{
+					std::invoke(Func, nodeV7Val.Get<typename PT::InType>(), nodeV6Out, ContextTypeSwitcher<Capacity>()..., iMcVer);
+					return true;
+				}
+				else
+				{
+					return std::invoke(Func, nodeV7Val.Get<typename PT::InType>(), nodeV6Out, ContextTypeSwitcher<Capacity>()..., iMcVer);
+				}
+			}
+			else
+			{
+				//fallback
+				return false;
+			}
+		}
 	}
-
 
 public:
 	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, bool FallbackAsNewKey = true, IsRW... Capacity>
@@ -690,20 +718,10 @@ public:
 
 		using PT = ProcessTraits<decltype(Func)>;
 
-		if constexpr (PT::IsLegacy)
+		NBT_Node nodeV6Out;
+		if (InvokeProcessFunc<Func, Capacity...>(strNewKey, nodeV6Out, strV7Key, nodeV7Val, nodeV6Val, ctx, iMcVer))
 		{
-
-		}
-		else
-		{
-
-		}
-
-		NBT_Node tmp;
-		if (std::invoke(Func, nodeV7Val, nodeV6, ctx))
-		{
-			cpdV6Val.Put(strNewKey, std::move(nodeV6));
-			return;
+			cpdV6Val.Put(strNewKey, std::move(nodeV6Out));
 		}
 		else
 		{
@@ -717,8 +735,5 @@ public:
 			}
 		}
 	}
-
-
-
 
 };
