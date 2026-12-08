@@ -258,13 +258,13 @@ public:
 	template<typename F>
 	auto Before(F &&f)
 	{
-		return std::invoke(f, mapTagProcessing);
+		return std::invoke(std::forward<F>(f), mapTagProcessing);
 	}
 
 	template<typename F>
 	auto After(F &&f)
 	{
-		return std::invoke(f, mapTagProcessing);
+		return std::invoke(std::forward<F>(f), mapTagProcessing);
 	}
 
 	void DoMapping(InType &in, OutType &out, ContextType &ctx)
@@ -358,13 +358,13 @@ struct CompoundCommit
 };
 
 template<typename T, auto Func = NoneValue{}>
-struct ContextSolt//用于context的槽位
+struct ContextSlot//用于context的槽位
 {
 public:
 	using Storage = T;
 	static constexpr bool IsConst = std::is_const_v<std::remove_reference_t<T>>;
 
-protected:
+public:
 	Storage value;
 
 public://accessor
@@ -384,15 +384,15 @@ public:
 	requires(!std::same_as<decltype(Func), NoneValue>)
 	void Commit(D &data)
 	{
-		std::invoke(Func, value, data);
+		std::invoke(Func, data, value);
 	}
 };
 
-static_assert(HasConstValue<ContextSolt<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
-static_assert(HasConstValue<ContextSolt<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
+static_assert(HasConstValue<ContextSlot<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
+static_assert(HasConstValue<ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
 
-static_assert(!HasMutableValue<ContextSolt<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
-static_assert(HasMutableValue<ContextSolt<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
+static_assert(!HasMutableValue<ContextSlot<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
+static_assert(HasMutableValue<ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
 
 template<typename... Ts>
 struct TypeList
@@ -519,6 +519,13 @@ public:
 		return std::get<T>(storage).Value();
 	}
 
+	template<typename T>
+	requires IsInTypeList<T, StoragedTypeList>
+	const auto &Value(void) const
+	{
+		return std::as_const(std::get<T>(storage)).Value();
+	}
+
 	StorageType &Storage(void)
 	{
 		return storage;
@@ -636,8 +643,12 @@ concept IsConstRet = std::is_const_v<std::remove_reference_t<RWRetType<T, S>>>;
 template<typename F>
 concept ProcessFunc = requires { typename ProcessTraits<F>::InType; };
 
+struct V6ParentTag
+{};
+
 struct WV6Parent
 {
+	using Type = V6ParentTag;//去重
 	template<typename S>
 	static NBT_Type::Compound &Value(S &site)
 	{
@@ -647,6 +658,7 @@ struct WV6Parent
 
 struct RV6Parent
 {
+	using Type = V6ParentTag;//去重
 	template<typename S>
 	static const NBT_Type::Compound &Value(S &site)
 	{
@@ -654,7 +666,7 @@ struct RV6Parent
 	}
 };
 
-struct RKeyV7
+struct RKeyV7//默认使用自身去重
 {
 	template<typename S>
 	static const NBT_Type::String &Value(S &site)
@@ -824,6 +836,7 @@ public:
 	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail = KeepRenamed, IsRW<Site>... Capacity>
 	requires
 	(
+		!std::same_as<Capacity, WV6Parent> &&//禁止写入parent，使用Capacity或注入，而不是Transfer
 		TransferFunc<decltype(Func)> && ArgsCapsMatch<TransferCaps<decltype(Func)>, TypeList<Capacity...>, Site>
 	)
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
