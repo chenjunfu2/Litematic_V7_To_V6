@@ -569,24 +569,38 @@ struct ProcessTraits<F>
 	: public ProcessTraits<decltype(&F::operator())>//非泛型lambda转类成员
 {};
 
-template<typename C, typename R, typename... Args, bool NE>
-struct ProcessTraits<R(C:: *)(Args...) const noexcept(NE)>//类成员函数const
+template<typename C, typename R, typename... Args>
+struct ProcessTraits<R(C:: *)(Args...) const>//类成员函数const
 	: public ProcessTraits<R(*)(Args...)>//类成员转函数指针
 {};
 
-template<typename C, typename R, typename... Args, bool NE>
-struct ProcessTraits<R(C:: *)(Args...) noexcept(NE)>//类成员函数no const
+template<typename C, typename R, typename... Args>
+struct ProcessTraits<R(C:: *)(Args...) const noexcept>//类成员函数const noexcept
 	: public ProcessTraits<R(*)(Args...)>//类成员转函数指针
 {};
 
-template<typename R, typename In, typename... Args, bool NE>
+template<typename C, typename R, typename... Args>
+struct ProcessTraits<R(C:: *)(Args...)>//类成员函数noconst
+	: public ProcessTraits<R(*)(Args...)>//类成员转函数指针
+{};
+
+template<typename C, typename R, typename... Args>
+struct ProcessTraits<R(C:: *)(Args...) noexcept>//类成员函数noconst noexcept
+	: public ProcessTraits<R(*)(Args...)>//类成员转函数指针
+{};
+
+template<typename R, typename... Args>
+struct ProcessTraits<R(*)(Args...) noexcept> : public ProcessTraits<R(*)(Args...)>//普通函数指针noexcept
+{};
+
+template<typename R, typename In, typename... Args>
 requires
 (
 	(std::is_void_v<R> || std::is_same_v<R, bool>) &&
 	(std::is_same_v<In, NBT_Node> || NBT_Type::IsValidType_V<In>) &&
 	(sizeof...(Args) > 0 && std::is_same_v<LastType_T<Args...>, NBT_Type::Int>)//至少有一个，也就是末尾Int
 )
-struct ProcessTraits<R(*)(In &tagIn, Args...) noexcept(NE)>//普通函数指针
+struct ProcessTraits<R(*)(In &tagIn, Args...)>//普通函数指针
 {
 	using InType = In;
 	using ArgList = TypeListPopBack<TypeList<Args...>>;//去除末尾Int
