@@ -214,15 +214,15 @@ std::optional<NBT_Type::Int> String2Int(const NBT_Type::String &strNumber)
 #define MU8RAW(charLiteralString) U8TOMU8RAW(u8##charLiteralString)
 #define RAWARR2STR(MUTF8RawArray) NBT_Type::String::View{ MUTF8RawArray.data(), MUTF8RawArray.size() }
 
-template <class T>
+template <typename T>
 struct IsStdArrayImpl : std::false_type
 {};
 
-template <class T, std::size_t N>
+template <typename T, std::size_t N>
 struct IsStdArrayImpl<std::array<T, N>> : std::true_type
 {};
 
-template <class T>
+template <typename T>
 concept IsStdArray = IsStdArrayImpl<std::remove_cvref_t<T>>::value;
 
 template<typename SL>
@@ -587,84 +587,115 @@ struct ProcessTraits<R(*)(In &tagIn, Args...) noexcept(NE)>//普通函数指针
 	static constexpr bool IsLegacy = std::is_void_v<R>;
 };
 
+template<typename T>
+concept LvalueRef = std::is_lvalue_reference_v<T>;
+
 template<HasConstValue T>
 requires(std::is_same_v<std::remove_cvref_t<T>, T>)
-struct R
+struct Read
 {
+public:
 	using Type = T;
-	static constexpr bool IsR = true;
-	static constexpr bool IsW = false;
+
+	template<typename S>
+	requires(LvalueRef<decltype(std::as_const(std::declval<S &>().ctx).template Value<T>())>)
+	static auto Value(S &site) -> decltype(std::as_const(site.ctx).template Value<T>())
+	{
+		return std::as_const(site.ctx).template Value<T>();
+	}
 };
 
 template<HasMutableValue T>
 requires(std::is_same_v<std::remove_cvref_t<T>, T>)
-struct W
+struct Write
 {
+public:
 	using Type = T;
-	static constexpr bool IsR = false;
-	static constexpr bool IsW = true;
+
+	template<typename S>
+	requires(LvalueRef<decltype(std::declval<S &>().ctx.template Value<T>())>)
+	static auto Value(S &site) -> decltype(site.ctx.template Value<T>())
+	{
+		return site.ctx.template Value<T>();
+	}
 };
 
-template<typename T>
-requires(std::is_same_v<std::remove_cvref_t<T>, T>)
-struct IsRWImpl : public std::false_type
-{};
+template<typename T, typename S>
+concept IsRW =
+requires(S &site)
+{
+	{ T::Value(site) } -> LvalueRef;
+};
 
-template<HasConstValue T>
-requires(std::is_same_v<std::remove_cvref_t<T>, T>)
-struct IsRWImpl<R<T>> : public std::true_type
-{};
+template<typename T, typename S>
+using RWRetType = decltype(T::Value(std::declval<S &>()));
 
-template<HasMutableValue T>
-requires(std::is_same_v<std::remove_cvref_t<T>, T>)
-struct IsRWImpl<W<T>> : public std::true_type
-{};
-
-template<typename T>
-concept IsRW = IsRWImpl<T>::value;
+template<typename T, typename S>
+concept IsConstRet = std::is_const_v<std::remove_reference_t<RWRetType<T, S>>>;
 
 template<typename F>
 concept ProcessFunc = requires { typename ProcessTraits<F>::InType; };
 
-struct UseV6Parent//现场量，不在ctx中，仅用于约束验证
+struct WV6Parent
 {
-	using Storage = NBT_Type::Compound;
-	Storage &Value(void);
-	const Storage &Value(void) const;
+	template<typename S>
+	static NBT_Type::Compound &Value(S &site)
+	{
+		return site.cpdV6Parent;
+	}
 };
 
-struct UseKeyV7//现场量，不在ctx中，仅用于约束验证
+struct RV6Parent
 {
-	using Storage = const NBT_Type::String;
-	const NBT_Type::String &Value(void) const;
+	template<typename S>
+	static const NBT_Type::Compound &Value(S &site)
+	{
+		return site.cpdV6Parent;
+	}
 };
 
-
-template<typename Arg>
-struct ArgInfo
+struct RKeyV7
 {
-	using BareType = std::remove_cvref_t<Arg>;
-	static constexpr bool IsLValueRef = std::is_lvalue_reference_v<Arg>;
-	static constexpr bool IsConstRef = IsLValueRef && std::is_const_v<std::remove_reference_t<Arg>>;
+	template<typename S>
+	static const NBT_Type::String &Value(S &site)
+	{
+		return site.strV7Key;
+	}
 };
 
-template<typename Arg, typename Cap>
+template<typename T>
+struct RWTypeImpl
+{
+	using Type = T;
+};
+
+template<typename T>
+requires(requires { typename T::Type; })
+struct RWTypeImpl<T>
+{
+	using Type = std::remove_cvref_t<typename T::Type>;
+};
+
+template<typename T>
+using RWType = typename RWTypeImpl<T>::Type;
+
+template<typename T>
+concept IsConstV = std::is_const_v<T>;
+
+template<typename Arg, typename Cap, typename Site>
 concept CapArgMatch =
-IsRW<Cap> &&
-std::is_same_v<typename ArgInfo<Arg>::BareType, std::remove_cvref_t<typename Cap::Type::Storage>> &&
-(
-	(Cap::IsR && ArgInfo<Arg>::IsConstRef) ||// R -> const X&
-	(Cap::IsW && ArgInfo<Arg>::IsLValueRef)// W -> X& or const X&
-);
+IsRW<Cap, Site> && LvalueRef<Arg> &&
+std::is_same_v<std::remove_cvref_t<Arg>, std::remove_cvref_t<RWRetType<Cap, Site>>> &&
+std::is_convertible_v<RWRetType<Cap, Site>, Arg>;
 
-template<typename ArgsList, typename CapsList>
+template<typename ArgsList, typename CapsList, typename Site>
 struct CapsArgListMatchImpl : public std::false_type
 {};
 
-template<typename... Args, typename... Caps>
+template<typename... Args, typename... Caps, typename Site>
 requires(sizeof...(Args) == sizeof...(Caps))
-struct CapsArgListMatchImpl<TypeList<Args...>, TypeList<Caps...>>
-	: public std::bool_constant<(CapArgMatch<Args, Caps> && ...)>
+struct CapsArgListMatchImpl<TypeList<Args...>, TypeList<Caps...>, Site>
+	: public std::bool_constant<(CapArgMatch<Args, Caps, Site> && ...)>
 {};
 
 template<typename T>
@@ -672,15 +703,15 @@ struct IsUniqueCaps;
 
 template<typename... Caps>
 struct IsUniqueCaps<TypeList<Caps...>>
-	: public std::bool_constant<IsUniqueTypes<std::remove_cvref_t<typename Caps::Type>...>>
+	: public std::bool_constant<IsUniqueTypes<RWType<Caps>...>>
 {};
 
 
-template<typename ArgList, typename CapList>
+template<typename ArgList, typename CapList, typename Site>
 concept ArgsCapsMatch =
 IsTypeList<ArgList> && IsTypeList<CapList> &&
 ArgList::TypeSize == CapList::TypeSize &&
-CapsArgListMatchImpl<ArgList, CapList>::value &&
+CapsArgListMatchImpl<ArgList, CapList, Site>::value &&
 IsUniqueCaps<CapList>::value;
 
 //Transfer首个其余参数必须是NBT_Node&，去掉后才是Caps
@@ -745,44 +776,30 @@ public:
 	using ContextType = Context;
 
 protected:
-	template<typename Cap>
-	static constexpr bool CapAvailable = IsInTypeList<typename Cap::Type, TypeListMerge<typename Context::StoragedTypeList, TypeList<UseV6Parent, UseKeyV7>>>;
+	struct Site
+	{
+		Context &ctx;
+		NBT_Type::Compound &cpdV6Parent;
+		const NBT_Type::String &strV7Key;
+	};
 
-	template<typename F>
-	using DefaultInjectFail = std::conditional_t<ProcessTraits<F>::IsLegacy && ProcessTraits<F>::tag == NBT_TAG::ENUM_END, Drop, KeepOriginal>;
-
-	template<auto Func, IsRW... Capacity, typename... Front>
+	template<auto Func, IsRW<Site>... Capacity, typename... Front>
 	static bool InvokeProcessFunc(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer, Front&... front)
 	{
 		using PT = ProcessTraits<decltype(Func)>;
 
-		[[maybe_unused]] auto ContextTypeSwitcher =
-		[&]<IsRW T>(T) -> auto &
-		{
-			if constexpr (std::same_as<typename T::Type, UseV6Parent>)
-			{
-				return cpdV6Val;
-			}
-			else if constexpr (std::same_as<typename T::Type, UseKeyV7>)
-			{
-				return strV7Key;
-			}
-			else
-			{
-				return ctx.template Value<typename T::Type>();
-			}
-		};
+		Site site{ ctx, cpdV6Val, strV7Key };
 
 		auto CallFunc = [&](auto &in) -> bool
 		{
 			if constexpr (PT::IsLegacy)
 			{
-				std::invoke(Func, in, front..., ContextTypeSwitcher(Capacity{})..., iMcVer);
+				std::invoke(Func, in, front..., Capacity::Value(site)..., iMcVer);
 				return true;
 			}
 			else
 			{
-				return std::invoke(Func, in, front..., ContextTypeSwitcher(Capacity{})..., iMcVer);
+				return std::invoke(Func, in, front..., Capacity::Value(site)..., iMcVer);
 			}
 		};
 
@@ -804,11 +821,10 @@ protected:
 	}
 
 public:
-	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail = KeepRenamed, IsRW... Capacity>
+	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail = KeepRenamed, IsRW<Site>... Capacity>
 	requires
 	(
-		(CapAvailable<Capacity> && ...) && //约束Capacity至少必须在Context或者是两个特定Tag中
-		TransferFunc<decltype(Func)> && ArgsCapsMatch<TransferCaps<decltype(Func)>, TypeList<Capacity...>>
+		TransferFunc<decltype(Func)> && ArgsCapsMatch<TransferCaps<decltype(Func)>, TypeList<Capacity...>, Site>
 	)
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
@@ -842,18 +858,14 @@ public:
 		cpdV6Val.Put(strNewKey, std::move(nodeV7Val));
 	}
 
-	template<ProcessFunc auto Func, FallbackPolicy OnFail = DefaultInjectFail<decltype(Func)>, IsRW... Capacity>
+	template<ProcessFunc auto Func, IsRW<Site>... Capacity>
 	requires
 	(
-		!std::same_as<OnFail, KeepRenamed> &&//不存在rename，总是空
-		(CapAvailable<Capacity> && ...) &&
-		ArgsCapsMatch<InjectCaps<decltype(Func)>, TypeList<Capacity...>>
+		ArgsCapsMatch<InjectCaps<decltype(Func)>, TypeList<Capacity...>, Site> &&
+		ProcessTraits<decltype(Func)>::IsLegacy && ProcessTraits<decltype(Func)>::tag == NBT_TAG::ENUM_END
 	)
 	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
-		if (!InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer))
-		{
-			OnFail::Apply(strV7Key, {}, nodeV7Val, cpdV6Val);
-		}
+		(void)InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
 	}
 };
