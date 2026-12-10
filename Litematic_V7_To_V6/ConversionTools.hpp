@@ -15,6 +15,7 @@
 
 #include <nbt_cpp/NBT_Node.hpp>
 #include <util/MyAssert.hpp>
+//#define TL_TEST
 #include <util/TypeList.hpp>
 
 template<NBT_TAG tagType>
