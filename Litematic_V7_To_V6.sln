@@ -42,7 +42,9 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "util", "util", "{B9BF7942-B
 	ProjectSection(SolutionItems) = preProject
 		Dependencies\util\CodeTimer.hpp = Dependencies\util\CodeTimer.hpp
 		Dependencies\util\CPP_Helper.h = Dependencies\util\CPP_Helper.h
+		Dependencies\util\MD5.hpp = Dependencies\util\MD5.hpp
 		Dependencies\util\MyAssert.hpp = Dependencies\util\MyAssert.hpp
+		Dependencies\util\TypeList.hpp = Dependencies\util\TypeList.hpp
 	EndProjectSection
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Resources", "Resources", "{4F739BC6-FA3F-4134-B913-ADC24F261855}"

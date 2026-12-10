@@ -27,6 +27,13 @@
 /// @note 视图对象用于减少String拷贝构造开销，内部直接引用字符数组指针，不持有字符串
 #define MU8STRV(charLiteralString) (NBT_Type::String::View(U8TOMU8STR(u8##charLiteralString)))//从工具返回的std::string_view构造到nbt的string::view
 
+/// @def MU8RAW(charLiteralString)
+/// @brief 从C风格字符串获取M-UTF-8的原始字符数据
+/// @param charLiteralString C风格字符串字面量
+/// @return 存储C风格字符串转换到存储M-UTF-8的原始数组
+/// @note 字符数组原始数据，适用于需要NTTP适配的场景
+#define MU8RAW(charLiteralString) U8TOMU8RAW(u8##charLiteralString)
+
 template <bool bIsConst>
 class NBT_Node_View;
 
