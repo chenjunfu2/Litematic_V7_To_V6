@@ -628,7 +628,7 @@ struct IsUniqueCaps;
 
 template<typename... Caps>
 struct IsUniqueCaps<TypeList<Caps...>>
-	: public std::bool_constant<IsUniqueTypes<TypeList<RWType<Caps>...>>>
+	: public std::bool_constant<TL::IsUniqueTypes<TypeList<RWType<Caps>...>>>
 {};
 
 
@@ -646,7 +646,7 @@ ProcessTraits<F>::ArgList::TypeSize > 0 &&
 std::same_as<TL::Front<typename ProcessTraits<F>::ArgList>, NBT_Node &>;
 
 template<TransferFunc F>
-using TransferCaps = PopFront<typename ProcessTraits<F>::ArgList>;
+using TransferCaps = TL::PopFront<typename ProcessTraits<F>::ArgList>;
 
 //Inject默认无特殊参数
 template<ProcessFunc F>
