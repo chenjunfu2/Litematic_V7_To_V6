@@ -18,6 +18,16 @@
 //#define TL_TEST
 #include <util/TypeList.hpp>
 
+template<typename S>
+concept IsNBTKeyString = NBT_String_Helper::Is_NBT_String_Or_View<std::remove_cvref_t<S>>;
+
+template<auto F>//func f
+#ifdef _MSC_VER
+using FuncType_T = std::decay_t<decltype(F)>;//msvc bug
+#else
+using FuncType_T = decltype(F);
+#endif
+
 template<NBT_TAG tagType>
 requires(tagType <= NBT_TAG::ENUM_END)
 struct TagToTypeSafe
@@ -61,16 +71,15 @@ using TagToTypeSafe_T = TagToTypeSafe<tagType>::type;
 struct NoneValue//空值占位符
 {};
 
+template<typename T>
+concept IsNoneValue = std::same_as<std::remove_cvref_t<T>, NoneValue>;
 
-template<NBT_TAG tagType = NBT_TAG::ENUM_END, typename DV = NoneValue, typename SS, typename ST>
+
+template<NBT_TAG tagType = NBT_TAG::ENUM_END, typename DV = NoneValue, IsNBTKeyString SS, IsNBTKeyString ST>
 requires
 (
-	NBT_String_Helper::Is_NBT_String_Or_View<std::remove_cvref_t<SS>> &&
-	NBT_String_Helper::Is_NBT_String_Or_View<std::remove_cvref_t<ST>> &&
-	(
-		std::same_as<std::remove_cvref_t<DV>, NoneValue> ||
-		std::is_constructible_v<TagToTypeSafe_T<tagType>, DV>//如果NoneValue，那么前面短路，否则tagType是END，那么测试NBT_NODE，否则按类型要求测试
-	)
+	IsNoneValue<DV> ||
+	std::is_constructible_v<TagToTypeSafe_T<tagType>, DV>//如果NoneValue，那么前面短路，否则tagType是END，那么测试NBT_NODE，否则按类型要求测试
 )
 bool TryRenameMove(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, DV &&defaultVal = NoneValue{})
 {
@@ -82,7 +91,7 @@ bool TryRenameMove(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Comp
 	}
 	else
 	{
-		if constexpr (!std::same_as<std::remove_cvref_t<DV>, NoneValue>)
+		if constexpr (!IsNoneValue<DV>)
 		{
 			using Type_T = TagToTypeSafe_T<tagType>;//NBT_TAG::ENUM_END -> NBT_NODE
 			if constexpr (std::same_as<std::remove_cvref_t<DV>, Type_T>)
@@ -103,17 +112,15 @@ bool TryRenameMove(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Comp
 	}
 }
 
-template<NBT_TAG tagSourceType, NBT_TAG tagTargetType, typename DV = NoneValue, typename SS, typename ST>
+template<NBT_TAG tagSourceType, NBT_TAG tagTargetType, typename DV = NoneValue, IsNBTKeyString SS, IsNBTKeyString ST>
 requires
 (
-	NBT_String_Helper::Is_NBT_String_Or_View<std::remove_cvref_t<SS>> &&
-	NBT_String_Helper::Is_NBT_String_Or_View<std::remove_cvref_t<ST>> &&
 	tagSourceType != tagTargetType &&
 	tagSourceType < NBT_TAG::ENUM_END &&
 	tagTargetType < NBT_TAG::ENUM_END &&
 	std::is_constructible_v<NBT_Type::TagToType_T<tagTargetType>, NBT_Type::TagToType_T<tagSourceType> &&> &&
 	(
-		std::same_as<std::remove_cvref_t<DV>, NoneValue> ||
+		IsNoneValue<DV> ||
 		std::is_constructible_v<NBT_Type::TagToType_T<tagTargetType>, DV>
 	)
 )
@@ -130,7 +137,7 @@ bool TryRenameCast(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Comp
 	}
 	else
 	{
-		if constexpr (!std::same_as<std::remove_cvref_t<DV>, NoneValue>)
+		if constexpr (!IsNoneValue<DV>)
 		{
 			if constexpr (std::same_as<std::remove_cvref_t<DV>, Target_T>)
 			{
@@ -149,20 +156,16 @@ bool TryRenameCast(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Comp
 	}
 }
 
-template<NBT_TAG tagType = NBT_TAG::ENUM_END, typename SS, typename ST, typename F>
+template<NBT_TAG tagType = NBT_TAG::ENUM_END, IsNBTKeyString SS, IsNBTKeyString ST, typename F>
 requires
 (
-	NBT_String_Helper::Is_NBT_String_Or_View<std::remove_cvref_t<SS>> &&
-	NBT_String_Helper::Is_NBT_String_Or_View<std::remove_cvref_t<ST>> &&
 	(
-		(
-			tagType == NBT_TAG::ENUM_END &&
-			std::same_as<std::invoke_result_t<F, NBT_Node &, NBT_Node &>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
-		) ||
-		(
-			tagType < NBT_TAG::ENUM_END &&//短路求值保护NBT_Type::TagToType_T<tagType>中的requires，否则硬错误
-			std::same_as<std::invoke_result_t<F, NBT_Type::TagToType_T<tagType> &, NBT_Node &>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
-		)
+		tagType == NBT_TAG::ENUM_END &&
+		std::same_as<std::invoke_result_t<F, NBT_Node &, NBT_Node &>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
+	) ||
+	(
+		tagType < NBT_TAG::ENUM_END &&//短路求值保护NBT_Type::TagToType_T<tagType>中的requires，否则硬错误
+		std::same_as<std::invoke_result_t<F, NBT_Type::TagToType_T<tagType> &, NBT_Node &>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
 	)
 )// use: [](NBT_Node/NBT_Type::xxx &v7Val, NBT_Node &v6Val) -> bool {};
 bool TryRenameTransfer(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, F &&funcTransfer)
@@ -275,7 +278,7 @@ public:
 			std::invoke(itFind->second, strV7Key, nodeV7Val, out, ctx, iMcVer);//注册，处理
 		}
 
-		if constexpr (!std::same_as<std::remove_cvref_t<F>, NoneValue>)
+		if constexpr (!IsNoneValue<F>)
 		{
 			std::invoke(std::forward<F>(f), mapTagProcessing, in, out, ctx, iMcVer);//在提交之前执行
 		}
@@ -360,7 +363,7 @@ public://accessor
 
 public:
 	template<typename D>
-	requires(!std::same_as<std::remove_cvref_t<decltype(Func)>, NoneValue>)
+	requires(!IsNoneValue<decltype(Func)>)
 	void Commit(D &data)
 	{
 		std::invoke(Func, data, value);
@@ -374,8 +377,8 @@ static_assert(!HasMutableValue<ContextSlot<const NBT_Type::Compound, CompoundCom
 static_assert(HasMutableValue<ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
 
 
-template<typename... Types>
-requires(TL::IsUniqueTypes<TypeList<Types...>> && (IsStorageSlotType<Types> && ...))
+template<IsStorageSlotType... Types>
+requires(TL::IsUniqueTypes<TypeList<Types...>>)
 class MappingContext
 {
 public:
@@ -448,17 +451,13 @@ template <typename T>
 struct ValidMappingContextImpl : public std::false_type
 {};
 
-template <typename... Ts>
-requires(TL::IsUniqueTypes<TypeList<Ts...>> && (IsStorageSlotType<Ts> && ...))
+template <IsStorageSlotType... Ts>
+requires(TL::IsUniqueTypes<TypeList<Ts...>>)
 struct ValidMappingContextImpl<MappingContext<Ts...>> : public std::true_type
 {};
 
 template <typename T>
 concept ValidMappingContext = ValidMappingContextImpl<T>::value;
-
-template <typename... Args>
-requires(sizeof...(Args) > 0)
-using LastType_T = typename decltype((std::type_identity<Args>{}, ...))::type;
 
 template<typename F>
 struct ProcessTraits;
@@ -467,38 +466,54 @@ template<typename F>
 requires(requires(F f) { &F::operator(); })
 struct ProcessTraits<F>
 	: public ProcessTraits<decltype(&F::operator())>//非泛型lambda转类成员
-{};
+{
+	static constexpr bool IsLambda = true;
+};
 
 template<typename C, typename R, typename... Args>
 struct ProcessTraits<R(C:: *)(Args...) const>//类成员函数const
 	: public ProcessTraits<R(*)(Args...)>//类成员转函数指针
-{};
+{
+	static constexpr bool IsMemberFunc = true;
+	static constexpr bool IsConstMember = true;
+};
 
 template<typename C, typename R, typename... Args>
 struct ProcessTraits<R(C:: *)(Args...) const noexcept>//类成员函数const noexcept
 	: public ProcessTraits<R(*)(Args...)>//类成员转函数指针
-{};
+{
+	static constexpr bool IsNoexcept = true;
+	static constexpr bool IsMemberFunc = true;
+	static constexpr bool IsConstMember = true;
+};
 
 template<typename C, typename R, typename... Args>
 struct ProcessTraits<R(C:: *)(Args...)>//类成员函数noconst
 	: public ProcessTraits<R(*)(Args...)>//类成员转函数指针
-{};
+{
+	static constexpr bool IsMemberFunc = true;
+};
 
 template<typename C, typename R, typename... Args>
 struct ProcessTraits<R(C:: *)(Args...) noexcept>//类成员函数noconst noexcept
 	: public ProcessTraits<R(*)(Args...)>//类成员转函数指针
-{};
+{
+	static constexpr bool IsNoexcept = true;
+	static constexpr bool IsMemberFunc = true;
+};
 
 template<typename R, typename... Args>
 struct ProcessTraits<R(*)(Args...) noexcept> : public ProcessTraits<R(*)(Args...)>//普通函数指针noexcept
-{};
+{
+	static constexpr bool IsNoexcept = true;
+};
 
 template<typename R, typename In, typename... Args>
 requires
 (
 	(std::is_void_v<R> || std::same_as<R, bool>) &&
 	(std::same_as<In, NBT_Node> || NBT_Type::IsValidType_V<In>) &&
-	(sizeof...(Args) > 0 && std::same_as<std::remove_cvref_t<LastType_T<Args...>>, NBT_Type::Int>)//至少有一个，也就是末尾Int
+	(sizeof...(Args) > 0 && std::same_as<std::remove_cvref_t<TL::Back<TypeList<Args...>>>, NBT_Type::Int>)//至少有一个，也就是末尾Int
 )
 struct ProcessTraits<R(*)(In &tagIn, Args...)>//普通函数指针
 {
@@ -506,6 +521,11 @@ struct ProcessTraits<R(*)(In &tagIn, Args...)>//普通函数指针
 	using ArgList = TL::PopBack<TypeList<Args...>>;//去除末尾Int
 	static constexpr NBT_TAG tag = TypeToTagSafe_V<In>;
 	static constexpr bool IsLegacy = std::is_void_v<R>;
+
+	static constexpr bool IsNoexcept = false;
+	static constexpr bool IsLambda = false;
+	static constexpr bool IsMemberFunc = false;
+	static constexpr bool IsConstMember = false;
 };
 
 template<typename T>
@@ -625,12 +645,7 @@ struct CapsArgListMatchImpl<TypeList<Args...>, TypeList<Caps...>, Site>
 {};
 
 template<typename T>
-struct IsUniqueCaps;
-
-template<typename... Caps>
-struct IsUniqueCaps<TypeList<Caps...>>
-	: public std::bool_constant<TL::IsUniqueTypes<TypeList<RWType<Caps>...>>>
-{};
+concept IsUniqueCaps = TL::IsTypeList<T> && TL::IsUniqueTypes<TL::Transform<RWType, T>>;
 
 
 template<typename ArgList, typename CapList, typename Site>
@@ -638,7 +653,7 @@ concept ArgsCapsMatch =
 TL::IsTypeList<ArgList> && TL::IsTypeList<CapList> &&
 ArgList::TypeSize == CapList::TypeSize &&
 CapsArgListMatchImpl<ArgList, CapList, Site>::value &&
-IsUniqueCaps<CapList>::value;
+IsUniqueCaps<CapList>;
 
 //Transfer首个其余参数必须是NBT_Node&，去掉后才是Caps
 template<typename F>
@@ -692,13 +707,6 @@ static_assert(FallbackPolicy<Drop>);
 
 template<typename T, typename S>
 concept IsDest = IsRW<T, S> && std::same_as<RWRetType<T, S>, NBT_Type::Compound &>;
-
-template<auto F>//func f
-#ifdef _MSC_VER
-using FuncType_T = std::decay_t<decltype(F)>;
-#else
-using FuncType_T = decltype(F);
-#endif
 
 template<ValidMappingContext Context>
 class Rules
