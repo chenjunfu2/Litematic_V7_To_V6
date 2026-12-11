@@ -239,7 +239,8 @@ std::optional<NBT_Type::Int> String2Int(const NBT_Type::String &strNumber)
 	return iRet;
 }
 
-
+namespace Impl
+{
 template<typename Map, typename Context, typename In = NBT_Type::Compound, typename Out = NBT_Type::Compound>
 class TagMappingImpl
 {
@@ -263,7 +264,7 @@ public:
 
 	template<typename... Args>
 	requires(std::is_constructible_v<MapType, Args&&...>)
-	TagMappingImpl(Args&&... args)
+		TagMappingImpl(Args&&... args)
 		: mapTagProcessing(std::forward<Args>(args)...)
 	{}
 
@@ -287,16 +288,16 @@ public:
 		{
 			std::invoke(std::forward<F>(f), mapTagProcessing, in, out, ctx, iMcVer);//在提交之前执行
 		}
-		
+
 		ctx.Commit(out);//槽位的产物提交
 	}
 };
-
+}//---------------- Impl ----------------//
 
 template<typename V, typename Ctx>
-class TagMapping : public TagMappingImpl<std::unordered_map<NBT_Type::String, V>, Ctx, NBT_Type::Compound, NBT_Type::Compound>
+class TagMapping : public Impl::TagMappingImpl<std::unordered_map<NBT_Type::String, V>, Ctx, NBT_Type::Compound, NBT_Type::Compound>
 {
-	using Base = TagMappingImpl<std::unordered_map<NBT_Type::String, V>, Ctx, NBT_Type::Compound, NBT_Type::Compound>;
+	using Base = Impl::TagMappingImpl<std::unordered_map<NBT_Type::String, V>, Ctx, NBT_Type::Compound, NBT_Type::Compound>;
 	using Base::Base;//继承基类构造
 };
 
@@ -843,3 +844,350 @@ public:
 		(void)Func(strV7Key, nodeV7Val, cpdV6Val, iMcVer);
 	}
 };
+
+/*0
+//----------------映射系统整体执行流程----------------//
+输入 Compound
+	  │
+	  ▼
+TagMapping::DoMapping()
+	  │
+	  ├── Key 未注册
+	  │      └── 原样移动到输出
+	  │
+	  ├── Key 已注册
+	  │		 │
+	  │		 ▼
+	  │	 Rules API
+	  │		 │
+	  │		 ├── RenameMove
+	  │		 ├── RenameCast
+	  │		 ├── RenameTransfer
+	  │		 ├── Inject
+	  │		 └── Legacy
+	  │			────┬────
+	  │				│
+	  │				▼
+	  │		  MappingContext
+	  │				│
+	  │				▼
+	  │		   ContextSlot
+	  │				│
+	  │				▼
+	  │		  处理数据 / 更新状态
+	  │
+	  ▼
+提交前回调
+	  │
+	  ▼
+Context::Commit(out)
+	  │
+	  ▼
+最终输出 Compound
+*/
+
+/*1
+//----------------Rules 规则系统与规则类型----------------//
+Rules<Context>
+	│
+	├── 定义统一规则函数签名
+	│       │
+	│       ├── strV7Key
+	│       ├── nodeV7Val
+	│       ├── cpdV6Val
+	│       ├── Context&
+	│       └── iMcVer
+	│
+	├── 创建 Site
+	│       │
+	│       ├── ctx
+	│       ├── cpdV6Parent
+	│       └── strV7Key
+	│
+	└── 执行具体规则
+			│
+			├── RenameMove
+			│       └── 不需要 Context
+			│
+			├── RenameCast
+			│       └── 使用内部 CastFunc
+			│
+			├── RenameTransfer
+			│       │
+			│       └── InvokeProcessFunc
+			│               │
+			│               ├── 原始 NBT 数据
+			│               ├── Context 参数注入
+			│               └── 输出 NBT_Node
+			│
+			├── Inject
+			│       │
+			│       └── InvokeProcessFunc
+			│               │
+			│               ├── 原始 NBT 数据
+			│               └── Context 参数注入
+			│
+			├── Into
+			│     └── 重定向目标 Compound
+			│
+			└── Legacy
+				  └── 适配旧版处理函数
+*/
+
+/*2
+//----------------规则函数参数注入流程----------------//
+Rules<Context>
+	│
+	├── RenameTransfer<Func, Capacity...>
+	│				│
+	│				▼
+	│		ProcessTraits<Func>
+	│				│
+	│				▼
+	│		   TransferCaps
+	│				│
+	│				├── 第一个参数：NBT_Node&
+	│				│
+	│				└── 后续参数：Capacity...
+	│							│
+	│							▼
+	│					  ArgsCapsMatch
+	│							│
+	│							▼
+	│					InvokeProcessFunc
+	│							│
+	│							▼
+	│						  Site
+	│							│
+	│							▼
+	│				  Capacity::Value(site)...
+	│							│
+	│							▼
+	│						调用 Func
+	│
+	│
+	└── Inject<Func, Capacity...>
+					│
+					▼
+			ProcessTraits<Func>
+					│
+					▼
+				InjectCaps
+					│
+					▼
+			  ArgsCapsMatch
+					│
+					▼
+			InvokeProcessFunc
+					│
+					▼
+				  Site
+					│
+					▼
+		  Capacity::Value(site)...
+					│
+					▼
+				调用 Func
+*/
+
+/*3
+//----------------规则参数访问接口----------------//
+Read<T>
+	│
+	└── site.ctx.Value<T>()
+			│
+			└── const T&
+
+Write<T>
+	│
+	└── site.ctx.Value<T>()
+			│
+			└── T&
+
+
+RV6Parent
+	│
+	└── site.cpdV6Parent
+			│
+			└── const Compound&
+
+WV6Parent
+	│
+	└── site.cpdV6Parent
+			│
+			└── Compound&
+
+RKeyV7
+	│
+	└── site.strV7Key
+			│
+			└── const String&
+*/
+
+/*4
+//----------------MappingContext 与 ContextSlot 结构----------------//
+MappingContext<Slot1, Slot2, Slot3...>
+	│
+	▼
+StorageType = std::tuple<Slot1, Slot2, Slot3...>
+	│
+	├── ContextSlot<T1, Func1>
+	│       │
+	│       ├── value
+	│       │     └── 实际存储的数据
+	│       │
+	│       ├── Value()
+	│       │     └── 读写访问（取决于 const）
+	│       │
+	│       └── Commit(data)
+	│             └── 可选提交函数
+	│
+	├── ContextSlot<T2, Func2>
+	│       │
+	│       ├── value
+	│       ├── Value()
+	│       └── Commit(data)
+	│
+	├── ContextSlot<T3, Func3>
+	│		│
+	│		├── value
+	│		├── Value()
+	│		└── Commit(data)
+	│
+	├── Value<T>()
+	│      └── 按类型获取对应 ContextSlot 的 Value()
+	│
+	├── Storage()
+	│      └── 获取底层 tuple
+	│
+	└── Commit(data)
+		   │
+		   ├── 遍历 Slot1
+		   ├── 遍历 Slot2
+		   ├── 遍历 Slot3
+		   │
+		   ▼
+	   分别检查是否存在 Commit(data)
+		   │
+		   ├── 存在 → 执行
+		   └── 不存在 → 忽略
+*/
+
+/*5
+//----------------ContextSlot 提交机制----------------//
+ContextSlot<T, Func>
+	   │
+	   ├── Func = NoneValue
+	   │       └── 不执行提交
+	   │
+	   └── Func = 自定义提交函数
+			   │
+			   ▼
+		   Func(data, value)
+*/
+
+/*6
+//----------------规则参数访问范围与数据来源----------------//
+规则参数访问范围
+	│
+	├── MappingContext
+	│       │
+	│       ├── Read<T>
+	│       │       └── 只读访问 ContextSlot<T>
+	│       │
+	│       └── Write<T>
+	│               └── 可读写访问 ContextSlot<T>
+	│
+	└── Site
+			│
+			├── RV6Parent
+			│       └── 只读访问 V6 父级 Compound
+			│
+			├── WV6Parent
+			│       └── 可读写访问 V6 父级 Compound
+			│
+			└── RKeyV7
+					└── 只读访问当前 V7 Key
+*/
+
+
+/*7
+//----------------Capacity 参数约束----------------//
+Capacity...
+	│
+	▼
+ArgsCapsMatch
+	│
+	├── 参数数量一致
+	│
+	├── 参数类型匹配
+	│
+	├── 必须返回左值引用
+	│
+	└── 对应的 RWType 不能重复
+*/
+
+/*8
+//----------------映射系统整体架构关系----------------//
+					 映射系统
+						│
+		  ┌─────────────┴─────────────┐
+		  │                           │
+		  ▼                           ▼
+	 TagMapping                    Context
+		  │                           │
+		  ▼                           ▼
+	 DoMapping()                MappingContext
+		  │                           │
+   ┌──────┴──────┐                    ▼
+   │             │              ContextSlot...
+   ▼             ▼                    │
+Key 未注册    Key 已注册               ├── Value()
+   │             │                    │
+   ▼             ▼                    └── Commit()
+原样移动    Rules<Context>
+				 │
+	 ┌───────────┼───────────┐
+	 │           │           │
+     ▼           ▼           ▼
+   Rename     Transfer     Inject
+   /Cast         │           │
+				 │           │
+				 ▼           ▼
+			ProcessFunc  ProcessFunc
+				 │           │
+				 └─────┬─────┘
+					   │
+					   ▼
+				    Invoke
+					   │
+					   ▼
+					 Site
+					   │
+		  ┌────────────┼────────────┐
+		  │            │            │
+		  ▼            ▼            ▼
+		 ctx      cpdV6Parent   strV7Key
+		  │            │            │
+	  ┌───┴───┐        │            │
+	  │       │        │            │
+	  ▼       ▼        ▼            ▼
+	Read    Write  RV6Parent      RKeyV7
+					   │
+				   WV6Parent
+					   │
+					   ▼
+				Capacity 参数注入
+					   │
+					   ▼
+			   数据处理 / 状态修改
+					   │
+					   ▼
+				   DoMapping
+					   │
+					   ▼
+				  Commit(out)
+					   │
+					   ▼
+				    最终输出
+*/
