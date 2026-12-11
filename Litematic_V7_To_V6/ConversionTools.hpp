@@ -772,6 +772,8 @@ struct RRunner
 	}
 };
 
+static_assert(!FallbackPolicy<WV6Parent> && !FallbackPolicy<RV6Parent> && !FallbackPolicy<RKeyV7> && !FallbackPolicy<RRunner>);
+
 template<typename Cap, typename Dest>
 using ResolveId = std::conditional_t<std::same_as<RWType<Cap>, V6ParentTag>, RWType<Dest>, RWType<Cap>>;//把Cap中是V6ParentTag的映射为Dest
 
@@ -871,14 +873,6 @@ protected:
 	}
 
 public:
-	//template<IsDest<Site> Dest, FuncPointer Inner>
-	//requires(Inner != nullptr)
-	//static void Into(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
-	//{
-	//	Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
-	//	Inner(strV7Key, nodeV7Val, Dest::Value(site), ctx, iMcVer);//狸猫换太子，只影响写入、回退位置。
-	//}
-
 	template<IsInto At, IsMU8StringArray auto NewKey>
 	requires(IsDest<typename At::DestType, Site>)
 	static void RenameMove(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
@@ -904,7 +898,7 @@ public:
 	)
 	static void RenameCast(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
-		return RenameTransfer<At, NewKey, &CastFunc<tagFrom, tagTo>, OnFail>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+		return RenameTransferImpl<At, NewKey, &CastFunc<tagFrom, tagTo>, OnFail>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
 	}
 
 	template<IsMU8StringArray auto NewKey, NBT_TAG tagFrom, NBT_TAG tagTo, FallbackPolicy OnFail = KeepRenamed>
@@ -914,14 +908,15 @@ public:
 		return RenameCast<Into<WV6Parent>, NewKey, tagFrom, tagTo, OnFail>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
 	}
 
-	template<IsInto At, IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail = KeepRenamed, IsRW<Site>... Capacity>
+protected:
+	template<IsInto At, IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail, IsRW<Site>... Capacity>
 	requires
 	(
 		IsDest<typename At::DestType, Site> &&
 		NoParentAlias<typename At::DestType, Capacity...> &&
 		TransferFunc<FuncType_T<Func>> && ArgsCapsMatch<TransferCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site>
 	)
-	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void/bool Func(NBT_Type_Any V7Val, NBT_Node V6Out, CapStorage..., NBT_Int McVer)
+	static void RenameTransferImpl(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void/bool Func(NBT_Type_Any V7Val, NBT_Node V6Out, CapStorage..., NBT_Int McVer)
 	{
 		static constexpr auto strNewKey = RAWARR2STR(NewKey);
 		
@@ -939,11 +934,29 @@ public:
 		}
 	}
 
-	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail = KeepRenamed, IsRW<Site>... Capacity>
-	requires(requires{ &RenameTransfer<Into<WV6Parent>, NewKey, Func, OnFail, Capacity...>; })
-	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void/bool Func(NBT_Type_Any V7Val, NBT_Node V6Out, CapStorage..., NBT_Int McVer)
+public:
+	template<IsInto At, IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail, IsRW<Site>... Capacity>
+	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
-		return RenameTransfer<Into<WV6Parent>, NewKey, Func, OnFail, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+		RenameTransferImpl<At, NewKey, Func, OnFail, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+	}
+
+	template<IsInto At, IsMU8StringArray auto NewKey, ProcessFunc auto Func, IsRW<Site>... Capacity>
+	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		RenameTransferImpl<At, NewKey, Func, KeepRenamed, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+	}
+
+	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail, IsRW<Site>... Capacity>
+	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		RenameTransferImpl<Into<WV6Parent>, NewKey, Func, OnFail, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+	}
+
+	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, IsRW<Site>... Capacity>
+	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		RenameTransferImpl<Into<WV6Parent>, NewKey, Func, KeepRenamed, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
 	}
 
 	template<IsInto At, ProcessFunc auto Func, IsRW<Site>... Capacity>
