@@ -1165,7 +1165,7 @@ void ProcessCanDo(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, N
 }
 
 //物品Tag处理
-void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessComponentsTagOld(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
 	enum class UseTagType
 	{
@@ -1224,6 +1224,189 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 		{ MU8STR("minecraft:tropical_fish/pattern_color"),{ false,	UseTagType::V6Tag,			ProcessTropicalFishData } },
 
 		
+		{ MU8STR("minecraft:map_color"),				{ false,	UseTagType::DisplayTag,		RenameOnly<MU8RAW("MapColor")> } },
+		{ MU8STR("minecraft:dyed_color"),				{ false,	UseTagType::DisplayTag,		RenameAndProcess<MU8RAW("color"),	ProcessDyedColor> } },
+		{ MU8STR("minecraft:lore"),						{ false,	UseTagType::DisplayTag,		RenameAndProcess<MU8RAW("Lore"),	ProcessTextComponentListTag> } },
+		{ MU8STR("minecraft:custom_name"),				{ false,	UseTagType::DisplayTag,		RenameAndProcess<MU8RAW("Name"),	ProcessTextComponentTag> } },
+		//{ MU8STR("minecraft:item_name"),				{ false,	UseTagType::DisplayTag,		RenameAndProcess<MU8RAW("Name"),	ProcessTextComponentTag> } },
+
+
+		{ MU8STR("minecraft:block_entity_data"),		{ false,	UseTagType::BlockEntityTag,	ProcessBlockEntityData } },
+
+
+
+		{ MU8STR("minecraft:charged_projectiles"),		{ false,	UseTagType::V6Tag,
+			+[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+			{
+				cpdV6TagData.PutByte(MU8STR("Charged"), 1);//boolean=true
+				RenameAndProcess<MU8RAW("ChargedProjectiles"), ProcessChargedProjectile>(strV7TagKey, nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
+			}}
+		},
+
+
+
+		{ MU8STR("minecraft:banner_patterns"),			{ false,	UseTagType::BlockEntityTag,
+			+[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+			{
+				cpdV6TagData.PutString(MU8STR("id"), MU8STR("minecraft:banner"));
+				RenameAndProcess<MU8RAW("Patterns"), ProcessPatterns>(strV7TagKey, nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
+			}}
+		},
+		{ MU8STR("minecraft:bees"),						{ true,		UseTagType::BlockEntityTag,
+			+[](const NBT_Type::String &strItemId, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+			{
+				cpdV6TagData.PutString(MU8STR("id"), strItemId);
+				RenameAndProcess<MU8RAW("Bees"), ProcessBees>(MU8STR(""), nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
+			}}
+		},
+		{ MU8STR("minecraft:container"),				{ true,		UseTagType::BlockEntityTag,
+			+[](const NBT_Type::String &strItemId, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+			{
+				if (strItemId.find(MU8STR("decorated_pot")) != strItemId.npos)
+				{
+					RenameAndProcess<MU8RAW("item"), ProcessSingleItemNested>(MU8STR(""), nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
+				}
+				else
+				{
+					RenameAndProcess<MU8RAW("Items"), ProcessItemsNested>(MU8STR(""), nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
+				}
+
+				bool bShulker = strItemId.find(MU8STR("shulker")) != strItemId.npos;
+				cpdV6TagData.PutString(MU8STR("id"), bShulker ? MU8STR("minecraft:shulker_box") : strItemId);
+			}}
+		},
+		{ MU8STR("minecraft:container_loot"),			{ true,		UseTagType::BlockEntityTag,
+			+[](const NBT_Type::String &strItemId, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+			{
+				cpdV6TagData.PutString(MU8STR("id"), strItemId);
+				RenameAndProcess<MU8RAW("LootTable"), ProcessLootTable>(MU8STR(""), nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
+			}}
+		},
+		{ MU8STR("minecraft:lock"),						{ true,		UseTagType::BlockEntityTag,
+			+[](const NBT_Type::String &strItemId, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+			{
+				cpdV6TagData.PutString(MU8STR("id"), strItemId);
+				cpdV6TagData.Put(MU8STR("Lock"), std::move(nodeV7TagVal));
+			}}
+		},
+		{ MU8STR("minecraft:pot_decorations"),			{ true,		UseTagType::BlockEntityTag,
+			+[](const NBT_Type::String &strItemId, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+			{
+				cpdV6TagData.PutString(MU8STR("id"), strItemId);
+				RenameOnly<MU8RAW("sherds")>(MU8STR(""), nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
+			}}
+		},
+	};
+
+	NBT_Type::Compound cpdBlockEntityTag;
+	NBT_Type::Compound cpdDisplayTag;
+
+	for (auto &[strV7Key, strV7Val] : cpdV7Tag)
+	{
+		//查找是否有匹配的处理过程
+		auto itFind = mapProcess.find(strV7Key);
+		if (itFind == mapProcess.end())
+		{
+			//不匹配直接移动处理
+			cpdV6Tag.Put(strV7Key, std::move(strV7Val));
+			continue;
+		}
+
+		//进行处理
+		auto &mapVal = itFind->second;
+		switch (mapVal.enUseTagType)
+		{
+		default:
+		case UseTagType::V6Tag:
+			mapVal.funcProcess(mapVal.bUseItemId ? strItemId : strV7Key, strV7Val, cpdV6Tag, iV7McDataVersion);
+			break;
+		case UseTagType::BlockEntityTag:
+			mapVal.funcProcess(mapVal.bUseItemId ? strItemId : strV7Key, strV7Val, cpdBlockEntityTag, iV7McDataVersion);
+			break;
+		case UseTagType::DisplayTag:
+			mapVal.funcProcess(mapVal.bUseItemId ? strItemId : strV7Key, strV7Val, cpdDisplayTag, iV7McDataVersion);
+			break;
+		}
+	}
+
+	if (!cpdBlockEntityTag.Empty())
+	{
+		cpdV6Tag.PutCompound(MU8STR("BlockEntityTag"), std::move(cpdBlockEntityTag));
+	}
+
+	if (!cpdDisplayTag.Empty())
+	{
+		cpdV6Tag.PutCompound(MU8STR("display"), std::move(cpdDisplayTag));
+	}
+
+	return;
+}
+
+void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion)
+{
+	//槽位声明
+	using ItemIdSlot = ContextSlot<const NBT_Type::String &>;
+	using BlockEntitySlot = ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("BlockEntityTag")>{}>;
+	using DisplaySlot = ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("display")>{}>;
+
+	//读写代理
+	using RItemId = Read<ItemIdSlot>;
+	using WBlockEntity = Write<BlockEntitySlot>;
+	using WDisplay = Write<DisplaySlot>;
+
+	//上下文能力、规则注册、映射表
+	using Ctx = MappingContext<ItemIdSlot, BlockEntitySlot, DisplaySlot>;
+	using CompRules = Rules<Ctx>;
+	using CompMapping = TagMapping<CompRules::FuncPointer, Ctx>;
+
+	//规则简写代理
+	using R = CompRules;
+
+	Ctx ctx{ strItemId, {}, {} };
+
+	const static std::unordered_map<NBT_Type::String, MapVal_T> mapProcess =
+	{
+		{ MU8STR("minecraft:block_state"),				{ false,	UseTagType::V6Tag,			RenameOnly<MU8RAW("BlockStateTag")> } },
+		{ MU8STR("minecraft:instrument"),				{ false,	UseTagType::V6Tag,			RenameOnly<MU8RAW("instrument")> } },
+		{ MU8STR("minecraft:map_id"),					{ false,	UseTagType::V6Tag,			RenameOnly<MU8RAW("map")> } },
+		{ MU8STR("minecraft:recipes"),					{ false,	UseTagType::V6Tag,			RenameOnly<MU8RAW("Recipes")> } },
+		{ MU8STR("minecraft:suspicious_stew_effects"),	{ false,	UseTagType::V6Tag,			RenameOnly<MU8RAW("effects")> } },
+		{ MU8STR("minecraft:trim"),						{ false,	UseTagType::V6Tag,			RenameOnly<MU8RAW("Trim")> } },
+		{ MU8STR("minecraft:custom_model_data"),		{ false,	UseTagType::V6Tag,			RenameOnly<MU8RAW("CustomModelData")> } },
+		{ MU8STR("minecraft:damage"),					{ false,	UseTagType::V6Tag,			RenameOnly<MU8RAW("Damage")> } },
+		{ MU8STR("minecraft:debug_stick_state"),		{ false,	UseTagType::V6Tag,			RenameOnly<MU8RAW("DebugProperty")> } },
+		{ MU8STR("minecraft:note_block_sound"),			{ false,	UseTagType::V6Tag,			RenameOnly<MU8RAW("note_block_sound")> } },
+		{ MU8STR("minecraft:repair_cost"),				{ false,	UseTagType::V6Tag,			RenameOnly<MU8RAW("RepairCost")> } },
+
+		{ MU8STR("minecraft:bundle_contents"),			{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Items"),				ProcessItems> } },
+		{ MU8STR("minecraft:entity_data"),				{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("EntityTag"),			ProcessEntityTag> } },
+		{ MU8STR("minecraft:firework_explosion"),		{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Explosion"),			ProcessFireworkExplosion> } },
+		{ MU8STR("minecraft:fireworks"),				{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Fireworks"),			ProcessFireworks> } },
+		{ MU8STR("minecraft:map_decorations"),			{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Decorations"),			ProcessMapDecorations> } },
+		{ MU8STR("minecraft:profile"),					{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("SkullOwner"),			ProcessSkullProfile> } },
+		{ MU8STR("minecraft:axolotl/variant"),			{ false,	UseTagType::V6Tag,			RenameAndProcess<MU8RAW("Variant"),				ProcessAxolotlVariant> } },
+
+		{ MU8STR("minecraft:enchantments"),				{ false,	UseTagType::V6Tag,			ProcessEnchantments<MU8RAW("Enchantments")> } },
+		{ MU8STR("minecraft:stored_enchantments"),		{ false,	UseTagType::V6Tag,			ProcessEnchantments<MU8RAW("StoredEnchantments")> } },
+		{ MU8STR("minecraft:unbreakable"),				{ false,	UseTagType::V6Tag,			ProcessUnbreakable<MU8RAW("Unbreakable")> } },
+		{ MU8STR("minecraft:can_break"),				{ false,	UseTagType::V6Tag,			ProcessCanDo<MU8RAW("CanDestroy"), false> } },
+		{ MU8STR("minecraft:can_place_on"),				{ false,	UseTagType::V6Tag,			ProcessCanDo<MU8RAW("CanPlaceOn"), true> } },
+
+		{ MU8STR("minecraft:attribute_modifiers"),		{ false,	UseTagType::V6Tag,			ProcessAttributeModifiers } },
+		{ MU8STR("minecraft:custom_data"),				{ false,	UseTagType::V6Tag,			ProcessCustomData } },
+		{ MU8STR("minecraft:lodestone_tracker"),		{ false,	UseTagType::V6Tag,			ProcessLodestoneTracker } },
+		{ MU8STR("minecraft:potion_contents"),			{ false,	UseTagType::V6Tag,			ProcessPotionContents } },
+		{ MU8STR("minecraft:writable_book_content"),	{ false,	UseTagType::V6Tag,			ProcessWritableBookContent } },
+		{ MU8STR("minecraft:written_book_content"),		{ false,	UseTagType::V6Tag,			ProcessWrittenBookContent } },
+		{ MU8STR("minecraft:bucket_entity_data"),		{ false,	UseTagType::V6Tag,			ProcessBucketEntityData } },
+		//{ MU8STR("minecraft:tooltip_display"),			{ false,	UseTagType::V6Tag,			//TODO } },
+
+
+		{ MU8STR("minecraft:tropical_fish/pattern"),	{ false,	UseTagType::V6Tag,			ProcessTropicalFishData } },
+		{ MU8STR("minecraft:tropical_fish/base_color"),	{ false,	UseTagType::V6Tag,			ProcessTropicalFishData } },
+		{ MU8STR("minecraft:tropical_fish/pattern_color"),{ false,	UseTagType::V6Tag,			ProcessTropicalFishData } },
+
+
 		{ MU8STR("minecraft:map_color"),				{ false,	UseTagType::DisplayTag,		RenameOnly<MU8RAW("MapColor")> } },
 		{ MU8STR("minecraft:dyed_color"),				{ false,	UseTagType::DisplayTag,		RenameAndProcess<MU8RAW("color"),	ProcessDyedColor> } },
 		{ MU8STR("minecraft:lore"),						{ false,	UseTagType::DisplayTag,		RenameAndProcess<MU8RAW("Lore"),	ProcessTextComponentListTag> } },

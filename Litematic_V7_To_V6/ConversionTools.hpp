@@ -18,8 +18,14 @@
 //#define TL_TEST
 #include <util/TypeList.hpp>
 
+template<typename T>
+using Bare_T = std::remove_cvref_t<T>;
+
+template<typename T>
+concept IsBare = std::same_as<Bare_T<T>, T>;
+
 template<typename S>
-concept IsNBTKeyString = NBT_String_Helper::Is_NBT_String_Or_View<std::remove_cvref_t<S>>;
+concept IsNBTKeyString = NBT_String_Helper::Is_NBT_String_Or_View<Bare_T<S>>;
 
 #define RAWARR2STR(MUTF8RawArray) NBT_Type::String::View{ MUTF8RawArray.data(), MUTF8RawArray.size() }
 
@@ -32,10 +38,10 @@ struct IsStdArrayImpl<std::array<T, N>> : std::true_type
 {};
 
 template <typename T>
-concept IsStdArray = IsStdArrayImpl<std::remove_cvref_t<T>>::value;
+concept IsStdArray = IsStdArrayImpl<Bare_T<T>>::value;
 
 template<typename SL>
-concept IsMU8StringArray = IsStdArray<SL> && std::same_as<typename std::remove_cvref_t<SL>::value_type, MUTF8_Char_Type>;
+concept IsMU8StringArray = IsStdArray<SL> && std::same_as<typename Bare_T<SL>::value_type, MUTF8_Char_Type>;
 
 template<auto F>//func f
 #ifdef _MSC_VER
@@ -93,7 +99,7 @@ struct NoneValue//空值占位符
 {};
 
 template<typename T>
-concept IsNoneValue = std::same_as<std::remove_cvref_t<T>, NoneValue>;
+concept IsNoneValue = std::same_as<Bare_T<T>, NoneValue>;
 
 
 template<NBT_TAG tagType = NBT_TAG::ENUM_END, typename DV = NoneValue, IsNBTKeyString SS, IsNBTKeyString ST>
@@ -115,7 +121,7 @@ bool TryRenameMove(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Comp
 		if constexpr (!IsNoneValue<DV>)
 		{
 			using Type_T = TagToTypeSafe_T<tagType>;//NBT_TAG::ENUM_END -> NBT_NODE
-			if constexpr (std::same_as<std::remove_cvref_t<DV>, Type_T>)
+			if constexpr (std::same_as<Bare_T<DV>, Type_T>)
 			{
 				cpdTarget.Put(std::forward<ST>(strTarget), std::forward<DV>(defaultVal));//no cast
 			}
@@ -160,7 +166,7 @@ bool TryRenameCast(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Comp
 	{
 		if constexpr (!IsNoneValue<DV>)
 		{
-			if constexpr (std::same_as<std::remove_cvref_t<DV>, Target_T>)
+			if constexpr (std::same_as<Bare_T<DV>, Target_T>)
 			{
 				cpdTarget.Put(std::forward<ST>(strTarget), std::forward<DV>(defaultVal));//no cast
 			}
@@ -384,7 +390,7 @@ static_assert(HasMutableValue<ContextSlot<NBT_Type::Compound, CompoundCommit<MU8
 
 
 template<IsStorageSlotType... Types>
-requires(TL::IsUniqueTypes<TypeList<Types...>>)
+requires(TL::IsUniqueTypes<TypeList<Types...>> && (IsBare<Types> && ...))
 class MappingContext
 {
 public:
@@ -419,6 +425,14 @@ public:
 	requires(std::is_constructible_v<StorageType, Args&&...>)
 	MappingContext(Args&&... args)
 		: storage(std::forward<Args>(args)...)
+	{}
+
+	MappingContext(Types&&... args)
+		: storage(std::move(args)...)
+	{}
+
+	MappingContext(const Types&... args)
+		: storage(args...)
 	{}
 
 	template<typename T>
@@ -519,7 +533,7 @@ requires
 (
 	(std::is_void_v<R> || std::same_as<R, bool>) &&
 	(std::same_as<In, NBT_Node> || NBT_Type::IsValidType_V<In>) &&
-	(sizeof...(Args) > 0 && std::same_as<std::remove_cvref_t<TL::Back<TypeList<Args...>>>, NBT_Type::Int>)//至少有一个，也就是末尾Int
+	(sizeof...(Args) > 0 && std::same_as<Bare_T<TL::Back<TypeList<Args...>>>, NBT_Type::Int>)//至少有一个，也就是末尾Int
 )
 struct ProcessTraits<R(*)(In &tagIn, Args...)>//普通函数指针
 {
@@ -546,7 +560,7 @@ template<typename T>
 concept IsLvalueRef = std::is_lvalue_reference_v<T>;
 
 template<HasConstValue T>
-requires(std::same_as<std::remove_cvref_t<T>, T>)
+requires(IsBare<T>)
 struct Read
 {
 public:
@@ -561,7 +575,7 @@ public:
 };
 
 template<HasMutableValue T>
-requires(std::same_as<std::remove_cvref_t<T>, T>)
+requires(IsBare<T>)
 struct Write
 {
 public:
@@ -633,7 +647,7 @@ template<typename T>
 requires(requires { typename T::Type; })
 struct RWTypeImpl<T>
 {
-	using Type = std::remove_cvref_t<typename T::Type>;
+	using Type = Bare_T<typename T::Type>;
 };
 
 template<typename T>
@@ -647,7 +661,7 @@ namespace Impl
 template<typename Arg, typename Cap, typename Site>
 concept CapArgMatch =
 IsRW<Cap, Site> && IsLvalueRef<Arg> &&
-std::same_as<std::remove_cvref_t<Arg>, std::remove_cvref_t<RWRetType<Cap, Site>>> &&
+std::same_as<Bare_T<Arg>, Bare_T<RWRetType<Cap, Site>>> &&
 std::is_convertible_v<RWRetType<Cap, Site>, Arg>;
 
 template<typename ArgsList, typename CapsList, typename Site>
