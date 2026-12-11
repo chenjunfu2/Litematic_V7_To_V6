@@ -861,47 +861,58 @@ public:
 	{
 		(void)Func(strV7Key, nodeV7Val, cpdV6Val, iMcVer);
 	}
+
+	template<FuncPointer Func>
+	static void Custom(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		(void)Func(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+	}
 };
 
 /*0
 //----------------映射系统整体执行流程----------------//
 输入 Compound
-	  │
-	  ▼
+	│
+	▼
 TagMapping::DoMapping()
-	  │
-	  ├── Key 未注册
-	  │      └── 原样移动到输出
-	  │
-	  ├── Key 已注册
-	  │		 │
-	  │		 ▼
-	  │	 Rules API
-	  │		 │
-	  │		 ├── RenameMove
-	  │		 ├── RenameCast
-	  │		 ├── RenameTransfer
-	  │		 ├── Inject
-	  │		 └── Legacy
-	  │			────┬────
-	  │				│
-	  │				▼
-	  │		  MappingContext
-	  │				│
-	  │				▼
-	  │		   ContextSlot
-	  │				│
-	  │				▼
-	  │		  处理数据 / 更新状态
-	  │
-	  ▼
-提交前回调
-	  │
-	  ▼
-Context::Commit(out)
-	  │
-	  ▼
-最终输出 Compound
+	│
+	├── Key 未注册 ───────────────> 原样移动到输出 ────────────────┐
+	│                                                            │
+	└── Key 已注册                                                │
+		   │                                                     │
+		   ▼                                                     │
+	   Rules API                                                 │
+		   │                                                     │
+		   ├── MappingContext 规则                               │
+		   │       │                                             │
+		   │       ├── RenameMove ────────┐                      │
+		   │       ├── RenameCast ────────┤                      │
+		   │       ├── RenameTransfer ────┤                      │
+		   │       └── Inject ────────────┤                      │
+		   │                              │                      │
+		   │                              ▼                      │
+		   │                        MappingContext               │
+		   │                              │                      │
+		   │                              ▼                      │
+		   │                         ContextSlot                 │
+		   │                              │                      │
+		   │                              ▼                      │
+		   │                      处理数据 / 更新状态 ────────────┤
+		   │                                                     │
+		   └── 直通规则                                           │
+				  │                                              │
+				  ├── Legacy ────────────────────────────────────┤
+				  │                                              │
+				  └── Custom ────────────────────────────────────┤
+																 │
+																 ▼
+														     提交前回调
+																 │
+																 ▼
+														Context::Commit(out)
+																 │
+																 ▼
+														  最终输出 Compound
 */
 
 /*1
@@ -948,8 +959,12 @@ Rules<Context>
 			├── Into
 			│     └── 重定向目标 Compound
 			│
-			└── Legacy
-				  └── 适配旧版处理函数
+            ├── Legacy
+            │     └── 适配旧版处理函数
+            │
+            └── Custom<Func>
+                    │
+                    └── 直接调用 Func
 */
 
 /*2
@@ -1165,47 +1180,37 @@ Key 未注册    Key 已注册               ├── Value()
    ▼             ▼                    └── Commit()
 原样移动    Rules<Context>
 				 │
-	 ┌───────────┼───────────┐
-	 │           │           │
-	 ▼           ▼           ▼
-   Rename     Transfer     Inject
-   /Cast         │           │
-				 │           │
-				 ▼           ▼
-			ProcessFunc  ProcessFunc
-				 │           │
-				 └─────┬─────┘
-					   │
-					   ▼
-					Invoke
-					   │
-					   ▼
-					 Site
-					   │
-		  ┌────────────┼────────────┐
-		  │            │            │
-		  ▼            ▼            ▼
-		 ctx      cpdV6Parent   strV7Key
-		  │            │            │
-	  ┌───┴───┐        │            │
-	  │       │        │            │
-	  ▼       ▼        ▼            ▼
-	Read    Write  RV6Parent      RKeyV7
-					   │
-				   WV6Parent
-					   │
-					   ▼
-				Capacity 参数注入
-					   │
-					   ▼
-			   数据处理 / 状态修改
-					   │
-					   ▼
-				   DoMapping
-					   │
-					   ▼
-				  Commit(out)
-					   │
-					   ▼
-					最终输出
+    ┌────────────┼───────────────┬──────────────┬──────────────┐
+    │            │               │              │              │
+    ▼            ▼               ▼              ▼              ▼
+RenameMove   RenameCast    RenameTransfer    Inject         Legacy
+    │            │               │              │              │
+    │            ▼               │              │              ▼
+    │    RenameTransfer ◄────────┘              │			 Custom
+    │            │                              │		   (带ctx直通)
+    │            └──────────────┬───────────────┘			   │
+    │                           ▼							   │
+    │					InvokeProcessFunc					   │
+    │                           │							   │
+    │                           ▼							   │
+    │						  Site							   │
+    │                           │							   │
+    │                           ▼							   │
+    │					Capacity 参数注入					   │ 
+    │                           │							   │
+    │                           ▼							   │
+    │                   数据处理 / 状态修改					   │ 
+    │                           │							   │
+    │                           ▼							   │
+	│				   成功:Put / 失败:OnFail				   │
+	└───────────────────────────┬──────────────────────────────┘
+								│
+								▼
+							DoMapping
+								│
+								▼
+							Commit(out)
+								│
+								▼
+							 最终输出
 */
