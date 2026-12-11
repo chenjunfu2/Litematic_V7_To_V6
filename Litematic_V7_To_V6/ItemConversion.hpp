@@ -1474,7 +1474,9 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 			+[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), strItemId);
-				run.Call<&R::RenameMove<MU8RAW("sherds")>>();
+				//run.Call<&R::RenameMove<MU8RAW("sherds")>>();
+				static constexpr R::FuncPointer pSherds = &R::RenameMove<MU8RAW("sherds")>;
+				run.Call<pSherds>();
 			}, RRunner, RItemId, WV6Parent>
 		},
 	};
