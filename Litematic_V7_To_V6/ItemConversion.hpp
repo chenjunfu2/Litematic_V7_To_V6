@@ -1405,14 +1405,14 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 		{ MU8STR("minecraft:tropical_fish/pattern_color"),	&R::Legacy<ProcessTropicalFishData> },
 
 
-		{ MU8STR("minecraft:map_color"),				&R::Into<WDisplay,	&R::RenameMove<MU8RAW("MapColor")>> },
-		{ MU8STR("minecraft:dyed_color"),				&R::Into<WDisplay,	&R::RenameTransfer<MU8RAW("color"),	ProcessDyedColor>> },
-		{ MU8STR("minecraft:lore"),						&R::Into<WDisplay,	&R::RenameTransfer<MU8RAW("Lore"),	ProcessTextComponentListTag>> },
-		{ MU8STR("minecraft:custom_name"),				&R::Into<WDisplay,	&R::RenameTransfer<MU8RAW("Name"),	ProcessTextComponentTag>> },
-		//{ MU8STR("minecraft:item_name"),				&R::Into<WDisplay,	&R::RenameTransfer<MU8RAW("Name"),	ProcessTextComponentTag>> },
+		{ MU8STR("minecraft:map_color"),				&R::RenameMove<Into<WDisplay>, MU8RAW("MapColor")> },
+		{ MU8STR("minecraft:dyed_color"),				&R::RenameTransfer<Into<WDisplay>, MU8RAW("color"),	ProcessDyedColor> },
+		{ MU8STR("minecraft:lore"),						&R::RenameTransfer<Into<WDisplay>, MU8RAW("Lore"),	ProcessTextComponentListTag> },
+		{ MU8STR("minecraft:custom_name"),				&R::RenameTransfer<Into<WDisplay>, MU8RAW("Name"),	ProcessTextComponentTag> },
+		//{ MU8STR("minecraft:item_name"),				&R::RenameTransfer<Into<WDisplay>, MU8RAW("Name"),	ProcessTextComponentTag> },
 
 
-		{ MU8STR("minecraft:block_entity_data"),		&R::Into<WBlockEntity,	&R::Legacy<ProcessBlockEntityData>> },
+		{ MU8STR("minecraft:block_entity_data"),		&R::Legacy<Into<WBlockEntity>, ProcessBlockEntityData> },
 
 
 
@@ -1430,17 +1430,17 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 			+[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, Ctx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), MU8STR("minecraft:banner"));
-				R::Into<WBlockEntity, &R::RenameTransfer<MU8RAW("Patterns"), ProcessPatterns>>(strV7TagKey, nodeV7TagVal, cpdV6TagData, ctx, iV7McDataVersion);
+				R::RenameTransfer<Into<WBlockEntity>, MU8RAW("Patterns"), ProcessPatterns>(strV7TagKey, nodeV7TagVal, cpdV6TagData, ctx, iV7McDataVersion);
 			}>
 		},
-		{ MU8STR("minecraft:bees"),						R::Inject <//itemid + be
+		{ MU8STR("minecraft:bees"),						R::Inject<Into<WBlockEntity>, //itemid + be
 			+[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), strItemId);
-				run.Call<R::Into<WBlockEntity, &R::RenameTransfer<MU8RAW("Bees"), ProcessBees>>>();
+				run.Call<&R::RenameTransfer<MU8RAW("Bees"), ProcessBees>>();
 			}, RRunner, RItemId, WV6Parent>
 		},
-		{ MU8STR("minecraft:container"),				{ true,		UseTagType::BlockEntityTag,
+		{ MU8STR("minecraft:container"),				R::Inject<Into<WBlockEntity>,
 			+[](const NBT_Type::String &strItemId, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				if (strItemId.find(MU8STR("decorated_pot")) != strItemId.npos)
@@ -1454,7 +1454,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 
 				bool bShulker = strItemId.find(MU8STR("shulker")) != strItemId.npos;
 				cpdV6TagData.PutString(MU8STR("id"), bShulker ? MU8STR("minecraft:shulker_box") : strItemId);
-			}}
+			}, RRunner, RItemId, WV6Parent>
 		},
 		{ MU8STR("minecraft:container_loot"),			{ true,		UseTagType::BlockEntityTag,
 			+[](const NBT_Type::String &strItemId, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
@@ -1483,155 +1483,4 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 	mapProcess.DoMapping(cpdV7Tag, cpdV6Tag, ctx, iV7McDataVersion);
 
 	return;
-}
-
-void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag,
-						  const NBT_Type::String &strItemId,
-						  NBT_Type::Compound &cpdV6Tag,
-						  const NBT_Type::Int iV7McDataVersion)
-{
-	// ---------- 上下文能力 ----------
-	using ItemIdSlot = ContextSlot<const NBT_Type::String *>;
-	using RItemId = Read<ItemIdSlot>;
-
-	using BlockEntitySlot = ContextSlot < NBT_Type::Compound, CompoundCommit<MU8RAW("BlockEntityTag")>{}> ;
-	using DisplaySlot = ContextSlot < NBT_Type::Compound, CompoundCommit<MU8RAW("display")>{}> ;
-
-	using Ctx           = MappingContext<ItemIdSlot, BlockEntitySlot, DisplaySlot>;
-	using CompRules     = Rules<Ctx>;
-	using CompMapping   = TagMapping<CompRules::FuncPointer, Ctx>;
-	using R             = CompRules;
-
-	// ---------- 映射表 ----------
-	const static CompMapping mapProcess =
-	{
-		// ===== 直接写入 V6 根节点 =====
-		{ MU8STRV("minecraft:block_state"),				&R::RenameMove<MU8RAW("BlockStateTag")> },
-		{ MU8STRV("minecraft:instrument"),				&R::RenameMove<MU8RAW("instrument")> },
-		{ MU8STRV("minecraft:map_id"),					&R::RenameMove<MU8RAW("map")> },
-		{ MU8STRV("minecraft:recipes"),					&R::RenameMove<MU8RAW("Recipes")> },
-		{ MU8STRV("minecraft:suspicious_stew_effects"),	&R::RenameMove<MU8RAW("effects")> },
-		{ MU8STRV("minecraft:trim"),					&R::RenameMove<MU8RAW("Trim")> },
-		{ MU8STRV("minecraft:custom_model_data"),		&R::RenameMove<MU8RAW("CustomModelData")> },
-		{ MU8STRV("minecraft:damage"),					&R::RenameMove<MU8RAW("Damage")> },
-		{ MU8STRV("minecraft:debug_stick_state"),		&R::RenameMove<MU8RAW("DebugProperty")> },
-		{ MU8STRV("minecraft:note_block_sound"),		&R::RenameMove<MU8RAW("note_block_sound")> },
-		{ MU8STRV("minecraft:repair_cost"),				&R::RenameMove<MU8RAW("RepairCost")> },
-
-		{ MU8STRV("minecraft:bundle_contents"),			&R::RenameTransfer<MU8RAW("Items"),			ProcessItems> },
-		{ MU8STRV("minecraft:entity_data"),				&R::RenameTransfer<MU8RAW("EntityTag"),		ProcessEntityTag> },
-		{ MU8STRV("minecraft:firework_explosion"),		&R::RenameTransfer<MU8RAW("Explosion"),		ProcessFireworkExplosion> },
-		{ MU8STRV("minecraft:fireworks"),				&R::RenameTransfer<MU8RAW("Fireworks"),		ProcessFireworks> },
-		{ MU8STRV("minecraft:map_decorations"),			&R::RenameTransfer<MU8RAW("Decorations"),	ProcessMapDecorations> },
-		{ MU8STRV("minecraft:profile"),					&R::RenameTransfer<MU8RAW("SkullOwner"),	ProcessSkullProfile> },
-		{ MU8STRV("minecraft:axolotl/variant"),			&R::RenameTransfer<MU8RAW("Variant"),		ProcessAxolotlVariant> },
-
-		{ MU8STRV("minecraft:enchantments"),			&R::Legacy<ProcessEnchantments<MU8RAW("Enchantments")>> },
-		{ MU8STRV("minecraft:stored_enchantments"),		&R::Legacy<ProcessEnchantments<MU8RAW("StoredEnchantments")>> },
-		{ MU8STRV("minecraft:unbreakable"),				&R::Legacy<ProcessUnbreakable<MU8RAW("Unbreakable")>> },
-		{ MU8STRV("minecraft:can_break"),				&R::Legacy<ProcessCanDo<MU8RAW("CanDestroy"), false>> },
-		{ MU8STRV("minecraft:can_place_on"),			&R::Legacy<ProcessCanDo<MU8RAW("CanPlaceOn"), true>> },
-
-		{ MU8STRV("minecraft:attribute_modifiers"),		&R::Legacy<ProcessAttributeModifiers> },
-		{ MU8STRV("minecraft:custom_data"),				&R::Legacy<ProcessCustomData> },
-		{ MU8STRV("minecraft:lodestone_tracker"),		&R::Legacy<ProcessLodestoneTracker> },
-		{ MU8STRV("minecraft:potion_contents"),			&R::Legacy<ProcessPotionContents> },
-		{ MU8STRV("minecraft:writable_book_content"),	&R::Legacy<ProcessWritableBookContent> },
-		{ MU8STRV("minecraft:written_book_content"),	&R::Legacy<ProcessWrittenBookContent> },
-		{ MU8STRV("minecraft:bucket_entity_data"),		&R::Legacy<ProcessBucketEntityData> },
-		//{ MU8STRV("minecraft:tooltip_display"),		// TODO },
-
-		{ MU8STRV("minecraft:tropical_fish/pattern"),		&R::Legacy<ProcessTropicalFishData> },
-		{ MU8STRV("minecraft:tropical_fish/base_color"),	&R::Legacy<ProcessTropicalFishData> },
-		{ MU8STRV("minecraft:tropical_fish/pattern_color"),	&R::Legacy<ProcessTropicalFishData> },
-
-		{ MU8STRV("minecraft:charged_projectiles"),
-			&R::Inject
-			<
-				+[](NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, const NBT_Type::String &strV7Key, const NBT_Type::Int iMcVer) -> void
-				{
-					cpdV6Val.PutByte(MU8STR("Charged"), 1);
-					RenameAndProcess<MU8RAW("ChargedProjectiles"), ProcessChargedProjectile>(
-						strV7Key, nodeV7Val, cpdV6Val, iMcVer);
-				},
-				WV6Parent,
-				RKeyV7
-			>
-		},
-
-		// ===== DisplayTag 目标 =====
-		{ MU8STRV("minecraft:map_color"),		&R::Into<Write<DisplaySlot>, &R::RenameMove<MU8RAW("MapColor")>> },
-		{ MU8STRV("minecraft:dyed_color"),		&R::Into<Write<DisplaySlot>, &R::RenameTransfer<MU8RAW("color"),ProcessDyedColor>> },
-		{ MU8STRV("minecraft:lore"),			&R::Into<Write<DisplaySlot>, &R::RenameTransfer<MU8RAW("Lore"),   ProcessTextComponentListTag>> },
-		{ MU8STRV("minecraft:custom_name"),		&R::Into<Write<DisplaySlot>, &R::RenameTransfer<MU8RAW("Name"),   ProcessTextComponentTag>> },
-
-		// ===== BlockEntityTag 目标（不需要 itemId） =====
-		{ MU8STRV("minecraft:block_entity_data"), &R::Into<Write<BlockEntitySlot>, &R::Legacy<ProcessBlockEntityData>> },
-		{ MU8STRV("minecraft:banner_patterns"), &R::Into < Write<BlockEntitySlot>,
-			&R::Inject <
-			+[](NBT_Node &nodeV7Val, NBT_Type::Compound &cpdBlockEntity, const NBT_Type::String &strV7Key, const NBT_Type::Int iMcVer) -> void
-			{
-				cpdBlockEntity.PutString(MU8STR("id"), MU8STR("minecraft:banner"));
-				RenameAndProcess<MU8RAW("Patterns"), ProcessPatterns>(
-					strV7Key, nodeV7Val, cpdBlockEntity, iMcVer);
-			}, WV6Parent, RKeyV7 >
-		>
-		},
-
-		// ===== BlockEntityTag 目标（需要 itemId） =====
-		{ MU8STRV("minecraft:bees"), &R::Into < Write<BlockEntitySlot>, &R::Inject <
-		+[](NBT_Node &nodeV7Val, NBT_Type::Compound &cpdBlockEntity,
-			 const NBT_Type::String &strItemId, const NBT_Type::Int iMcVer) -> void
-		{
-			cpdBlockEntity.PutString(MU8STR("id"), strItemId);
-			RenameAndProcess<MU8RAW("Bees"), ProcessBees>(
-				MU8STR(""), nodeV7Val, cpdBlockEntity, iMcVer);
-		}, WV6Parent, RItemId >> },
-
-		{ MU8STRV("minecraft:container"), &R::Into < Write<BlockEntitySlot>, &R::Inject <
-			+[](NBT_Node &nodeV7Val, NBT_Type::Compound &cpdBlockEntity,
-				 const NBT_Type::String &strItemId, const NBT_Type::Int iMcVer) -> void
-			{
-				if (strItemId.find(MU8STR("decorated_pot")) != strItemId.npos)
-					RenameAndProcess<MU8RAW("item"), ProcessSingleItemNested>(
-						MU8STR(""), nodeV7Val, cpdBlockEntity, iMcVer);
-				else
-					RenameAndProcess<MU8RAW("Items"), ProcessItemsNested>(
-						MU8STR(""), nodeV7Val, cpdBlockEntity, iMcVer);
-		
-				const bool bShulker = strItemId.find(MU8STR("shulker")) != strItemId.npos;
-				cpdBlockEntity.PutString(MU8STR("id"),
-					bShulker ? MU8STR("minecraft:shulker_box") : strItemId);
-			}, WV6Parent, RItemId >> },
-		
-		{ MU8STRV("minecraft:container_loot"), &R::Into < Write<BlockEntitySlot>, &R::Inject <
-			+[](NBT_Node &nodeV7Val, NBT_Type::Compound &cpdBlockEntity,
-				 const NBT_Type::String &strItemId, const NBT_Type::Int iMcVer) -> void
-			{
-				cpdBlockEntity.PutString(MU8STR("id"), strItemId);
-				RenameAndProcess<MU8RAW("LootTable"), ProcessLootTable>(
-					MU8STR(""), nodeV7Val, cpdBlockEntity, iMcVer);
-			}, WV6Parent, RItemId >> },
-		
-		{ MU8STRV("minecraft:lock"), &R::Into < Write<BlockEntitySlot>, &R::Inject <
-			+[](NBT_Node &nodeV7Val, NBT_Type::Compound &cpdBlockEntity,
-				 const NBT_Type::String &strItemId, const NBT_Type::Int iMcVer) -> void
-			{
-				cpdBlockEntity.PutString(MU8STR("id"), strItemId);
-				cpdBlockEntity.Put(MU8STR("Lock"), std::move(nodeV7Val));
-			}, WV6Parent, RItemId >> },
-		
-		{ MU8STRV("minecraft:pot_decorations"), &R::Into < Write<BlockEntitySlot>, &R::Inject <
-			+[](NBT_Node &nodeV7Val, NBT_Type::Compound &cpdBlockEntity,
-				 const NBT_Type::String &strItemId, const NBT_Type::Int iMcVer) -> void
-			{
-				cpdBlockEntity.PutString(MU8STR("id"), strItemId);
-				RenameOnly<MU8RAW("sherds")>(MU8STR(""), nodeV7Val, cpdBlockEntity, iMcVer);
-			}, WV6Parent, RItemId >> },
-	};
-
-	Ctx ctx{};
-	ctx.Value<ItemIdSlot>() = &strItemId;
-
-	mapProcess.DoMapping(cpdV7Tag, cpdV6Tag, ctx, iV7McDataVersion);
 }

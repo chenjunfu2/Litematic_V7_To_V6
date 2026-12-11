@@ -609,13 +609,6 @@ concept IsConstRet = std::is_const_v<std::remove_reference_t<RWRetType<T, S>>>;
 template<typename F>
 concept ProcessFunc = requires { typename ProcessTraits<F>::InType; };
 
-template<typename Dest>
-requires(IsBare<Dest>)
-struct Into
-{
-	using DestType = Dest;
-};
-
 namespace Impl
 {
 template<typename T>
@@ -630,18 +623,7 @@ struct RWTypeImpl<T>
 {
 	using Type = Bare_T<typename T::Type>;
 };
-
-template<typename T>
-struct IsIntoImpl : public std::false_type
-{};
-
-template<typename D>
-struct IsIntoImpl<Into<D>> : public std::true_type
-{};
 }
-
-template<typename T>
-concept IsInto = Impl::IsIntoImpl<T>::value;
 
 template<typename T>
 using RWType = typename Impl::RWTypeImpl<T>::Type;
@@ -763,7 +745,7 @@ struct RKeyV7//默认使用自身去重
 	}
 };
 
-struct RRunner
+struct RRunner//继承当前执行环境
 {
 	template<typename S>
 	static const auto &Value(S &site)
@@ -781,7 +763,26 @@ using ResolveId = std::conditional_t<std::same_as<RWType<Cap>, V6ParentTag>, RWT
 template<typename Dest, typename... Caps>
 concept NoParentAlias = TL::IsUniqueTypes<TypeList<ResolveId<Caps, Dest>...>>;
 
+template<typename Dest>
+requires(IsBare<Dest>)
+struct Into//重定向写入环境，重定向后WV6Parent语义与Dest等同，环境全部继承Dest，类型去重替换为Dest，如果重定向为原始WV6Parent则效果不变
+{
+	using DestType = Dest;
+};
 
+namespace Impl
+{
+template<typename T>
+struct IsIntoImpl : public std::false_type
+{};
+
+template<typename D>
+struct IsIntoImpl<Into<D>> : public std::true_type
+{};
+}
+
+template<typename T>
+concept IsInto = Impl::IsIntoImpl<T>::value;
 
 template<ValidMappingContext Context>
 class Rules
@@ -824,7 +825,7 @@ protected:
 	{
 		using Runner::Runner;//代理构造
 
-		Runner &GetRunner(void)
+		const Runner &GetRunner(void) const
 		{
 			return *this;
 		}
