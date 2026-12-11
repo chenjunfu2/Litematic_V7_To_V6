@@ -609,6 +609,15 @@ concept IsConstRet = std::is_const_v<std::remove_reference_t<RWRetType<T, S>>>;
 template<typename F>
 concept ProcessFunc = requires { typename ProcessTraits<F>::InType; };
 
+template<typename Dest>
+requires(IsBare<Dest>)
+struct Into
+{
+	using DestType = Dest;
+};
+
+namespace Impl
+{
 template<typename T>
 struct RWTypeImpl
 {
@@ -623,7 +632,19 @@ struct RWTypeImpl<T>
 };
 
 template<typename T>
-using RWType = typename RWTypeImpl<T>::Type;
+struct IsIntoImpl : public std::false_type
+{};
+
+template<typename D>
+struct IsIntoImpl<Into<D>> : public std::true_type
+{};
+}
+
+template<typename T>
+concept IsInto = Impl::IsIntoImpl<T>::value;
+
+template<typename T>
+using RWType = typename Impl::RWTypeImpl<T>::Type;
 
 template<typename T>
 concept IsConstV = std::is_const_v<T>;
@@ -751,6 +772,15 @@ struct RRunner
 	}
 };
 
+template<typename Cap, typename Dest>
+using ResolveId = std::conditional_t<std::same_as<RWType<Cap>, V6ParentTag>, RWType<Dest>, RWType<Cap>>;//把Cap中是V6ParentTag的映射为Dest
+
+//重定向Dest后去重Caps
+template<typename Dest, typename... Caps>
+concept NoParentAlias = TL::IsUniqueTypes<TypeList<ResolveId<Caps, Dest>...>>;
+
+
+
 template<ValidMappingContext Context>
 class Rules
 {
@@ -841,61 +871,102 @@ protected:
 	}
 
 public:
-	template<IsDest<Site> Dest, FuncPointer Inner>
-	requires(Inner != nullptr)
-	static void Into(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
-	{
-		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
-		Inner(strV7Key, nodeV7Val, Dest::Value(site), ctx, iMcVer);//狸猫换太子，只影响写入、回退位置。
-	}
+	//template<IsDest<Site> Dest, FuncPointer Inner>
+	//requires(Inner != nullptr)
+	//static void Into(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	//{
+	//	Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
+	//	Inner(strV7Key, nodeV7Val, Dest::Value(site), ctx, iMcVer);//狸猫换太子，只影响写入、回退位置。
+	//}
 
-	template<IsMU8StringArray auto NewKey>
+	template<IsInto At, IsMU8StringArray auto NewKey>
+	requires(IsDest<typename At::DestType, Site>)
 	static void RenameMove(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		static constexpr auto strNewKey = RAWARR2STR(NewKey);
-		cpdV6Val.Put(strNewKey, std::move(nodeV7Val));
+		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
+		At::DestType::Value(site).Put(strNewKey, std::move(nodeV7Val));
 	}
 
-	template<IsMU8StringArray auto NewKey, NBT_TAG tagFrom, NBT_TAG tagTo, FallbackPolicy OnFail = KeepRenamed>
+	template<IsMU8StringArray auto NewKey>
+	requires(requires{ &RenameMove<Into<WV6Parent>, NewKey>; })
+	static void RenameMove(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		return RenameMove<Into<WV6Parent>, NewKey>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+	}
+
+	template<IsInto At, IsMU8StringArray auto NewKey, NBT_TAG tagFrom, NBT_TAG tagTo, FallbackPolicy OnFail = KeepRenamed>
 	requires
 	(
+		IsDest<typename At::DestType, Site> &&
 		tagFrom != tagTo && tagFrom < NBT_TAG::ENUM_END && tagTo < NBT_TAG::ENUM_END &&
 		std::is_constructible_v<NBT_Type::TagToType_T<tagTo>, NBT_Type::TagToType_T<tagFrom> &&>
 	)
 	static void RenameCast(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
-		RenameTransfer<NewKey, &CastFunc<tagFrom, tagTo>, OnFail>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
+		return RenameTransfer<NewKey, &CastFunc<tagFrom, tagTo>, OnFail>(strV7Key, nodeV7Val, At::DestType::Value(site), ctx, iMcVer);
 	}
 
-	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail = KeepRenamed, IsRW<Site>... Capacity>
+	template<IsMU8StringArray auto NewKey, NBT_TAG tagFrom, NBT_TAG tagTo, FallbackPolicy OnFail = KeepRenamed>
+	requires(requires{ &RenameCast<Into<WV6Parent>, NewKey, tagFrom, tagTo, OnFail>; })
+	static void RenameCast(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		return RenameCast<Into<WV6Parent>, NewKey, tagFrom, tagTo, OnFail>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+	}
+
+	template<IsInto At, IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail = KeepRenamed, IsRW<Site>... Capacity>
 	requires
 	(
+		IsDest<typename At::DestType, Site> &&
+		NoParentAlias<typename At::DestType, Capacity...> &&
 		(!std::same_as<Capacity, WV6Parent> && ...) &&//禁止写入parent，使用Capacity或注入，而不是Transfer
 		TransferFunc<FuncType_T<Func>> && ArgsCapsMatch<TransferCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site>
 	)
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void/bool Func(NBT_Type_Any V7Val, NBT_Node V6Out, CapStorage..., NBT_Int McVer)
 	{
 		static constexpr auto strNewKey = RAWARR2STR(NewKey);
-		NBT_Node nodeV6Out;
-		if (InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer, nodeV6Out))
+		
+		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
+		auto &cpdDest = At::DestType::Value(site);
+
+		NBT_Node nodeV6Out{};
+		if (InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdDest, ctx, iMcVer, nodeV6Out))
 		{
-			cpdV6Val.Put(strNewKey, std::move(nodeV6Out));
+			cpdDest.Put(strNewKey, std::move(nodeV6Out));
 		}
 		else
 		{
-			OnFail::Apply(strV7Key, strNewKey, nodeV7Val, cpdV6Val);
+			OnFail::Apply(strV7Key, strNewKey, nodeV7Val, cpdDest);
 		}
 	}
 
-	template<ProcessFunc auto Func, IsRW<Site>... Capacity>
+	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail = KeepRenamed, IsRW<Site>... Capacity>
+	requires(requires{ &RenameTransfer<Into<WV6Parent>, NewKey, Func, OnFail, Capacity...>; })
+	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void/bool Func(NBT_Type_Any V7Val, NBT_Node V6Out, CapStorage..., NBT_Int McVer)
+	{
+		return RenameTransfer<Into<WV6Parent>, NewKey, Func, OnFail, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+	}
+
+	template<IsInto At, ProcessFunc auto Func, IsRW<Site>... Capacity>
 	requires
 	(
+		IsDest<typename At::DestType, Site> &&
+		NoParentAlias<typename At::DestType, Capacity...> &&
 		ArgsCapsMatch<InjectCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site> &&
 		ProcessTraits<FuncType_T<Func>>::IsLegacy && ProcessTraits<FuncType_T<Func>>::tag == NBT_TAG::ENUM_END
 	)
 	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void Func(NBT_Type_Any V7Val, CapStorage..., NBT_Int McVer)
 	{
-		(void)InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
+		(void)InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, At::DestType::Value(site), ctx, iMcVer);
+	}
+
+	template<ProcessFunc auto Func, IsRW<Site>... Capacity>
+	requires(requires{ &Inject<Into<WV6Parent>, Func, Capacity...>; })
+	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	{
+		return Inject<Into<WV6Parent>, Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, ver);
 	}
 
 	template<void(*Func)(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)>
@@ -912,348 +983,3 @@ public:
 	}
 };
 
-/*0
-//----------------映射系统整体执行流程----------------//
-输入 Compound
-	│
-	▼
-TagMapping::DoMapping()
-	│
-	├── Key 未注册 ───────────────> 原样移动到输出 ────────────────┐
-	│                                                            │
-	└── Key 已注册                                                │
-		   │                                                     │
-		   ▼                                                     │
-	   Rules API                                                 │
-		   │                                                     │
-		   ├── MappingContext 规则                               │
-		   │       │                                             │
-		   │       ├── RenameMove ────────┐                      │
-		   │       ├── RenameCast ────────┤                      │
-		   │       ├── RenameTransfer ────┤                      │
-		   │       └── Inject ────────────┤                      │
-		   │                              │                      │
-		   │                              ▼                      │
-		   │                        MappingContext               │
-		   │                              │                      │
-		   │                              ▼                      │
-		   │                         ContextSlot                 │
-		   │                              │                      │
-		   │                              ▼                      │
-		   │                      处理数据 / 更新状态 ────────────┤
-		   │                                                     │
-		   └── 直通规则                                           │
-				  │                                              │
-				  ├── Legacy ────────────────────────────────────┤
-				  │                                              │
-				  └── Sequence ──────────────────────────────────┤
-																 │
-																 ▼
-														     提交前回调
-																 │
-																 ▼
-														Context::Commit(out)
-																 │
-																 ▼
-														  最终输出 Compound
-*/
-
-/*1
-//----------------Rules 规则系统与规则类型----------------//
-Rules<Context>
-	│
-	├── 定义统一规则函数签名
-	│       │
-	│       ├── strV7Key
-	│       ├── nodeV7Val
-	│       ├── cpdV6Val
-	│       ├── Context&
-	│       └── iMcVer
-	│
-	├── 创建 Site
-	│       │
-	│       ├── ctx
-	│       ├── cpdV6Parent
-	│       └── strV7Key
-	│
-	└── 执行具体规则
-			│
-			├── RenameMove
-			│       └── 不需要 Context
-			│
-			├── RenameCast
-			│       └── 使用内部 CastFunc
-			│
-			├── RenameTransfer
-			│       │
-			│       └── InvokeProcessFunc
-			│               │
-			│               ├── 原始 NBT 数据
-			│               ├── Context 参数注入
-			│               └── 输出 NBT_Node
-			│
-			├── Inject
-			│       │
-			│       └── InvokeProcessFunc
-			│               │
-			│               ├── 原始 NBT 数据
-			│               └── Context 参数注入
-			│
-			├── Into
-			│     └── 重定向目标 Compound
-			│
-            ├── Legacy
-            │     └── 适配旧版处理函数
-            │
-            └── Sequence<Func...>
-                    │
-                    └── 顺序直接调用 Func...
-*/
-
-/*2
-//----------------规则函数参数注入流程----------------//
-Rules<Context>
-	│
-	├── RenameTransfer<Func, Capacity...>
-	│				│
-	│				▼
-	│		ProcessTraits<Func>
-	│				│
-	│				▼
-	│		   TransferCaps
-	│				│
-	│				├── 第一个参数：NBT_Node&
-	│				│
-	│				└── 后续参数：Capacity...
-	│							│
-	│							▼
-	│					  ArgsCapsMatch
-	│							│
-	│							▼
-	│					InvokeProcessFunc
-	│							│
-	│							▼
-	│						  Site
-	│							│
-	│							▼
-	│				  Capacity::Value(site)...
-	│							│
-	│							▼
-	│						调用 Func
-	│
-	│
-	└── Inject<Func, Capacity...>
-					│
-					▼
-			ProcessTraits<Func>
-					│
-					▼
-				InjectCaps
-					│
-					▼
-			  ArgsCapsMatch
-					│
-					▼
-			InvokeProcessFunc
-					│
-					▼
-				  Site
-					│
-					▼
-		  Capacity::Value(site)...
-					│
-					▼
-				调用 Func
-*/
-
-/*3
-//----------------规则参数访问接口----------------//
-Read<T>
-	│
-	└── site.ctx.Value<T>()
-			│
-			└── const T&
-
-Write<T>
-	│
-	└── site.ctx.Value<T>()
-			│
-			└── T&
-
-
-RV6Parent
-	│
-	└── site.cpdV6Parent
-			│
-			└── const Compound&
-
-WV6Parent
-	│
-	└── site.cpdV6Parent
-			│
-			└── Compound&
-
-RKeyV7
-	│
-	└── site.strV7Key
-			│
-			└── const String&
-*/
-
-/*4
-//----------------MappingContext 与 ContextSlot 结构----------------//
-MappingContext<Slot1, Slot2, Slot3...>
-	│
-	▼
-StorageType = std::tuple<Slot1, Slot2, Slot3...>
-	│
-	├── ContextSlot<T1, Func1>
-	│       │
-	│       ├── value
-	│       │     └── 实际存储的数据
-	│       │
-	│       ├── Value()
-	│       │     └── 读写访问（取决于 const）
-	│       │
-	│       └── Commit(data)
-	│             └── 可选提交函数
-	│
-	├── ContextSlot<T2, Func2>
-	│       │
-	│       ├── value
-	│       ├── Value()
-	│       └── Commit(data)
-	│
-	├── ContextSlot<T3, Func3>
-	│		│
-	│		├── value
-	│		├── Value()
-	│		└── Commit(data)
-	│
-	├── Value<T>()
-	│      └── 按类型获取对应 ContextSlot 的 Value()
-	│
-	├── Storage()
-	│      └── 获取底层 tuple
-	│
-	└── Commit(data)
-		   │
-		   ├── 遍历 Slot1
-		   ├── 遍历 Slot2
-		   ├── 遍历 Slot3
-		   │
-		   ▼
-	   分别检查是否存在 Commit(data)
-		   │
-		   ├── 存在 → 执行
-		   └── 不存在 → 忽略
-*/
-
-/*5
-//----------------ContextSlot 提交机制----------------//
-ContextSlot<T, Func>
-	   │
-	   ├── Func = NoneValue
-	   │       └── 不执行提交
-	   │
-	   └── Func = 自定义提交函数
-			   │
-			   ▼
-		   Func(data, value)
-*/
-
-/*6
-//----------------规则参数访问范围与数据来源----------------//
-规则参数访问范围
-	│
-	├── MappingContext
-	│       │
-	│       ├── Read<T>
-	│       │       └── 只读访问 ContextSlot<T>
-	│       │
-	│       └── Write<T>
-	│               └── 可读写访问 ContextSlot<T>
-	│
-	└── Site
-			│
-			├── RV6Parent
-			│       └── 只读访问 V6 父级 Compound
-			│
-			├── WV6Parent
-			│       └── 可读写访问 V6 父级 Compound
-			│
-			└── RKeyV7
-					└── 只读访问当前 V7 Key
-*/
-
-
-/*7
-//----------------Capacity 参数约束----------------//
-Capacity...
-	│
-	▼
-ArgsCapsMatch
-	│
-	├── 参数数量一致
-	│
-	├── 参数类型匹配
-	│
-	├── 必须返回左值引用
-	│
-	└── 对应的 RWType 不能重复
-*/
-
-/*8
-//----------------映射系统整体架构关系----------------//
-					 映射系统
-						│
-		  ┌─────────────┴─────────────┐
-		  │                           │
-		  ▼                           ▼
-	 TagMapping                    Context
-		  │                           │
-		  ▼                           ▼
-	 DoMapping()                MappingContext
-		  │                           │
-   ┌──────┴──────┐                    ▼
-   │             │              ContextSlot...
-   ▼             ▼                    │
-Key 未注册    Key 已注册               ├── Value()
-   │             │                    │
-   ▼             ▼                    └── Commit()
-原样移动    Rules<Context>
-				 │
-    ┌────────────┼───────────────┬──────────────┬──────────────┐
-    │            │               │              │              │
-    ▼            ▼               ▼              ▼              ▼
-RenameMove   RenameCast    RenameTransfer    Inject         Legacy
-    │            │               │              │              │
-    │            ▼               │              │              ▼
-    │    RenameTransfer ◄────────┘              │			Sequence
-    │            │                              │		   (带ctx直通)
-    │            └──────────────┬───────────────┘			   │
-    │                           ▼							   │
-    │					InvokeProcessFunc					   │
-    │                           │							   │
-    │                           ▼							   │
-    │						  Site							   │
-    │                           │							   │
-    │                           ▼							   │
-    │					Capacity 参数注入					   │ 
-    │                           │							   │
-    │                           ▼							   │
-    │                   数据处理 / 状态修改					   │ 
-    │                           │							   │
-    │                           ▼							   │
-	│				   成功:Put / 失败:OnFail				   │
-	└───────────────────────────┬──────────────────────────────┘
-								│
-								▼
-							DoMapping
-								│
-								▼
-							Commit(out)
-								│
-								▼
-							 最终输出
-*/
