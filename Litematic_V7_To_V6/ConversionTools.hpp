@@ -422,8 +422,8 @@ public:
 	MappingContext &operator=(MappingContext &&) = delete;
 
 	template<typename... Args>
-	requires(std::is_constructible_v<StorageType, Args&&...>)
-	MappingContext(Args&&... args)//万能无损转发构造
+	requires(std::is_constructible_v<StorageType, Args&&...> && (!IsStorageSlotType<Bare_T<Args>> && ...))
+	explicit MappingContext(Args&&... args)//万能无损转发构造
 		: storage(std::forward<Args>(args)...)
 	{}
 
@@ -433,6 +433,10 @@ public:
 
 	MappingContext(const Types&... args)//直接从包装器构造
 		: storage(args...)
+	{}
+
+	MappingContext(Types&&... args)//直接从包装器构造
+		: storage(std::move(args)...)
 	{}
 
 	template<typename T>

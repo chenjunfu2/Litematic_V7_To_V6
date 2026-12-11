@@ -1362,7 +1362,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 	//规则简写代理
 	using R = CompRules;
 
-	Ctx ctx{ strItemId, {}, {} };
+	Ctx ctx{ strItemId, {}, {} };//绑定值
 
 	const static std::unordered_map<NBT_Type::String, MapVal_T> mapProcess =
 	{
