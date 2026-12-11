@@ -794,7 +794,7 @@ public:
 	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail = KeepRenamed, IsRW<Site>... Capacity>
 	requires
 	(
-		!std::same_as<Capacity, WV6Parent> &&//禁止写入parent，使用Capacity或注入，而不是Transfer
+		(!std::same_as<Capacity, WV6Parent> && ...) &&//禁止写入parent，使用Capacity或注入，而不是Transfer
 		TransferFunc<FuncType_T<Func>> && ArgsCapsMatch<TransferCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site>
 	)
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
