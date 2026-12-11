@@ -21,6 +21,22 @@
 template<typename S>
 concept IsNBTKeyString = NBT_String_Helper::Is_NBT_String_Or_View<std::remove_cvref_t<S>>;
 
+#define RAWARR2STR(MUTF8RawArray) NBT_Type::String::View{ MUTF8RawArray.data(), MUTF8RawArray.size() }
+
+template <typename T>
+struct IsStdArrayImpl : std::false_type
+{};
+
+template <typename T, std::size_t N>
+struct IsStdArrayImpl<std::array<T, N>> : std::true_type
+{};
+
+template <typename T>
+concept IsStdArray = IsStdArrayImpl<std::remove_cvref_t<T>>::value;
+
+template<typename SL>
+concept IsMU8StringArray = IsStdArray<SL> && std::same_as<typename std::remove_cvref_t<SL>::value_type, MUTF8_Char_Type>;
+
 template<auto F>//func f
 #ifdef _MSC_VER
 using FuncType_T = std::decay_t<decltype(F)>;//msvc bug
@@ -28,6 +44,8 @@ using FuncType_T = std::decay_t<decltype(F)>;//msvc bug
 using FuncType_T = decltype(F);
 #endif
 
+namespace Impl
+{
 template<NBT_TAG tagType>
 requires(tagType <= NBT_TAG::ENUM_END)
 struct TagToTypeSafe
@@ -40,6 +58,8 @@ struct TagToTypeSafe<NBT_TAG::ENUM_END>
 {
 	using type = NBT_Node;
 };
+
+static_assert(std::same_as<typename TagToTypeSafe<NBT_TAG::ENUM_END>::type, NBT_Node>);
 
 template<typename T>
 requires(NBT_Type::IsValidType_V<T> || std::same_as<T, NBT_Node>)
@@ -55,17 +75,18 @@ struct TypeToTagSafe
 		else
 		{
 			return NBT_Type::TypeTag_V<T>;
-		}	
+		}
 	}();
 };
+}//---------------- Impl ----------------//
+
+
 
 template<typename T>
-constexpr NBT_TAG TypeToTagSafe_V = TypeToTagSafe<std::remove_cv_t<T>>::value;
-
-static_assert(std::same_as<typename TagToTypeSafe<NBT_TAG::ENUM_END>::type, NBT_Node>);
+constexpr NBT_TAG TypeToTagSafe_V = Impl::TypeToTagSafe<std::remove_cv_t<T>>::value;
 
 template<NBT_TAG tagType>
-using TagToTypeSafe_T = TagToTypeSafe<tagType>::type;
+using TagToTypeSafe_T = Impl::TagToTypeSafe<tagType>::type;
 
 
 struct NoneValue//空值占位符
@@ -218,22 +239,6 @@ std::optional<NBT_Type::Int> String2Int(const NBT_Type::String &strNumber)
 	return iRet;
 }
 
-
-#define RAWARR2STR(MUTF8RawArray) NBT_Type::String::View{ MUTF8RawArray.data(), MUTF8RawArray.size() }
-
-template <typename T>
-struct IsStdArrayImpl : std::false_type
-{};
-
-template <typename T, std::size_t N>
-struct IsStdArrayImpl<std::array<T, N>> : std::true_type
-{};
-
-template <typename T>
-concept IsStdArray = IsStdArrayImpl<std::remove_cvref_t<T>>::value;
-
-template<typename SL>
-concept IsMU8StringArray = IsStdArray<SL> && std::same_as<typename std::remove_cvref_t<SL>::value_type, MUTF8_Char_Type>;
 
 template<typename Map, typename Context, typename In = NBT_Type::Compound, typename Out = NBT_Type::Compound>
 class TagMappingImpl
@@ -447,6 +452,8 @@ public:
 	}
 };
 
+namespace Impl
+{
 template <typename T>
 struct ValidMappingContextImpl : public std::false_type
 {};
@@ -456,8 +463,6 @@ requires(TL::IsUniqueTypes<TypeList<Ts...>>)
 struct ValidMappingContextImpl<MappingContext<Ts...>> : public std::true_type
 {};
 
-template <typename T>
-concept ValidMappingContext = ValidMappingContextImpl<T>::value;
 
 template<typename F>
 struct ProcessTraits;
@@ -528,8 +533,16 @@ struct ProcessTraits<R(*)(In &tagIn, Args...)>//普通函数指针
 	static constexpr bool IsConstMember = false;
 };
 
+}//---------------- Impl ----------------//
+
+template <typename T>
+using ProcessTraits = Impl::ProcessTraits<T>;
+
+template <typename T>
+concept ValidMappingContext = Impl::ValidMappingContextImpl<T>::value;
+
 template<typename T>
-concept LvalueRef = std::is_lvalue_reference_v<T>;
+concept IsLvalueRef = std::is_lvalue_reference_v<T>;
 
 template<HasConstValue T>
 requires(std::same_as<std::remove_cvref_t<T>, T>)
@@ -539,7 +552,7 @@ public:
 	using Type = T;
 
 	template<typename S>
-	requires(LvalueRef<decltype(std::as_const(std::declval<S &>().ctx).template Value<T>())>)
+	requires(IsLvalueRef<decltype(std::as_const(std::declval<S &>().ctx).template Value<T>())>)
 	static auto Value(S &site) -> decltype(std::as_const(site.ctx).template Value<T>())
 	{
 		return std::as_const(site.ctx).template Value<T>();
@@ -554,7 +567,7 @@ public:
 	using Type = T;
 
 	template<typename S>
-	requires(LvalueRef<decltype(std::declval<S &>().ctx.template Value<T>())>)
+	requires(IsLvalueRef<decltype(std::declval<S &>().ctx.template Value<T>())>)
 	static auto Value(S &site) -> decltype(site.ctx.template Value<T>())
 	{
 		return site.ctx.template Value<T>();
@@ -565,7 +578,7 @@ template<typename T, typename S>
 concept IsRW =
 requires(S &site)
 {
-	{ T::Value(site) } -> LvalueRef;
+	{ T::Value(site) } -> IsLvalueRef;
 };
 
 template<typename T, typename S>
@@ -628,9 +641,11 @@ using RWType = typename RWTypeImpl<T>::Type;
 template<typename T>
 concept IsConstV = std::is_const_v<T>;
 
+namespace Impl
+{
 template<typename Arg, typename Cap, typename Site>
 concept CapArgMatch =
-IsRW<Cap, Site> && LvalueRef<Arg> &&
+IsRW<Cap, Site> && IsLvalueRef<Arg> &&
 std::same_as<std::remove_cvref_t<Arg>, std::remove_cvref_t<RWRetType<Cap, Site>>> &&
 std::is_convertible_v<RWRetType<Cap, Site>, Arg>;
 
@@ -646,14 +661,14 @@ struct CapsArgListMatchImpl<TypeList<Args...>, TypeList<Caps...>, Site>
 
 template<typename T>
 concept IsUniqueCaps = TL::IsTypeList<T> && TL::IsUniqueTypes<TL::Transform<RWType, T>>;
-
+}//---------------- Impl ----------------//
 
 template<typename ArgList, typename CapList, typename Site>
 concept ArgsCapsMatch =
 TL::IsTypeList<ArgList> && TL::IsTypeList<CapList> &&
 ArgList::TypeSize == CapList::TypeSize &&
-CapsArgListMatchImpl<ArgList, CapList, Site>::value &&
-IsUniqueCaps<CapList>;
+Impl::CapsArgListMatchImpl<ArgList, CapList, Site>::value &&
+Impl::IsUniqueCaps<CapList>;
 
 //Transfer首个其余参数必须是NBT_Node&，去掉后才是Caps
 template<typename F>
