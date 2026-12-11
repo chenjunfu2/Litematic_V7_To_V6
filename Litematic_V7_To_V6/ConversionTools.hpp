@@ -571,10 +571,10 @@ public:
 	using Type = T;
 
 	template<typename S>
-	requires(IsLvalueRef<decltype(std::as_const(std::declval<S &>().ctx).template Value<T>())>)
-	static auto Value(S &site) -> decltype(std::as_const(site.ctx).template Value<T>())
+	requires(IsLvalueRef<decltype(std::as_const(std::declval<S &>().GetContext()).template Value<T>())>)
+	static auto Value(S &site) -> decltype(std::as_const(site.GetContext()).template Value<T>())
 	{
-		return std::as_const(site.ctx).template Value<T>();
+		return std::as_const(site.GetContext()).template Value<T>();
 	}
 };
 
@@ -586,10 +586,10 @@ public:
 	using Type = T;
 
 	template<typename S>
-	requires(IsLvalueRef<decltype(std::declval<S &>().ctx.template Value<T>())>)
-	static auto Value(S &site) -> decltype(site.ctx.template Value<T>())
+	requires(IsLvalueRef<decltype(std::declval<S &>().GetContext().template Value<T>())>)
+	static auto Value(S &site) -> decltype(site.GetContext().template Value<T>())
 	{
-		return site.ctx.template Value<T>();
+		return site.GetContext().template Value<T>();
 	}
 };
 
@@ -608,38 +608,6 @@ concept IsConstRet = std::is_const_v<std::remove_reference_t<RWRetType<T, S>>>;
 
 template<typename F>
 concept ProcessFunc = requires { typename ProcessTraits<F>::InType; };
-
-struct V6ParentTag
-{};
-
-struct WV6Parent
-{
-	using Type = V6ParentTag;//去重
-	template<typename S>
-	static NBT_Type::Compound &Value(S &site)
-	{
-		return site.cpdV6Parent;
-	}
-};
-
-struct RV6Parent
-{
-	using Type = V6ParentTag;//去重
-	template<typename S>
-	static const NBT_Type::Compound &Value(S &site)
-	{
-		return site.cpdV6Parent;
-	}
-};
-
-struct RKeyV7//默认使用自身去重
-{
-	template<typename S>
-	static const NBT_Type::String &Value(S &site)
-	{
-		return site.strV7Key;
-	}
-};
 
 template<typename T>
 struct RWTypeImpl
@@ -742,6 +710,47 @@ static_assert(FallbackPolicy<Drop>);
 template<typename T, typename S>
 concept IsDest = IsRW<T, S> && std::same_as<RWRetType<T, S>, NBT_Type::Compound &>;//noconst
 
+struct V6ParentTag
+{};
+
+struct WV6Parent
+{
+	using Type = V6ParentTag;//去重
+	template<typename S>
+	static NBT_Type::Compound &Value(S &site)
+	{
+		return site.cpdV6Val;
+	}
+};
+
+struct RV6Parent
+{
+	using Type = V6ParentTag;//去重
+	template<typename S>
+	static const NBT_Type::Compound &Value(S &site)
+	{
+		return site.cpdV6Val;
+	}
+};
+
+struct RKeyV7//默认使用自身去重
+{
+	template<typename S>
+	static const NBT_Type::String &Value(S &site)
+	{
+		return site.strV7Key;
+	}
+};
+
+struct RRunner
+{
+	template<typename S>
+	static const auto &Value(S &site)
+	{
+		return std::as_const(site.GetRunner());
+	}
+};
+
 template<ValidMappingContext Context>
 class Rules
 {
@@ -753,12 +762,45 @@ public:
 	using FuncPointer = FuncType *;
 	using ContextType = Context;
 
-protected:
-	struct Site
+	struct Runner
 	{
-		Context &ctx;
-		NBT_Type::Compound &cpdV6Parent;
+	public:
 		const NBT_Type::String &strV7Key;
+		NBT_Node &nodeV7Val;
+		NBT_Type::Compound &cpdV6Val;
+		Context &ctx;
+		const NBT_Type::Int iMcVer;
+
+	public:
+		Runner(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+			: strV7Key(strV7Key), nodeV7Val(nodeV7Val), cpdV6Val(cpdV6Val), ctx(ctx), iMcVer(iMcVer)
+		{}
+		Runner(const Runner &) = delete;
+		Runner(Runner &&) = delete;
+		Runner &operator=(const Runner &) = delete;
+		Runner &operator=(Runner &&) = delete;
+
+		template<FuncPointer Func>
+		void Call(void) const
+		{
+			Func(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+		}
+	};
+
+protected:
+	struct Site : public Runner
+	{
+		using Runner::Runner;//代理构造
+
+		Runner &GetRunner(void)
+		{
+			return *this;
+		}
+
+		Context &GetContext(void)
+		{
+			return ctx;
+		}
 	};
 
 	template<auto Func, IsRW<Site>... Capacity, typename... Front>
@@ -766,7 +808,7 @@ protected:
 	{
 		using PT = ProcessTraits<FuncType_T<Func>>;
 
-		Site site{ ctx, cpdV6Val, strV7Key };
+		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
 
 		auto CallFunc = [&](auto &in) -> bool
 		{
@@ -803,7 +845,7 @@ public:
 	requires(Inner != nullptr)
 	static void Into(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
-		Site site{ ctx, cpdV6Val, strV7Key };
+		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
 		Inner(strV7Key, nodeV7Val, Dest::Value(site), ctx, iMcVer);//狸猫换太子，只影响写入、回退位置。
 	}
 
@@ -831,7 +873,7 @@ public:
 		(!std::same_as<Capacity, WV6Parent> && ...) &&//禁止写入parent，使用Capacity或注入，而不是Transfer
 		TransferFunc<FuncType_T<Func>> && ArgsCapsMatch<TransferCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site>
 	)
-	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void/bool Func(NBT_Type_Any V7Val, NBT_Node V6Out, CapStorage..., NBT_Int McVer)
 	{
 		static constexpr auto strNewKey = RAWARR2STR(NewKey);
 		NBT_Node nodeV6Out;
@@ -851,21 +893,22 @@ public:
 		ArgsCapsMatch<InjectCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site> &&
 		ProcessTraits<FuncType_T<Func>>::IsLegacy && ProcessTraits<FuncType_T<Func>>::tag == NBT_TAG::ENUM_END
 	)
-	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void Func(NBT_Type_Any V7Val, CapStorage..., NBT_Int McVer)
 	{
 		(void)InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
 	}
 
 	template<void(*Func)(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)>
-	static void Legacy(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	static void Legacy(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void Func(NBT_Str V7Key, NBT_Node V7Val, NBT_Cpd V6Val, NBT_Int McVer)
 	{
 		(void)Func(strV7Key, nodeV7Val, cpdV6Val, iMcVer);
 	}
 
-	template<FuncPointer Func>
-	static void Custom(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
+	template<FuncPointer... FuncList>
+	requires(sizeof...(FuncList) > 0)
+	static void Sequence(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void Func(NBT_Str V7Key, NBT_Node V7Val, NBT_Cpd V6Val, Context ctx, NBT_Int McVer)...
 	{
-		(void)Func(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+		((void)FuncList(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer), ...);//顺序执行
 	}
 };
 
@@ -903,7 +946,7 @@ TagMapping::DoMapping()
 				  │                                              │
 				  ├── Legacy ────────────────────────────────────┤
 				  │                                              │
-				  └── Custom ────────────────────────────────────┤
+				  └── Sequence ──────────────────────────────────┤
 																 │
 																 ▼
 														     提交前回调
@@ -962,9 +1005,9 @@ Rules<Context>
             ├── Legacy
             │     └── 适配旧版处理函数
             │
-            └── Custom<Func>
+            └── Sequence<Func...>
                     │
-                    └── 直接调用 Func
+                    └── 顺序直接调用 Func...
 */
 
 /*2
@@ -1186,7 +1229,7 @@ Key 未注册    Key 已注册               ├── Value()
 RenameMove   RenameCast    RenameTransfer    Inject         Legacy
     │            │               │              │              │
     │            ▼               │              │              ▼
-    │    RenameTransfer ◄────────┘              │			 Custom
+    │    RenameTransfer ◄────────┘              │			Sequence
     │            │                              │		   (带ctx直通)
     │            └──────────────┬───────────────┘			   │
     │                           ▼							   │

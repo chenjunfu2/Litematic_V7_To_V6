@@ -1416,7 +1416,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 
 
 
-		{ MU8STR("minecraft:charged_projectiles"),		&R::Custom<
+		{ MU8STR("minecraft:charged_projectiles"),		&R::Sequence<
 			+[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, Ctx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				cpdV6TagData.PutByte(MU8STR("Charged"), 1);//boolean=true
@@ -1426,19 +1426,19 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 
 
 
-		{ MU8STR("minecraft:banner_patterns"),			{ false,	UseTagType::BlockEntityTag,
-			+[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+		{ MU8STR("minecraft:banner_patterns"),			&R::Sequence<
+			+[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, Ctx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), MU8STR("minecraft:banner"));
-				RenameAndProcess<MU8RAW("Patterns"), ProcessPatterns>(strV7TagKey, nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
-			}}
+				R::Into<WBlockEntity, &R::RenameTransfer<MU8RAW("Patterns"), ProcessPatterns>>(strV7TagKey, nodeV7TagVal, cpdV6TagData, ctx, iV7McDataVersion);
+			}>
 		},
-		{ MU8STR("minecraft:bees"),						{ true,		UseTagType::BlockEntityTag,
-			+[](const NBT_Type::String &strItemId, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+		{ MU8STR("minecraft:bees"),						R::Inject <//itemid + be
+			+[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), strItemId);
-				RenameAndProcess<MU8RAW("Bees"), ProcessBees>(MU8STR(""), nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
-			}}
+				run.Call<R::Into<WBlockEntity, &R::RenameTransfer<MU8RAW("Bees"), ProcessBees>>>();
+			}, RRunner, RItemId, WV6Parent>
 		},
 		{ MU8STR("minecraft:container"),				{ true,		UseTagType::BlockEntityTag,
 			+[](const NBT_Type::String &strItemId, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
