@@ -1441,41 +1441,41 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 			}, RRunner, RItemId, WV6Parent>
 		},
 		{ MU8STR("minecraft:container"),				R::Inject<Into<WBlockEntity>,
-			+[](const NBT_Type::String &strItemId, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+			+[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				if (strItemId.find(MU8STR("decorated_pot")) != strItemId.npos)
 				{
-					RenameAndProcess<MU8RAW("item"), ProcessSingleItemNested>(MU8STR(""), nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
+					run.Call<&R::RenameTransfer<MU8RAW("item"), ProcessSingleItemNested>>();
 				}
 				else
 				{
-					RenameAndProcess<MU8RAW("Items"), ProcessItemsNested>(MU8STR(""), nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
+					run.Call<&R::RenameTransfer<MU8RAW("Items"), ProcessItemsNested>>();
 				}
 
 				bool bShulker = strItemId.find(MU8STR("shulker")) != strItemId.npos;
 				cpdV6TagData.PutString(MU8STR("id"), bShulker ? MU8STR("minecraft:shulker_box") : strItemId);
 			}, RRunner, RItemId, WV6Parent>
 		},
-		{ MU8STR("minecraft:container_loot"),			{ true,		UseTagType::BlockEntityTag,
-			+[](const NBT_Type::String &strItemId, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+		{ MU8STR("minecraft:container_loot"),			R::Inject<Into<WBlockEntity>,
+			+[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), strItemId);
-				RenameAndProcess<MU8RAW("LootTable"), ProcessLootTable>(MU8STR(""), nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
-			}}
+				run.Call<&R::RenameTransfer<MU8RAW("LootTable"), ProcessLootTable>>();
+			}, RRunner, RItemId, WV6Parent>
 		},
-		{ MU8STR("minecraft:lock"),						{ true,		UseTagType::BlockEntityTag,
-			+[](const NBT_Type::String &strItemId, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+		{ MU8STR("minecraft:lock"),						R::Inject<Into<WBlockEntity>,
+			+[](NBT_Node &nodeV7TagVal, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), strItemId);
 				cpdV6TagData.Put(MU8STR("Lock"), std::move(nodeV7TagVal));
-			}}
+			}, RItemId, WV6Parent>
 		},
-		{ MU8STR("minecraft:pot_decorations"),			{ true,		UseTagType::BlockEntityTag,
-			+[](const NBT_Type::String &strItemId, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+		{ MU8STR("minecraft:pot_decorations"),			R::Inject<Into<WBlockEntity>,
+			+[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), strItemId);
-				RenameOnly<MU8RAW("sherds")>(MU8STR(""), nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
-			}}
+				run.Call<&R::RenameMove<MU8RAW("sherds")>>();
+			}, RRunner, RItemId, WV6Parent>
 		},
 	};
 

@@ -422,21 +422,17 @@ public:
 	MappingContext &operator=(MappingContext &&) = delete;
 
 	template<typename... Args>
-	requires(std::is_constructible_v<StorageType, Args&&...> && (!IsStorageSlotType<Bare_T<Args>> && ...))
+	requires
+	(
+		sizeof...(Args) > 0 &&
+		std::is_constructible_v<StorageType, Args&&...>
+	)
 	explicit MappingContext(Args&&... args)//万能无损转发构造
 		: storage(std::forward<Args>(args)...)
 	{}
 
-	MappingContext(typename Types::Storage... args)//从包装器原始值直接构造，引用无损转发，裸值转为右值
+	explicit MappingContext(typename Types::Storage... args)//从包装器原始值直接构造，引用无损转发，裸值转为右值
 		: storage(Types{ std::forward<typename Types::Storage>(args) }...)
-	{}
-
-	MappingContext(const Types&... args)//直接从包装器构造
-		: storage(args...)
-	{}
-
-	MappingContext(Types&&... args)//直接从包装器构造
-		: storage(std::move(args)...)
 	{}
 
 	template<typename T>
@@ -832,7 +828,7 @@ protected:
 
 		Context &GetContext(void)
 		{
-			return ctx;
+			return Runner::ctx;
 		}
 	};
 
