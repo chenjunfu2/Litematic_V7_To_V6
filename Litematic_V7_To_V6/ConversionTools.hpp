@@ -423,15 +423,15 @@ public:
 
 	template<typename... Args>
 	requires(std::is_constructible_v<StorageType, Args&&...>)
-	MappingContext(Args&&... args)
+	MappingContext(Args&&... args)//万能无损转发构造
 		: storage(std::forward<Args>(args)...)
 	{}
 
-	MappingContext(Types&&... args)
-		: storage(std::move(args)...)
+	MappingContext(typename Types::Storage... args)//从包装器原始值直接构造，引用无损转发，裸值转为右值
+		: storage(Types{ std::forward<typename Types::Storage>(args) }...)
 	{}
 
-	MappingContext(const Types&... args)
+	MappingContext(const Types&... args)//直接从包装器构造
 		: storage(args...)
 	{}
 
@@ -1163,7 +1163,7 @@ Key 未注册    Key 已注册               ├── Value()
 				 │
 	 ┌───────────┼───────────┐
 	 │           │           │
-     ▼           ▼           ▼
+	 ▼           ▼           ▼
    Rename     Transfer     Inject
    /Cast         │           │
 				 │           │
@@ -1173,7 +1173,7 @@ Key 未注册    Key 已注册               ├── Value()
 				 └─────┬─────┘
 					   │
 					   ▼
-				    Invoke
+					Invoke
 					   │
 					   ▼
 					 Site
@@ -1203,5 +1203,5 @@ Key 未注册    Key 已注册               ├── Value()
 				  Commit(out)
 					   │
 					   ▼
-				    最终输出
+					最终输出
 */

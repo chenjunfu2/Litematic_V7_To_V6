@@ -1526,9 +1526,9 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 }
 
 void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag,
-                          const NBT_Type::String &strItemId,
-                          NBT_Type::Compound &cpdV6Tag,
-                          const NBT_Type::Int iV7McDataVersion)
+						  const NBT_Type::String &strItemId,
+						  NBT_Type::Compound &cpdV6Tag,
+						  const NBT_Type::Int iV7McDataVersion)
 {
 	// ---------- 上下文能力 ----------
 	using ItemIdSlot = ContextSlot<const NBT_Type::String *>;
@@ -1590,9 +1590,9 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag,
 			<
 				+[](NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, const NBT_Type::String &strV7Key, const NBT_Type::Int iMcVer) -> void
 				{
-				    cpdV6Val.PutByte(MU8STR("Charged"), 1);
-				    RenameAndProcess<MU8RAW("ChargedProjectiles"), ProcessChargedProjectile>(
-				        strV7Key, nodeV7Val, cpdV6Val, iMcVer);
+					cpdV6Val.PutByte(MU8STR("Charged"), 1);
+					RenameAndProcess<MU8RAW("ChargedProjectiles"), ProcessChargedProjectile>(
+						strV7Key, nodeV7Val, cpdV6Val, iMcVer);
 				},
 				WV6Parent,
 				RKeyV7
