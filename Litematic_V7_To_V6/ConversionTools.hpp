@@ -706,7 +706,7 @@ static_assert(FallbackPolicy<KeepOriginal>);
 static_assert(FallbackPolicy<Drop>);
 
 template<typename T, typename S>
-concept IsDest = IsRW<T, S> && std::same_as<RWRetType<T, S>, NBT_Type::Compound &>;
+concept IsDest = IsRW<T, S> && std::same_as<RWRetType<T, S>, NBT_Type::Compound &>;//noconst
 
 template<ValidMappingContext Context>
 class Rules
@@ -765,8 +765,8 @@ protected:
 	}
 
 public:
-	template<typename Dest, FuncPointer Inner>
-	requires(IsDest<Dest, Site> && Inner != nullptr)
+	template<IsDest<Site> Dest, FuncPointer Inner>
+	requires(Inner != nullptr)
 	static void Into(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		Site site{ ctx, cpdV6Val, strV7Key };
