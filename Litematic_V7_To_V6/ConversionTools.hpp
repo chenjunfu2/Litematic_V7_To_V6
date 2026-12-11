@@ -904,8 +904,7 @@ public:
 	)
 	static void RenameCast(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
-		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
-		return RenameTransfer<NewKey, &CastFunc<tagFrom, tagTo>, OnFail>(strV7Key, nodeV7Val, At::DestType::Value(site), ctx, iMcVer);
+		return RenameTransfer<At, NewKey, &CastFunc<tagFrom, tagTo>, OnFail>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
 	}
 
 	template<IsMU8StringArray auto NewKey, NBT_TAG tagFrom, NBT_TAG tagTo, FallbackPolicy OnFail = KeepRenamed>
@@ -920,7 +919,6 @@ public:
 	(
 		IsDest<typename At::DestType, Site> &&
 		NoParentAlias<typename At::DestType, Capacity...> &&
-		(!std::same_as<Capacity, WV6Parent> && ...) &&//禁止写入parent，使用Capacity或注入，而不是Transfer
 		TransferFunc<FuncType_T<Func>> && ArgsCapsMatch<TransferCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site>
 	)
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void/bool Func(NBT_Type_Any V7Val, NBT_Node V6Out, CapStorage..., NBT_Int McVer)
@@ -966,13 +964,22 @@ public:
 	requires(requires{ &Inject<Into<WV6Parent>, Func, Capacity...>; })
 	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
-		return Inject<Into<WV6Parent>, Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, ver);
+		return Inject<Into<WV6Parent>, Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
+	}
+
+	template<IsInto At, void(*Func)(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)>
+	requires(IsDest<typename At::DestType, Site>)
+	static void Legacy(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void Func(NBT_Str V7Key, NBT_Node V7Val, NBT_Cpd V6Val, NBT_Int McVer)
+	{
+		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
+		(void)Func(strV7Key, nodeV7Val, At::DestType::Value(site), iMcVer);
 	}
 
 	template<void(*Func)(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)>
+	requires(requires{ &Legacy<Into<WV6Parent>, Func>; })
 	static void Legacy(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void Func(NBT_Str V7Key, NBT_Node V7Val, NBT_Cpd V6Val, NBT_Int McVer)
 	{
-		(void)Func(strV7Key, nodeV7Val, cpdV6Val, iMcVer);
+		return Legacy<Into<WV6Parent>, Func>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
 	}
 
 	template<FuncPointer... FuncList>
