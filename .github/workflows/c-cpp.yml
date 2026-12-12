@@ -5,10 +5,10 @@ on:
   push:
     tags:
       - 'v*'
-  # push:
-  #   branches: [ "master" ]
-  # pull_request:
-  #   branches: [ "master" ]
+#   push:
+#     branches: [ "master" ]
+#   pull_request:
+#     branches: [ "master" ]
 
 jobs:
   build:
@@ -48,7 +48,7 @@ jobs:
           - os: macos
             target: native
             arch: x64
-            runner: macos-latest
+            runner: macos-26-intel
 
     steps:
       - uses: actions/checkout@v6
@@ -89,7 +89,7 @@ jobs:
         run: sln-build-windows.bat ${{ matrix.arch }}
         shell: cmd
 
-      # Linux: GCC -> Clang
+      # Build Linux: GCC default -> Clang fallback
       - name: Build (Linux, GCC)
         id: linux_primary
         if: runner.os == 'Linux' && matrix.target == 'native'
@@ -109,7 +109,7 @@ jobs:
           ./cmake-build-unix.sh ${{ matrix.os }} ${{ matrix.arch }}
         shell: bash
 
-      # macOS: Clang -> GCC
+      # Build macOS: Clang default -> GCC fallback
       - name: Build (macOS, Clang)
         id: mac_primary
         if: runner.os == 'macOS' && matrix.target == 'native'
@@ -120,10 +120,10 @@ jobs:
           ./cmake-build-unix.sh ${{ matrix.os }} ${{ matrix.arch }}
         shell: bash
 
+        # 特别注意：macOS的gcc是clang别名，用Homebrew最新的g++-NN
       - name: Build (macOS, GCC fallback)
         if: steps.mac_primary.outcome == 'failure'
         run: |
-          # 坑：macOS 的 gcc 是 clang 别名，使用 Homebrew 最新的 g++-NN
           CXX=$(compgen -c | grep -E '^g\+\+-[0-9]+$' | sort -V | tail -n1)
           [[ -n "$CXX" ]] || { echo "::error::no Homebrew GCC found"; exit 1; }
           export CXX CC="gcc-${CXX#g++-}"  CLEAN=1
@@ -132,7 +132,7 @@ jobs:
           ./cmake-build-unix.sh ${{ matrix.os }} ${{ matrix.arch }}
         shell: bash
 
-      # Android: NDK Clang Only
+      # Build Android: Linux Android NDK Clang Only
       - name: Build for Android
         if: runner.os == 'Linux' && matrix.target == 'android'
         run: |
@@ -140,18 +140,17 @@ jobs:
           ./cmake-build-unix.sh android ${{ matrix.arch }}
         shell: bash
 
+#      # List Unix
+#      - name: List Dir (Unix)
+#        if: runner.os != 'Windows'
+#        run: find . -type f -o -type d | sort
 
-      # List Unix
-      - name: List Dir (Unix)
-        if: runner.os != 'Windows'
-        run: find . -type f -o -type d | sort
-
-      # List Windows
-      - name: List Dir (Windows)
-        if: runner.os == 'Windows'
-        run: |
-          (Get-ChildItem -Recurse -File).FullName | Sort-Object
-        shell: pwsh
+#      # List Windows
+#      - name: List Dir (Windows)
+#        if: runner.os == 'Windows'
+#        run: |
+#          (Get-ChildItem -Recurse -File).FullName | Sort-Object
+#        shell: pwsh
 
       # Upload build artifacts
       - name: Upload artifacts
