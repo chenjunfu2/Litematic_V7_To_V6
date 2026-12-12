@@ -9,3 +9,5 @@ target_link_libraries(NBT_Print
     PUBLIC
         ${COMMON_LIBS}
 )
+
+install(TARGETS NBT_Print RUNTIME DESTINATION .)

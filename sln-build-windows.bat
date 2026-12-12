@@ -52,10 +52,5 @@ echo Upgrading solution with "%DEVENV%"
 "%DEVENV%" Litematic_V7_To_V6.sln /Upgrade
 del /Q UpgradeLog*.htm 2>nul
 
-"%MSBUILD%" Litematic_V7_To_V6.sln /p:Configuration=Release /p:Platform=%PLATFORM% /m
+"%MSBUILD%" Litematic_V7_To_V6.sln /p:Configuration=Release /p:Platform=%PLATFORM% /m "/p:ArtifactDir=%CD%\artifacts\windows-%ARCH%"
 if %errorlevel% neq 0 exit /b %errorlevel%
-
-mkdir "%OUTPUT_DIR%"
-copy /Y ".\%PLATFORM%\Release\Litematic_V7_To_V6.exe" "%OUTPUT_DIR%\"
-copy /Y ".\%PLATFORM%\Release\NBT_Compare.exe" "%OUTPUT_DIR%\"
-copy /Y ".\%PLATFORM%\Release\NBT_Print.exe" "%OUTPUT_DIR%\"

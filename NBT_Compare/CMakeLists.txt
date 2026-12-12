@@ -10,3 +10,5 @@ target_link_libraries(NBT_Compare
     PUBLIC
         ${COMMON_LIBS}
 )
+
+install(TARGETS NBT_Compare RUNTIME DESTINATION .)

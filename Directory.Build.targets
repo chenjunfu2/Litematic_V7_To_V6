@@ -1,0 +1,8 @@
+<Project>
+  <Target Name="CopyToArtifactDir"
+          AfterTargets="Build"
+          Condition="'$(ArtifactDir)' != '' and '$(ConfigurationType)' == 'Application'">
+    <MakeDir Directories="$(ArtifactDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFolder="$(ArtifactDir)" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

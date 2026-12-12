@@ -89,32 +89,12 @@ jobs:
         run: sln-build-windows.bat ${{ matrix.arch }}
         shell: cmd
 
-      # Build Linux: GCC
-      - name: Build (Linux)
-        if: runner.os == 'Linux' && matrix.target == 'native'
+      # Build Linux / macOS / Linux Android NDK
+      - name: Build (Unix)
+        if: runner.os != 'Windows'
         run: |
-          chmod +x cmake-build-linux.sh
-          ./cmake-build-linux.sh ${{ matrix.arch }}
-        shell: bash
-
-      # Build macOS: Clang
-      - name: Build (macOS)
-        if: runner.os == 'macOS' && matrix.target == 'native'
-        run: |
-          chmod +x cmake-build-macos.sh
-          if [[ "${{ matrix.arch }}" == "x64" ]]; then
-            arch -x86_64 ./cmake-build-macos.sh ${{ matrix.arch }}
-          else
-            ./cmake-build-macos.sh ${{ matrix.arch }}
-          fi
-        shell: bash
-
-      # Build Android: Linux Android NDK
-      - name: Build for Android
-        if: runner.os == 'Linux' && matrix.target == 'android'
-        run: |
-          chmod +x cmake-build-android.sh
-          ./cmake-build-android.sh ${{ matrix.arch }}
+          chmod +x cmake-build-unix.sh
+          ./cmake-build-unix.sh ${{ matrix.target == 'android' && 'android' || matrix.os }} ${{ matrix.arch }}
         shell: bash
 
       # List Unix

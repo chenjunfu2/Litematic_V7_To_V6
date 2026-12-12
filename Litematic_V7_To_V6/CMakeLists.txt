@@ -12,3 +12,5 @@ target_link_libraries(Litematic_V7_To_V6
     PUBLIC
         ${COMMON_LIBS}
 )
+
+install(TARGETS Litematic_V7_To_V6 RUNTIME DESTINATION .)
