@@ -129,7 +129,7 @@ jobs:
         if: steps.mac_primary.outcome == 'failure'
         uses: aminya/setup-cpp@v1
         with:
-          compiler: gcc
+          compiler: gcc-15
 
       - name: Build (macOS, GCC fallback)
         if: steps.mac_primary.outcome == 'failure'
