@@ -20,6 +20,11 @@ esac
 BUILD_DIR="build-$OS-$ARCH"
 OUTPUT_DIR="artifacts/$OS-$ARCH"
 
+if [[ "${CLEAN:-0}" == "1" ]]; then
+  echo "Cleaning $BUILD_DIR and $OUTPUT_DIR"
+  rm -rf "$BUILD_DIR" "$OUTPUT_DIR"
+fi
+
 cmake -B "$BUILD_DIR" -S . \
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -g0" \

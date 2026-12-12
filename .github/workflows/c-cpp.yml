@@ -89,13 +89,57 @@ jobs:
         run: sln-build-windows.bat ${{ matrix.arch }}
         shell: cmd
 
-      # Build Linux / macOS / Linux Android NDK
-      - name: Build (Unix)
-        if: runner.os != 'Windows'
+      # Linux: GCC -> Clang
+      - name: Build (Linux, GCC)
+        id: linux_primary
+        if: runner.os == 'Linux' && matrix.target == 'native'
+        continue-on-error: true
+        env: { CC: gcc, CXX: g++ }
         run: |
           chmod +x cmake-build-unix.sh
-          ./cmake-build-unix.sh ${{ matrix.target == 'android' && 'android' || matrix.os }} ${{ matrix.arch }}
+          ./cmake-build-unix.sh ${{ matrix.os }} ${{ matrix.arch }}
         shell: bash
+
+      - name: Build (Linux, Clang fallback)
+        if: steps.linux_primary.outcome == 'failure'
+        env: { CC: clang, CXX: clang++, CLEAN: 1 }
+        run: |
+          echo "::warning::GCC build failed on ${{ matrix.os }}-${{ matrix.arch }}, falling back to Clang"
+          chmod +x cmake-build-unix.sh
+          ./cmake-build-unix.sh ${{ matrix.os }} ${{ matrix.arch }}
+        shell: bash
+
+      # macOS: Clang -> GCC
+      - name: Build (macOS, Clang)
+        id: mac_primary
+        if: runner.os == 'macOS' && matrix.target == 'native'
+        continue-on-error: true
+        env: { CC: clang, CXX: clang++ }
+        run: |
+          chmod +x cmake-build-unix.sh
+          ./cmake-build-unix.sh ${{ matrix.os }} ${{ matrix.arch }}
+        shell: bash
+
+      - name: Build (macOS, GCC fallback)
+        if: steps.mac_primary.outcome == 'failure'
+        run: |
+          # 坑：macOS 的 gcc 是 clang 别名，使用 Homebrew 最新的 g++-NN
+          CXX=$(compgen -c | grep -E '^g\+\+-[0-9]+$' | sort -V | tail -n1)
+          [[ -n "$CXX" ]] || { echo "::error::no Homebrew GCC found"; exit 1; }
+          export CXX CC="gcc-${CXX#g++-}"  CLEAN=1
+          echo "::warning::Clang build failed on ${{ matrix.os }}-${{ matrix.arch }}, falling back to $CXX"
+          chmod +x cmake-build-unix.sh
+          ./cmake-build-unix.sh ${{ matrix.os }} ${{ matrix.arch }}
+        shell: bash
+
+      # Android: NDK Clang Only
+      - name: Build for Android
+        if: runner.os == 'Linux' && matrix.target == 'android'
+        run: |
+          chmod +x cmake-build-unix.sh
+          ./cmake-build-unix.sh android ${{ matrix.arch }}
+        shell: bash
+
 
       # List Unix
       - name: List Dir (Unix)
