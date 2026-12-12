@@ -94,17 +94,22 @@ jobs:
         id: linux_primary
         if: runner.os == 'Linux' && matrix.target == 'native'
         continue-on-error: true
-        env: { CC: gcc, CXX: g++ }
         run: |
           chmod +x cmake-build-unix.sh
           ./cmake-build-unix.sh ${{ matrix.os }} ${{ matrix.arch }}
         shell: bash
 
+      - name: Setup Clang (Linux fallback)
+        if: steps.linux_primary.outcome == 'failure'
+        uses: aminya/setup-cpp@v1
+        with:
+          compiler: llvm
+
       - name: Build (Linux, Clang fallback)
         if: steps.linux_primary.outcome == 'failure'
-        env: { CC: clang, CXX: clang++, CLEAN: 1 }
+        env: { CLEAN: 1 }
         run: |
-          echo "::warning::GCC build failed on ${{ matrix.os }}-${{ matrix.arch }}, falling back to Clang"
+          echo "::warning::GCC build failed on ${{ matrix.os }}-${{ matrix.arch }}, falling back to $CXX"
           chmod +x cmake-build-unix.sh
           ./cmake-build-unix.sh ${{ matrix.os }} ${{ matrix.arch }}
         shell: bash
@@ -114,19 +119,21 @@ jobs:
         id: mac_primary
         if: runner.os == 'macOS' && matrix.target == 'native'
         continue-on-error: true
-        env: { CC: clang, CXX: clang++ }
         run: |
           chmod +x cmake-build-unix.sh
           ./cmake-build-unix.sh ${{ matrix.os }} ${{ matrix.arch }}
         shell: bash
 
-        # 特别注意：macOS的gcc是clang别名，用Homebrew最新的g++-NN
+      - name: Setup GCC (macOS fallback)
+        if: steps.mac_primary.outcome == 'failure'
+        uses: aminya/setup-cpp@v1
+        with:
+          compiler: gcc
+
       - name: Build (macOS, GCC fallback)
         if: steps.mac_primary.outcome == 'failure'
+        env: { CLEAN: 1 }
         run: |
-          CXX=$(compgen -c | grep -E '^g\+\+-[0-9]+$' | sort -V | tail -n1)
-          [[ -n "$CXX" ]] || { echo "::error::no Homebrew GCC found"; exit 1; }
-          export CXX CC="gcc-${CXX#g++-}"  CLEAN=1
           echo "::warning::Clang build failed on ${{ matrix.os }}-${{ matrix.arch }}, falling back to $CXX"
           chmod +x cmake-build-unix.sh
           ./cmake-build-unix.sh ${{ matrix.os }} ${{ matrix.arch }}
