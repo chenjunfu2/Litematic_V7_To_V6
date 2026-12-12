@@ -425,7 +425,8 @@ public:
 	requires
 	(
 		sizeof...(Args) > 0 &&
-		std::is_constructible_v<StorageType, Args&&...>
+		std::is_constructible_v<StorageType, Args&&...> &&
+		(std::same_as<Bare_T<Args>, Types> && ...)
 	)
 	explicit MappingContext(Args&&... args)//万能无损转发构造
 		: storage(std::forward<Args>(args)...)
@@ -880,7 +881,13 @@ public:
 	}
 
 	template<IsMU8StringArray auto NewKey>
-	requires(requires{ &RenameMove<Into<WV6Parent>, NewKey>; })
+	requires
+	(
+		requires
+		{
+			RenameMove<Into<WV6Parent>, NewKey>(std::declval<const NBT_Type::String &>(), std::declval<NBT_Node &>(), std::declval<NBT_Type::Compound &>(), std::declval<Context &>(), std::declval<const NBT_Type::Int>());
+		}
+	)
 	static void RenameMove(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		return RenameMove<Into<WV6Parent>, NewKey>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
@@ -899,7 +906,13 @@ public:
 	}
 
 	template<IsMU8StringArray auto NewKey, NBT_TAG tagFrom, NBT_TAG tagTo, FallbackPolicy OnFail = KeepRenamed>
-	requires(requires{ &RenameCast<Into<WV6Parent>, NewKey, tagFrom, tagTo, OnFail>; })
+	requires
+	(
+		requires
+		{
+			RenameCast<Into<WV6Parent>, NewKey, tagFrom, tagTo, OnFail>(std::declval<const NBT_Type::String &>(), std::declval<NBT_Node &>(), std::declval<NBT_Type::Compound &>(), std::declval<Context &>(), std::declval<const NBT_Type::Int>());
+		}
+	)
 	static void RenameCast(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		return RenameCast<Into<WV6Parent>, NewKey, tagFrom, tagTo, OnFail>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
@@ -971,7 +984,13 @@ public:
 	}
 
 	template<ProcessFunc auto Func, IsRW<Site>... Capacity>
-	requires(requires{ &Inject<Into<WV6Parent>, Func, Capacity...>; })
+	requires
+	(
+		requires
+		{
+			Inject<Into<WV6Parent>, Func, Capacity...>(std::declval<const NBT_Type::String &>(), std::declval<NBT_Node &>(), std::declval<NBT_Type::Compound &>(), std::declval<Context &>(), std::declval<const NBT_Type::Int>());
+		}
+	)
 	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		return Inject<Into<WV6Parent>, Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
@@ -986,7 +1005,13 @@ public:
 	}
 
 	template<void(*Func)(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)>
-	requires(requires{ &Legacy<Into<WV6Parent>, Func>; })
+	requires
+	(
+		requires
+		{
+			Legacy<Into<WV6Parent>, Func>(std::declval<const NBT_Type::String &>(), std::declval<NBT_Node &>(), std::declval<NBT_Type::Compound &>(), std::declval<Context &>(), std::declval<const NBT_Type::Int>());
+		}
+	)
 	static void Legacy(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void Func(NBT_Str V7Key, NBT_Node V7Val, NBT_Cpd V6Val, NBT_Int McVer)
 	{
 		return Legacy<Into<WV6Parent>, Func>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
