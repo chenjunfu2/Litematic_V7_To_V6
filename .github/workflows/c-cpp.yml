@@ -5,7 +5,7 @@ on:
   push:
     tags:
       - 'v*'
-      - 'ci-test'
+      - 'CI-TEST*'
 #   push:
 #     branches: [ "master" ]
 #   pull_request:
