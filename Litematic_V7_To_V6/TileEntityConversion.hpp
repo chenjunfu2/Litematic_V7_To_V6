@@ -200,8 +200,9 @@ void ProcessBeaconEffect(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Typ
 	return;
 }
 
-void ProcessTileEntity(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compound &cpdV6TileEntityData, const NBT_Type::Int iV7McDataVersion)
+void ProcessTileEntityOld(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compound &cpdV6TileEntityData, const NBT_Type::Int iV7McDataVersion)
 {
+	//首先修复id
 	FixTileEntityId(cpdV7TileEntityData, iV7McDataVersion);
 
 	const static std::unordered_map<NBT_Type::String, MapProcessFunc_P> mapProcess =
@@ -243,6 +244,47 @@ void ProcessTileEntity(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compou
 		auto &funcProcess = itFind->second;
 		funcProcess(itV7TagKey, itV7TagVal, cpdV6TileEntityData, iV7McDataVersion);
 	}
+
+	return;
+}
+
+
+void ProcessTileEntity(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compound &cpdV6TileEntityData, const NBT_Type::Int iV7McDataVersion)
+{
+	//首先修复id
+	FixTileEntityId(cpdV7TileEntityData, iV7McDataVersion);
+
+	using TileEntityCtx = MappingContext<>;//TileEntity无特殊槽位
+	using TileEntityRules = Rules<TileEntityCtx>;
+	using TileEntityMapping = TagMapping<TileEntityRules>;
+	using R = TileEntityRules;
+
+	const static TileEntityMapping mapProcess =
+	{
+		{ MU8STR("custom_name"),				R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },
+		{ MU8STR("CustomName"),					R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },//高版本仍有麻将忘记改名的遗留物
+
+		{ MU8STR("ticks_since_song_started"),	R::Legacy<ProcessJukebox> }, //唱片机特殊处理
+
+		{ MU8STR("Items"),						R::RenameTransfer<MU8RAW("Items"),		ProcessItems> },
+		{ MU8STR("patterns"),					R::RenameTransfer<MU8RAW("Patterns"),	ProcessPatterns> },
+		{ MU8STR("profile"),					R::RenameTransfer<MU8RAW("SkullOwner"),	ProcessSkullProfile> },
+		{ MU8STR("flower_pos"),					R::RenameTransfer<MU8RAW("FlowerPos"),	ProcessBlockPos> },
+		{ MU8STR("exit_portal"),				R::RenameTransfer<MU8RAW("ExitPortal"),	ProcessBlockPos> },
+		{ MU8STR("bees"),						R::RenameTransfer<MU8RAW("Bees"),		ProcessBees> },
+		{ MU8STR("item"),						R::RenameTransfer<MU8RAW("item"),		ProcessSingleItem> },
+		{ MU8STR("RecordItem"),					R::RenameTransfer<MU8RAW("RecordItem"),	ProcessSingleItem> },
+		{ MU8STR("Book"),						R::RenameTransfer<MU8RAW("Book"),		ProcessSingleItem> },
+
+		{ MU8STR("front_text"),					R::RenameTransfer<MU8RAW("front_text"),	ProcessSignText> },
+		{ MU8STR("back_text"),					R::RenameTransfer<MU8RAW("back_text"),	ProcessSignText> },
+
+		{ MU8STR("primary_effect"),				R::RenameTransfer<MU8RAW("Primary"),	ProcessBeaconEffect> },
+		{ MU8STR("secondary_effect"),			R::RenameTransfer<MU8RAW("Secondary"),	ProcessBeaconEffect> },
+	};
+
+	TileEntityCtx ctx{};
+	mapProcess.DoMapping(cpdV7TileEntityData, cpdV6TileEntityData, ctx, iV7McDataVersion);
 
 	return;
 }
