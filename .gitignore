@@ -374,3 +374,6 @@ NBT_Compare/*.txt
 # clang-format
 !clang-format.txt
 !**/clang-format.txt
+
+# VTune
+Intel® VTune™ Profiler Results/
