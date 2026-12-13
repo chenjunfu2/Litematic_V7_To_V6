@@ -1033,3 +1033,35 @@ class TagMapping : public Impl::TagMappingImpl<std::unordered_map<NBT_Type::Stri
 	using Base = Impl::TagMappingImpl<std::unordered_map<NBT_Type::String, typename RulesType::FuncPointer>, typename RulesType::ContextType, NBT_Type::Compound, NBT_Type::Compound>;
 	using Base::Base;//继承基类构造
 };
+
+/*
+Rules 用户函数形式
+
+(1) RenameTransfer：
+     R Func(In& in, NBT_Node& out, [Cap&... caps,] NBT_Type::Int mcVer)
+
+   - In：V7 输入节点，可指定 NBT_Node 或具体 NBT 类型；为具体类型时仅当节点 tag 匹配才调用，不匹配执行 OnFail 策略。
+   - out：V6 输出节点；返回 true 时写入 NewKey，返回 false 时丢弃。
+   - R：bool 或 void。bool 返回 false 触发 OnFail；void 视为返回 true。
+   - Cap...：可选，顺序在 out 后、mcVer 前；须与上下文槽位 Capacity... 匹配。
+
+(2) Inject：
+     void Func(NBT_Node& in, [Cap&... caps,] NBT_Type::Int mcVer)
+
+   - 无 out 参数；通过修改 in 或 Cap 槽产生效果。
+   - Cap...：可选，顺序在 in 后、mcVer 前；须与上下文槽匹配。
+
+(3) Legacy：
+     void Func(const NBT_Type::String& key, NBT_Node& val, NBT_Type::Compound& out, NBT_Type::Int mcVer)
+
+   - 直接处理 V7 key/value 与目标 Compound；At 决定 out 重定向。
+
+(4) Sequence：
+     void Func(const NBT_Type::String& key, NBT_Node& val, NBT_Type::Compound& out, Context& ctx, NBT_Type::Int mcVer)
+
+   - 顺序调用多个 Rules 生成的 rule 函数指针
+
+(5) RenameMove / RenameCast：
+   - 不接收用户函数；RenameCast 由内部 CastFunc 完成类型转换。
+
+ */
