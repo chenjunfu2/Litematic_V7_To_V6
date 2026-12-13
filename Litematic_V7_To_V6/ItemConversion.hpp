@@ -1424,12 +1424,12 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 		},
 
 
-		{ MU8STR("minecraft:banner_patterns"),			R::Sequence<
-			+[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, CompCtx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
+		{ MU8STR("minecraft:banner_patterns"),			R::Inject<Into<WBlockEntity>,
+			+[](NBT_Node &nodeV7TagVal, const R::Runner &run, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), MU8STR("minecraft:banner"));
-				R::RenameTransfer<Into<WBlockEntity>, MU8RAW("Patterns"), ProcessPatterns>(strV7TagKey, nodeV7TagVal, cpdV6TagData, ctx, iV7McDataVersion);
-			}>
+				run.Call<R::RenameTransfer<MU8RAW("Patterns"), ProcessPatterns>>();
+			}, RRunner, WV6Parent >
 		},
 		{ MU8STR("minecraft:bees"),						R::Inject<Into<WBlockEntity>,
 			+[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
