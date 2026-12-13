@@ -21,39 +21,6 @@
 #define MC_1_21_0_MINECRAFT_DATA_VERSION 3953//属性uuid+name → id关键版本
 //转换器仅接受1.20.5+之后的版本
 
-template <typename F>
-concept IsProcessFunc =
-requires(F &func, NBT_Node &nodeV7, NBT_Node &nodeV6, NBT_Type::Int iV7McDataVersion)
-{
-	{
-		func(nodeV7, nodeV6, iV7McDataVersion)
-	} -> std::same_as<void>;
-};
-
-//用于Map值
-using MapProcessFunc_T = void(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion);
-using MapProcessFunc_P = MapProcessFunc_T *;
-
-//重命名并转换处理
-template<auto NewKey, IsProcessFunc auto ProcessFunc>
-requires(IsMU8StringArray<decltype(NewKey)>)
-void RenameAndProcess(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
-{
-	static constexpr auto strNewKey = RAWARR2STR(NewKey);
-	NBT_Node nodeV6TagVal;
-	ProcessFunc(nodeV7TagVal, nodeV6TagVal, iV7McDataVersion);
-	cpdV6TagData.Put(strNewKey, std::move(nodeV6TagVal));
-}
-
-//重命名处理
-template<auto NewKey>
-requires(IsMU8StringArray<decltype(NewKey)>)
-void RenameOnly(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
-{
-	static constexpr auto strNewKey = RAWARR2STR(NewKey);
-	cpdV6TagData.Put(strNewKey, std::move(nodeV7TagVal));
-}
-
 //前向声明
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion);
 void ProcessTileEntity(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compound &cpdV6TileEntityData, const NBT_Type::Int iV7McDataVersion);
