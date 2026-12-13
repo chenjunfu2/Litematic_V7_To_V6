@@ -1355,9 +1355,9 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 	using WDisplay = Write<DisplaySlot>;
 
 	//上下文能力、规则注册、映射表
-	using Ctx = MappingContext<ItemIdSlot, BlockEntitySlot, DisplaySlot>;
-	using CompRules = Rules<Ctx>;
-	using CompMapping = TagMapping<CompRules::FuncPointer, Ctx>;
+	using CompCtx = MappingContext<ItemIdSlot, BlockEntitySlot, DisplaySlot>;
+	using CompRules = Rules<CompCtx>;
+	using CompMapping = TagMapping<CompRules>;
 
 	//规则简写代理
 	using R = CompRules;
@@ -1416,7 +1416,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 
 
 		{ MU8STR("minecraft:charged_projectiles"),		R::Sequence<
-			+[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, Ctx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
+			+[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, CompCtx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				cpdV6TagData.PutByte(MU8STR("Charged"), 1);//boolean=true
 				R::RenameTransfer<MU8RAW("ChargedProjectiles"), ProcessChargedProjectile>(strV7TagKey, nodeV7TagVal, cpdV6TagData, ctx, iV7McDataVersion);
@@ -1425,7 +1425,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 
 
 		{ MU8STR("minecraft:banner_patterns"),			R::Sequence<
-			+[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, Ctx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
+			+[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, CompCtx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), MU8STR("minecraft:banner"));
 				R::RenameTransfer<Into<WBlockEntity>, MU8RAW("Patterns"), ProcessPatterns>(strV7TagKey, nodeV7TagVal, cpdV6TagData, ctx, iV7McDataVersion);
@@ -1477,7 +1477,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 		},
 	};
 
-	Ctx ctx{ strItemId, {}, {} };//绑定值
+	CompCtx ctx{ strItemId, {}, {} };//绑定值
 	mapProcess.DoMapping(cpdV7Tag, cpdV6Tag, ctx, iV7McDataVersion);
 
 	return;

@@ -490,7 +490,7 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 {
 	using EntityCtx = MappingContext<>;//实体层暂无槽位
 	using EntityRules = Rules<EntityCtx>;
-	using EntityMapping = TagMapping<EntityRules::FuncPointer, EntityCtx>;
+	using EntityMapping = TagMapping<EntityRules>;
 	using R = EntityRules;
 
 	//以后把四参函数改成 Inject（只写父节点的那类）：

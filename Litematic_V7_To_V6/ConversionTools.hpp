@@ -245,68 +245,6 @@ std::optional<NBT_Type::Int> String2Int(const NBT_Type::String &strNumber)
 	return iRet;
 }
 
-namespace Impl
-{
-template<typename Map, typename Context, typename In = NBT_Type::Compound, typename Out = NBT_Type::Compound>
-class TagMappingImpl
-{
-public:
-	using ContextType = Context;
-	using MapType = Map;
-	using InType = In;
-	using OutType = Out;
-
-	using MapEntryType = MapType::value_type;
-	using MapKeyType = MapType::key_type;
-	using MapValType = MapType::mapped_type;
-
-protected:
-	const Map mapTagProcessing;
-
-public:
-	TagMappingImpl(std::initializer_list<MapEntryType> initlist)
-		: mapTagProcessing(initlist)
-	{}
-
-	template<typename... Args>
-	requires(std::is_constructible_v<MapType, Args&&...>)
-		TagMappingImpl(Args&&... args)
-		: mapTagProcessing(std::forward<Args>(args)...)
-	{}
-
-	template<typename F = NoneValue>//f: 提交前执行
-	void DoMapping(InType &in, OutType &out, ContextType &ctx, const NBT_Type::Int iMcVer, F &&f = {}) const
-	{
-		MyAssert(std::addressof(in) != std::addressof(out), "in same as out");
-
-		for (auto &[strV7Key, nodeV7Val] : in)
-		{
-			auto itFind = mapTagProcessing.find(strV7Key);
-			if (itFind == mapTagProcessing.end())
-			{
-				out.Put(strV7Key, std::move(nodeV7Val));//未注册：原样移动
-				continue;
-			}
-			std::invoke(itFind->second, strV7Key, nodeV7Val, out, ctx, iMcVer);//注册，处理
-		}
-
-		if constexpr (!IsNoneValue<F>)
-		{
-			std::invoke(std::forward<F>(f), mapTagProcessing, in, out, ctx, iMcVer);//在提交之前执行
-		}
-
-		ctx.Commit(out);//槽位的产物提交
-	}
-};
-}//---------------- Impl ----------------//
-
-template<typename V, typename Ctx>
-class TagMapping : public Impl::TagMappingImpl<std::unordered_map<NBT_Type::String, V>, Ctx, NBT_Type::Compound, NBT_Type::Compound>
-{
-	using Base = Impl::TagMappingImpl<std::unordered_map<NBT_Type::String, V>, Ctx, NBT_Type::Compound, NBT_Type::Compound>;
-	using Base::Base;//继承基类构造
-};
-
 template <typename T>
 concept HasConstValue = requires(const T &t)
 {
@@ -1025,3 +963,76 @@ public:
 	}
 };
 
+
+namespace Impl
+{
+template<typename Map, typename Context, typename In = NBT_Type::Compound, typename Out = NBT_Type::Compound>
+class TagMappingImpl
+{
+public:
+	using ContextType = Context;
+	using MapType = Map;
+	using InType = In;
+	using OutType = Out;
+
+	using MapEntryType = MapType::value_type;
+	using MapKeyType = MapType::key_type;
+	using MapValType = MapType::mapped_type;
+
+protected:
+	const Map mapTagProcessing;
+
+public:
+	TagMappingImpl(std::initializer_list<MapEntryType> initlist)
+		: mapTagProcessing(initlist)
+	{}
+
+	template<typename... Args>
+	requires(std::is_constructible_v<MapType, Args&&...>)
+		TagMappingImpl(Args&&... args)
+		: mapTagProcessing(std::forward<Args>(args)...)
+	{}
+
+	template<typename F = NoneValue>//f: 提交前执行
+	void DoMapping(InType &in, OutType &out, ContextType &ctx, const NBT_Type::Int iMcVer, F &&f = {}) const
+	{
+		MyAssert(std::addressof(in) != std::addressof(out), "in same as out");
+
+		for (auto &[strV7Key, nodeV7Val] : in)
+		{
+			auto itFind = mapTagProcessing.find(strV7Key);
+			if (itFind == mapTagProcessing.end())
+			{
+				out.Put(strV7Key, std::move(nodeV7Val));//未注册：原样移动
+				continue;
+			}
+			std::invoke(itFind->second, strV7Key, nodeV7Val, out, ctx, iMcVer);//注册，处理
+		}
+
+		if constexpr (!IsNoneValue<F>)
+		{
+			std::invoke(std::forward<F>(f), mapTagProcessing, in, out, ctx, iMcVer);//在提交之前执行
+		}
+
+		ctx.Commit(out);//槽位的产物提交
+	}
+};
+
+template<typename T>
+struct IsRules : public std::false_type
+{};
+
+template<ValidMappingContext Context>
+struct IsRules<Rules<Context>> : public std::true_type
+{};
+}//---------------- Impl ----------------//
+
+template<typename T>
+concept IsRules = Impl::IsRules<T>::value;
+
+template<IsRules RulesType>
+class TagMapping : public Impl::TagMappingImpl<std::unordered_map<NBT_Type::String, typename RulesType::FuncPointer>, typename RulesType::ContextType, NBT_Type::Compound, NBT_Type::Compound>
+{
+	using Base = Impl::TagMappingImpl<std::unordered_map<NBT_Type::String, typename RulesType::FuncPointer>, typename RulesType::ContextType, NBT_Type::Compound, NBT_Type::Compound>;
+	using Base::Base;//继承基类构造
+};
