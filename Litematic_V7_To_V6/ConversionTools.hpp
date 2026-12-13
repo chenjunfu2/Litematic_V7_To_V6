@@ -276,18 +276,14 @@ template<typename T>
 concept IsStorageSlotType = HasConstValue<T> || HasMutableValue<T>;
 
 template<IsMU8StringArray auto Key>
-struct CompoundCommit
+void CompoundCommit(NBT_Type::Compound &data, NBT_Type::Compound &value)
 {
-	template<typename T, typename U>
-	void operator()(T &data, U &value) const
+	constexpr static auto strKey = RAWARR2STR(Key);
+	if (!value.Empty())
 	{
-		constexpr static auto strKey = RAWARR2STR(Key);
-		if (!value.Empty())
-		{
-			data.Put(strKey, std::move(value));
-		}
+		data.Put(strKey, std::move(value));
 	}
-};
+}
 
 template<typename T, auto Func = NoneValue{}>
 struct ContextSlot//用于context的槽位
@@ -316,15 +312,16 @@ public:
 	requires(!IsNoneValue<decltype(Func)>)
 	void Commit(D &data)
 	{
+		static_assert(std::is_invocable_v<FuncType_T<Func>, D &, decltype((value))>);//取value值类型而非声明类型
 		std::invoke(Func, data, value);
 	}
 };
 
-static_assert(HasConstValue<ContextSlot<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
-static_assert(HasConstValue<ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
+static_assert(HasConstValue<ContextSlot<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>>>);
+static_assert(HasConstValue<ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>>>);
 
-static_assert(!HasMutableValue<ContextSlot<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
-static_assert(HasMutableValue<ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>{}>>);
+static_assert(!HasMutableValue<ContextSlot<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>>>);
+static_assert(HasMutableValue<ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>>>);
 
 
 template<IsStorageSlotType... Types>

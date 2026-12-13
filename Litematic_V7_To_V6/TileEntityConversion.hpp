@@ -200,55 +200,6 @@ void ProcessBeaconEffect(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Typ
 	return;
 }
 
-void ProcessTileEntityOld(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compound &cpdV6TileEntityData, const NBT_Type::Int iV7McDataVersion)
-{
-	//首先修复id
-	FixTileEntityId(cpdV7TileEntityData, iV7McDataVersion);
-
-	const static std::unordered_map<NBT_Type::String, MapProcessFunc_P> mapProcess =
-	{
-		{ MU8STR("custom_name"),				RenameAndProcess<MU8RAW("CustomName"),	ProcessTextComponentTag> },
-		{ MU8STR("CustomName"),					RenameAndProcess<MU8RAW("CustomName"),	ProcessTextComponentTag> },//高版本仍有麻将忘记改名的遗留物
-
-		{ MU8STR("ticks_since_song_started"),	ProcessJukebox }, //唱片机特殊处理
-
-		{ MU8STR("Items"),						RenameAndProcess<MU8RAW("Items"),		ProcessItems> },
-		{ MU8STR("patterns"),					RenameAndProcess<MU8RAW("Patterns"),	ProcessPatterns> },
-		{ MU8STR("profile"),					RenameAndProcess<MU8RAW("SkullOwner"),	ProcessSkullProfile> },
-		{ MU8STR("flower_pos"),					RenameAndProcess<MU8RAW("FlowerPos"),	ProcessBlockPos> },
-		{ MU8STR("exit_portal"),				RenameAndProcess<MU8RAW("ExitPortal"),	ProcessBlockPos> },
-		{ MU8STR("bees"),						RenameAndProcess<MU8RAW("Bees"),		ProcessBees> },
-		{ MU8STR("item"),						RenameAndProcess<MU8RAW("item"),		ProcessSingleItem> },
-		{ MU8STR("RecordItem"),					RenameAndProcess<MU8RAW("RecordItem"),	ProcessSingleItem> },
-		{ MU8STR("Book"),						RenameAndProcess<MU8RAW("Book"),		ProcessSingleItem> },
-
-		{ MU8STR("front_text"),					RenameAndProcess<MU8RAW("front_text"),	ProcessSignText> },
-		{ MU8STR("back_text"),					RenameAndProcess<MU8RAW("back_text"),	ProcessSignText> },
-
-		{ MU8STR("primary_effect"),				RenameAndProcess<MU8RAW("Primary"),		ProcessBeaconEffect> },
-		{ MU8STR("secondary_effect"),			RenameAndProcess<MU8RAW("Secondary"),	ProcessBeaconEffect> },
-	};
-
-	for (auto &[itV7TagKey, itV7TagVal] : cpdV7TileEntityData)
-	{
-		//查找是否有匹配的处理过程
-		auto itFind = mapProcess.find(itV7TagKey);
-		if (itFind == mapProcess.end())
-		{
-			//不匹配直接移动处理
-			cpdV6TileEntityData.Put(itV7TagKey, std::move(itV7TagVal));
-			continue;
-		}
-
-		//进行处理
-		auto &funcProcess = itFind->second;
-		funcProcess(itV7TagKey, itV7TagVal, cpdV6TileEntityData, iV7McDataVersion);
-	}
-
-	return;
-}
-
-
 void ProcessTileEntity(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compound &cpdV6TileEntityData, const NBT_Type::Int iV7McDataVersion)
 {
 	//首先修复id

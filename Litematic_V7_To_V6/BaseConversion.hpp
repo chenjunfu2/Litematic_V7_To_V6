@@ -349,65 +349,6 @@ void ProcessHoverEvent(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type:
 
 
 //进行映射，因为所有文本注解都从这里转换，MC WIKI已经无法提供更多信息，从Java多版本源代码分析格式变动
-void ProcessTextComponentConversionOld(NBT_Node &nodeTextComponent, NBT_Node &nodeTextConversion, const NBT_Type::Int iV7McDataVersion)
-{
-	static const std::unordered_map<NBT_Type::String, MapProcessFunc_P> mapProcess =
-	{
-		{ MU8STR("click_event"),	RenameAndProcess<MU8RAW("clickEvent"),	ProcessClickEvent> },
-		{ MU8STR("hover_event"),	RenameAndProcess<MU8RAW("hoverEvent"),	ProcessHoverEvent> },
-		{ MU8STR("extra"),			RenameAndProcess<MU8RAW("extra"),		ProcessTextComponentConversion> },//此处递归，因为extra是递归结构，内部可以继续存储TextComponentTag
-		{ MU8STR("with"),			RenameAndProcess<MU8RAW("with"),		ProcessTextComponentConversion> },//此处递归，因为with是递归结构，内部可以继续存储TextComponentTag
-		{ MU8STR("separator"),		RenameAndProcess<MU8RAW("separator"),	ProcessTextComponentConversion> },//此处递归，因为separator是递归结构，内部可以继续存储TextComponentTag
-	};
-
-	auto *ProcessAll =//使用+退化为函数指针
-	+[](NBT_Type::Compound &cpdV7TextData, NBT_Type::Compound &cpdV6TextData, const NBT_Type::Int iV7McDataVersion) -> void
-	{
-		for (auto &[itV7TagKey, itV7TagVal] : cpdV7TextData)
-		{
-			//查找是否有匹配的处理过程
-			auto itFind = mapProcess.find(itV7TagKey);
-			if (itFind == mapProcess.end())
-			{
-				//不匹配直接移动处理
-				cpdV6TextData.Put(itV7TagKey, std::move(itV7TagVal));
-				continue;
-			}
-
-			//进行处理
-			auto &funcProcess = itFind->second;
-			funcProcess(itV7TagKey, itV7TagVal, cpdV6TextData, iV7McDataVersion);
-		}
-	};
-
-	switch (nodeTextComponent.GetTag())
-	{
-	case NBT_TAG::Compound:
-		{
-			ProcessAll(GetCompound(nodeTextComponent), nodeTextConversion.SetCompound(), iV7McDataVersion);
-		}
-		break;
-	case NBT_TAG::List://对每个list项递归处理
-		{
-			auto &listTextComponent = GetList(nodeTextComponent);
-			auto &listTextConversion = nodeTextConversion.SetList();
-
-			for (auto &itText : listTextComponent)
-			{
-				ProcessTextComponentConversion(itText, listTextConversion.AddBack(NBT_Node{}), iV7McDataVersion);//插入并转换
-			}
-		}
-		break;
-	case NBT_TAG::String:
-	default://unknown type
-		{
-			nodeTextConversion = std::move(nodeTextComponent);
-			return;
-		}
-		break;
-	}
-}
-
 void ProcessTextComponentConversion(NBT_Node &nodeTextComponent, NBT_Node &nodeTextConversion, const NBT_Type::Int iV7McDataVersion)
 {
 	using TextComponentCtx = MappingContext<>;//TextComponent无特殊槽位
