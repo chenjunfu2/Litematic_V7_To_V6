@@ -234,11 +234,14 @@ void ProcessLodestoneTracker(NBT_Node &nodeV7TagVal, const NBT_Type::String &str
 			cpdV6TagData.PutString(MU8STR("LodestoneDimension"), std::move(*pDimension));
 		}
 
-		if (auto *pPos = pTarget->Has(MU8STR("pos")); pPos != NULL)
+		if (auto *pPos = pTarget->HasIntArray(MU8STR("pos")); pPos != NULL)
 		{
-			NBT_Node nodeV6Pos;
-			ProcessBlockPos(*pPos, nodeV6Pos, iV7McDataVersion);
-			cpdV6TagData.Put(MU8STR("LodestonePos"), std::move(nodeV6Pos));
+			(void)TransferTo<ProcessBlockPos>(
+				[&cpdV6TagData](NBT_Node &nodeV6Pos)
+				{
+					cpdV6TagData.Put(MU8STR("LodestonePos"), std::move(nodeV6Pos));
+				}, *pPos, iV7McDataVersion
+			);
 		}
 	}
 
@@ -673,15 +676,9 @@ void ProcessLootTable(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::
 	return;
 }
 
-void ProcessItems(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsList())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	auto &listV7 = nodeV7Tag.GetList();
+	auto &listV7 = listV7Tag;
 	auto &listV6 = nodeV6Tag.SetList();
 
 	NBT_Type::Byte bSlot = -1;
@@ -772,67 +769,46 @@ void ProcessItemsNested(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type
 	return;
 }
 
-void ProcessSingleItem(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsCompound())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	auto &cpdV7Item = nodeV7Tag.GetCompound();
-	auto *pId = cpdV7Item.HasString(MU8STR("id"));
+	auto *pId = cpdV7Tag.HasString(MU8STR("id"));
 	if (pId == NULL)
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
 
 	auto &cpdV6Item = nodeV6Tag.SetCompound();
 	auto &strItemId = cpdV6Item.PutString(MU8STR("id"), std::move(*pId)).first->second.GetString();
-	TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Item, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);
+	TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Tag, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);
 
-	ProcessItemComponentsAndMappingItemId(cpdV7Item, cpdV6Item, strItemId, iV7McDataVersion);
+	ProcessItemComponentsAndMappingItemId(cpdV7Tag, cpdV6Item, strItemId, iV7McDataVersion);
 
-	return;
+	return true;
 }
 
 //套了一层item而已，解出来使用ProcessSingleItem处理
-void ProcessSingleItemNested(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+bool ProcessSingleItemNested(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsList())//一个列表，有且只有一个元素，多余忽略
+	if (listV7Tag.Empty())
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
 
-	auto &listV7Entry = nodeV7Tag.GetList();
-	if (listV7Entry.Empty())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	auto *pV7Entry = listV7Entry.FrontIfCompound();
+	auto *pV7Entry = listV7Tag.FrontIfCompound();
 	if (pV7Entry == NULL)
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
-
 
 	//低版本不存在，无用
 	//auto iSlot = CopyOrElse(pV7Entry->HasInt(MU8STR("slot")), 0);//理论上必须存在且为0，不做验证，注释中的CopyOrElse已被删除，等效于判断NULL则替换为0，否则返回原始值
-	auto *pV7Item = pV7Entry->Has(MU8STR("item"));
+	auto *pV7Item = pV7Entry->HasCompound(MU8STR("item"));
 	if (pV7Item == NULL)
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
 
-	ProcessSingleItem(*pV7Item, nodeV6Tag, iV7McDataVersion);
-
-	return;
+	return ProcessSingleItem(*pV7Item, nodeV6Tag, iV7McDataVersion);//透传返回值
 }
 
 void ProcessItemModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)

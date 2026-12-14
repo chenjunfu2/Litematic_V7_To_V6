@@ -24,8 +24,8 @@
 //前向声明
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion);
 void ProcessTileEntity(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compound &cpdV6TileEntityData, const NBT_Type::Int iV7McDataVersion);
-void ProcessItems(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion);
-void ProcessSingleItem(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion);
+void ProcessItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion);
+bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion);
 void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion);
 void ProcessTextComponentConversion(NBT_Node &nodeTextComponent, NBT_Node &nodeTextConversion, const NBT_Type::Int iV7McDataVersion);
 NBT_Type::String MapEntityTypeIdForDisplay(NBT_Type::String &strId, const NBT_Type::Int iV7McDataVersion);
@@ -441,29 +441,22 @@ void TrySetHideFlags(NBT_Type::Compound &cpdV7, NBT_Type::Int &iHideFlags, HideF
 //TODO:方块实体替换功能（仅LUA脚本支持）
 //TODO:全面重构注册表，用模板自动匹配+注册式编译期绑定API替代原始普通绑定，并处理类型回退
 
-void ProcessBlockPos(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+bool ProcessBlockPos(NBT_Type::IntArray &iarrV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
 	//V7为IntArray顺序存储的xyz坐标
 	//V6为Compound打包的x、y、z的Int类型成员
-	if (!nodeV7Tag.IsIntArray())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
 	//坐标只有3个
-	auto &iarrBlockPos = nodeV7Tag.GetIntArray();
-	if (iarrBlockPos.size() != 3)
+	if (iarrV7Tag.size() != 3)
 	{
-		return;
+		return false;
 	}
 
 	auto &cpdBlockPos = nodeV6Tag.SetCompound();
-	cpdBlockPos.PutInt(MU8STR("X"), iarrBlockPos[0]);
-	cpdBlockPos.PutInt(MU8STR("Y"), iarrBlockPos[1]);
-	cpdBlockPos.PutInt(MU8STR("Z"), iarrBlockPos[2]);
+	cpdBlockPos.PutInt(MU8STR("X"), iarrV7Tag[0]);
+	cpdBlockPos.PutInt(MU8STR("Y"), iarrV7Tag[1]);
+	cpdBlockPos.PutInt(MU8STR("Z"), iarrV7Tag[2]);
 
-	return;
+	return true;
 }
 
 void ProcessBees(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
@@ -551,26 +544,24 @@ void ProcessPatterns(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::I
 	return;
 }
 
-void ProcessTextComponentTag(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+bool ProcessTextComponentTag(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
 	//1.21.4及以前无需修改（具体问题参考ProcessTextComponentListTag中的说明）
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
 
 	//1.21.4后修改
 	NBT_Type::String strJsonTemp{};
 	if (!ProcessTextComponent(nodeV7Tag, strJsonTemp, iV7McDataVersion))//目标只能是字符串，不论是str、cpd、list都直接序列化为字符串
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
 
 	nodeV6Tag.SetString(std::move(strJsonTemp));
 
-	return;
+	return true;
 }
 
 //lore专用

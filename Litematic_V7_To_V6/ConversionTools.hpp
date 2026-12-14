@@ -490,7 +490,7 @@ requires
 )
 struct ProcessTraits<R(*)(In &tagIn, Args...)>//普通函数指针
 {
-	using InType = In;
+	using InType = In;//Always Bare Type
 	using ArgList = TL::PopBack<TypeList<Args...>>;//去除末尾Int
 	static constexpr NBT_TAG tag = TypeToTagSafe_V<In>;
 	static constexpr bool IsLegacy = std::is_void_v<R>;
@@ -739,6 +739,17 @@ struct IsIntoImpl<Into<D>> : public std::true_type
 template<typename T>
 concept IsInto = Impl::IsIntoImpl<T>::value;
 
+
+constexpr ProcessResult ToResult(bool bRet) noexcept
+{
+	return bRet ? ProcessResult::Done : ProcessResult::Fail;
+}
+
+constexpr ProcessResult ToResult(ProcessResult eRet) noexcept
+{
+	return eRet;
+}
+
 template<ValidMappingContext Context>
 class Rules
 {
@@ -790,16 +801,6 @@ protected:
 			return Runner::ctx;
 		}
 	};
-
-	static constexpr ProcessResult ToResult(bool bRet) noexcept
-	{
-		return bRet ? ProcessResult::Done : ProcessResult::Fail;
-	}
-
-	static constexpr ProcessResult ToResult(ProcessResult eRet) noexcept
-	{
-		return eRet;
-	}
 
 	template<auto Func, IsRW<Site>... Capacity, typename... Front>
 	static ProcessResult InvokeProcessFunc(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer, Front&... front)
@@ -1079,6 +1080,80 @@ class TagMapping : public Impl::TagMappingImpl<std::unordered_map<NBT_Type::Stri
 	using Base::Base;//继承基类构造
 };
 
+template<ProcessFunc auto Func, IsBare InType, typename... Args>
+requires
+(
+	(NBT_Type::IsValidType_V<InType> || std::same_as<NBT_Node, InType>) &&
+	std::is_invocable_v<FuncType_T<Func>, typename ProcessTraits<FuncType_T<Func>>::InType &, Args &&...>//检测Args是否能调用，In使用原始类型跳过，内部分流
+)
+ProcessResult CallProcess(InType &tIn, Args &&...args)
+{
+	using PT = ProcessTraits<FuncType_T<Func>>;
+	using FuncIn = typename PT::InType;
+
+	auto CallFunc =//辅助调用，处理void情况为true
+	[&](auto &in) -> ProcessResult
+	{
+		if constexpr (PT::IsLegacy)
+		{
+			(void)std::invoke(Func, in, std::forward<Args>(args)...);
+			return ToResult(true);
+		}
+		else
+		{
+			return ToResult(std::invoke(Func, in, std::forward<Args>(args)...));
+		}
+	};
+
+	if constexpr (std::same_as<InType, FuncIn>)//类型等同，透传
+	{
+		return CallFunc(tIn);
+	}
+	else if constexpr (std::same_as<InType, NBT_Node>)//类型不同但是是节点，尝试转换
+	{
+		auto *pIn = tIn.template GetIf<FuncIn>();
+		if (pIn == NULL)
+		{
+			return ToResult(false);
+		}
+
+		return CallFunc(*pIn);
+	}
+	else//什么鬼
+	{
+		static_assert(false, "CallProcess InType requires same as Func InType or NBT_Node");	
+	}
+}
+
+template<TransferFunc auto Func, typename ToFunc, typename InType, typename... Args>
+requires
+(
+	requires(ToFunc &&funcTo, InType &tIn, NBT_Node &nodeOut, Args &&...args)
+	{
+		{
+			CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...)
+		} -> std::same_as<ProcessResult>;
+		{
+			std::invoke(std::forward<ToFunc>(funcTo), nodeOut)
+		};
+	}
+)
+ProcessResult TransferTo(ToFunc &&funcTo, InType &tIn, Args &&...args)
+{
+	NBT_Node nodeOut;
+	auto ret = CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...);
+	if (ret == ProcessResult::Done)
+	{
+		(void)std::invoke(std::forward<ToFunc>(funcTo), nodeOut);
+	}
+	else
+	{
+		//ignore
+	}
+
+	return ret;
+}
+
 /*
 Rules 用户函数形式
 
@@ -1116,4 +1191,20 @@ Rules 用户函数形式
 
 (5) RenameMove / RenameCast：
    - 不接收用户函数；RenameCast 由内部 CastFunc 完成类型转换。
+
+
+直接调用（不经过 Rules 规则，仅用于函数之间互相调用）：
+  CallProcess<Func>(in, args...) -> ProcessResult
+   - Func：形式 (1) 或 (2) 的用户函数。
+   - in：NBT_Node，或与 Func 的 In 相同的具体类型；为 NBT_Node 且类型不匹配时返回 Fail。
+   - args：按 Func 签名顺序显式传入（out、Cap 的值、mcVer）。
+   - 返回：void 视为 Done；bool 转为 Done/Fail；ProcessResult 原样返回。
+   - 不代为处理结果：out 写到哪里、失败如何回退，由调用方根据返回值决定。
+
+  TransferTo<Func>(to, in, args...) -> ProcessResult
+   - Func：形式 (1)。内部创建临时 out 并经 CallProcess 调用，args 不含 out。
+   - to：仅在 Done 时以临时 out 调用，决定结果放在哪里（Put、赋值、Merge 等）。
+   - Fail / Drop：丢弃临时 out，不调用 to。
+   - 用于在函数中间嵌入可失败的子步骤：子步骤失败不影响前后的写入，
+	 是否整体失败由调用方决定。整体返回 Fail 时仍需遵守回退约定。
  */
