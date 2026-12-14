@@ -1111,7 +1111,7 @@ void ProcessCanDo(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, N
 		auto &cpdV7 = nodeV7TagVal.GetCompound();
 
 		//尝试hide flag
-		TrySetHideFlag(cpdV7, cpdV6TagData, IsPlace ? HideFlag::CAN_PLACE : HideFlag::CAN_DESTROY);
+		//TrySetHideFlag(cpdV7, cpdV6TagData, IsPlace ? HideFlag::CAN_PLACE : HideFlag::CAN_DESTROY);
 
 		//内含List
 		auto *pPredicates = cpdV7.HasList(MU8STRV("predicates"));

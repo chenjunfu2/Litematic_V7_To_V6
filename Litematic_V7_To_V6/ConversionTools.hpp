@@ -710,7 +710,13 @@ using ResolveId = std::conditional_t<std::same_as<RWType<Cap>, V6ParentTag>, RWT
 
 //重定向Dest后去重Caps
 template<typename Dest, typename... Caps>
-concept NoParentAlias = TL::IsUniqueTypes<TypeList<ResolveId<Caps, Dest>...>>;
+concept NoParentAlias = TL::IsUniqueTypes<TypeList<ResolveId<Caps, Dest>...>>;//映射V6p为W后去重：Into<W>下，V6p和W同时出现在Caps里时拦截，因为语义等效。
+
+template<typename Cap, typename S>
+concept IsWriteCap = !std::is_const_v<std::remove_reference_t<RWRetType<Cap, S>>>;
+
+template<typename Cap, typename Dest, typename S>
+concept WritesDest = IsWriteCap<Cap, S> && std::same_as<ResolveId<Cap, Dest>, RWType<Dest>>;//检测是否申请写入（可能被）重定向的目标Cap
 
 template<typename Dest>
 requires(IsBare<Dest>)
@@ -890,7 +896,7 @@ protected:
 	requires
 	(
 		IsDest<typename At::DestType, Site> &&
-		(!std::same_as<Capacity, WV6Parent> && ...) &&
+		(!WritesDest<Capacity, typename At::DestType, Site> && ...) &&
 		NoParentAlias<typename At::DestType, Capacity...> &&
 		TransferFunc<FuncType_T<Func>> && ArgsCapsMatch<TransferCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site>
 	)
