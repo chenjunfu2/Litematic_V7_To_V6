@@ -1125,10 +1125,10 @@ ProcessResult CallProcess(InType &tIn, Args &&...args)
 	}
 }
 
-template<TransferFunc auto Func, typename ToFunc, typename InType, typename... Args>
+template<TransferFunc auto Func, typename ToFunc, typename FallbackFunc, typename InType, typename... Args>
 requires
 (
-	requires(ToFunc &&funcTo, InType &tIn, NBT_Node &nodeOut, Args &&...args)
+	requires(ToFunc &&funcTo, FallbackFunc &&funcFallback, ProcessResult ret, InType &tIn, NBT_Node &nodeOut, Args &&...args)
 	{
 		{
 			CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...)
@@ -1136,9 +1136,12 @@ requires
 		{
 			std::invoke(std::forward<ToFunc>(funcTo), nodeOut)
 		};
+		{
+			std::invoke(std::forward<FallbackFunc>(funcFallback), tIn, ret)
+		};
 	}
 )
-ProcessResult TransferTo(ToFunc &&funcTo, InType &tIn, Args &&...args)
+ProcessResult TransferTo(ToFunc &&funcTo, FallbackFunc &&funcFallback, InType &tIn, Args &&...args)
 {
 	NBT_Node nodeOut;
 	auto ret = CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...);
@@ -1148,10 +1151,35 @@ ProcessResult TransferTo(ToFunc &&funcTo, InType &tIn, Args &&...args)
 	}
 	else
 	{
-		//ignore
+		(void)std::invoke(std::forward<FallbackFunc>(funcFallback), tIn, ret);
 	}
 
 	return ret;
+}
+
+namespace Impl
+{
+struct NoFail
+{
+	template<typename T>
+	constexpr void operator()(T &tIn, ProcessResult ret) const noexcept
+	{}
+};
+}//---------------- Impl ----------------//
+
+template<TransferFunc auto Func, typename ToFunc, typename InType, typename... Args>
+requires
+(
+	requires(ToFunc &&funcTo, InType &tIn, Args &&...args)
+	{
+		{
+			TransferTo<Func>(std::forward<ToFunc>(funcTo), Impl::NoFail{}, tIn, std::forward<Args>(args)...)
+		} -> std::same_as<ProcessResult>;
+	}
+)
+ProcessResult TransferTo(ToFunc &&funcTo, InType &tIn, Args &&...args)
+{
+	return TransferTo<Func>(std::forward<ToFunc>(funcTo), Impl::NoFail{}, tIn, std::forward<Args>(args)...);
 }
 
 /*
@@ -1201,9 +1229,10 @@ Rules 用户函数形式
    - 返回：void 视为 Done；bool 转为 Done/Fail；ProcessResult 原样返回。
    - 不代为处理结果：out 写到哪里、失败如何回退，由调用方根据返回值决定。
 
-  TransferTo<Func>(to, in, args...) -> ProcessResult
+  TransferTo<Func, >(to, [Fallback,] in, args...) -> ProcessResult
    - Func：形式 (1)。内部创建临时 out 并经 CallProcess 调用，args 不含 out。
    - to：仅在 Done 时以临时 out 调用，决定结果放在哪里（Put、赋值、Merge 等）。
+   - Fallback：仅在非 Done 时调用，传入返回值决定如何回退。
    - Fail / Drop：丢弃临时 out，不调用 to。
    - 用于在函数中间嵌入可失败的子步骤：子步骤失败不影响前后的写入，
 	 是否整体失败由调用方决定。整体返回 Fail 时仍需遵守回退约定。

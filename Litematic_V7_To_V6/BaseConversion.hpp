@@ -527,21 +527,20 @@ bool ProcessTextComponentTag(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT
 }
 
 //lore专用
-void ProcessTextComponentListTag(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+//注意因为低版本不走转换，参数不做类型预检要求，在内部检测回退
+bool ProcessTextComponentListTag(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
 	//1.21.4及以前无需修改（实际上1.21.4之前，虽然还是json字符串，但是内部部分key已经部分根据1.20.5+的nbt规则修改了，如果需要
 	//严格映射，必须写json反解析器到nbt，然后重新递归传入ProcessTextComponent之类的例程，我*你*的mojang，劳资不搞了，此处直接忽略！
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
 
 	//1.21.4后修改
 	if (!nodeV7Tag.IsList())
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
 
 	auto &listV7 = nodeV7Tag.GetList();
@@ -559,7 +558,7 @@ void ProcessTextComponentListTag(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const
 		listV6.AddBackString(std::move(strJsonTemp));
 	}
 
-	return;
+	return true;
 }
 
 void ProcessSkullProfile(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
