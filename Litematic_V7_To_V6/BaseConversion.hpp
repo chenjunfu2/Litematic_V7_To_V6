@@ -459,15 +459,9 @@ bool ProcessBlockPos(NBT_Type::IntArray &iarrV7Tag, NBT_Node &nodeV6Tag, const N
 	return true;
 }
 
-void ProcessBees(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessBees(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsList())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	auto &listV7 = nodeV7Tag.GetList();
+	auto &listV7 = listV7Tag;
 	auto &listV6 = nodeV6Tag.SetList();
 
 	for (auto &itV7Entry : listV7)
@@ -501,15 +495,9 @@ void ProcessBees(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int i
 	return;
 }
 
-void ProcessPatterns(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsList())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	NBT_Type::List &listV7 = nodeV7Tag.GetList();
+	NBT_Type::List &listV7 = listV7Tag;
 	NBT_Type::List &listV6 = nodeV6Tag.SetList();
 
 	for (auto &itEntry : listV7)
@@ -600,15 +588,9 @@ void ProcessTextComponentListTag(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const
 	return;
 }
 
-void ProcessSkullProfile(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessSkullProfile(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsCompound())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	auto &cpdV7 = nodeV7Tag.GetCompound();
+	auto &cpdV7 = cpdV7Tag;
 	auto &cpdV6 = nodeV6Tag.SetCompound();
 
 	//UUID
@@ -625,7 +607,7 @@ void ProcessSkullProfile(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Typ
 	auto *pProperties = cpdV7.Has(MU8STR("properties"));
 	if (pProperties == NULL)
 	{
-		return;
+		return;//提前返回（后面几个都是，不丢弃数据fallback，总是保留）
 	}
 
 	NBT_Type::List listTextures;

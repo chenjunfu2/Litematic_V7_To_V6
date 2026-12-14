@@ -121,36 +121,28 @@ void ProcessJukebox(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey,
 	cpdV6TileEntityData.PutByte(MU8STR("IsPlaying"), 0);
 }
 
-void ProcessSignText(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+bool ProcessSignText(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsCompound())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	//所有数据直接插入并保留，仅修改需要的部分
-	nodeV6Tag = std::move(nodeV7Tag);//转移所有权
-
 	//1.21.4及以前无需修改
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
 	{
-		return;
+		return false;//走fallback
 	}
 
+	//所有数据直接插入并保留，仅修改需要的部分
+	auto &cpdV6 = nodeV6Tag.SetCompound(std::move(cpdV7Tag));//转移所有权
+
 	//1.21.4后修改
-	auto &cpdV6 = nodeV6Tag.GetCompound();
 	auto *pMessages = cpdV6.HasList(MU8STR("messages"));//编辑V6中的数据
 	auto *pFilteredMessages = cpdV6.HasList(MU8STR("filtered_messages"));
 
 	if (pMessages == NULL)
 	{
-		return;//pFilteredMessages也没处理必要了
+		return true;//pFilteredMessages也没处理必要了，注意，这里已经修改到nodeV6Tag，必须true保留，否则数据丢失
 	}
 
 	//目标是字符串列表，必须拆解后挨个调用每个项，而不是作为json字符串合并列表
 	//解析消息，如果不是被引号包围的字符串，那么是1.21.10+，修改为引号包围，同时遍历转义字符串
-	
 	for (size_t i = 0, n = pMessages->Size(); i < n; ++i)
 	{
 		auto &itV6 = (*pMessages)[i];
@@ -182,19 +174,14 @@ void ProcessSignText(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::I
 		//成功，重设为json
 		itV6.SetString(std::move(strJsonTemp));
 	}
+
+	return true;
 }
 
-void ProcessBeaconEffect(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessBeaconEffect(NBT_Type::String &strV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsString())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
 	//查找并映射
-	auto &strEffect = nodeV7Tag.GetString();
-	NBT_Type::Int iEffect = BeaconEffectMap(strEffect);
+	NBT_Type::Int iEffect = BeaconEffectMap(strV7Tag);
 	nodeV6Tag.SetInt(iEffect);
 
 	return;
