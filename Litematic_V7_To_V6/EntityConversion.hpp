@@ -64,6 +64,13 @@ void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NB
 			[&listV6](NBT_Node &nodeV6Entry)
 			{
 				listV6.AddBack(std::move(nodeV6Entry));
+			},
+			[&listV6](NBT_Node &nodeV7Entry, ProcessResult)
+			{
+				if (nodeV7Entry.IsCompound())
+				{
+					listV6.AddBack(std::move(nodeV7Entry));
+				}
 			}, itV7Entry, iV7McDataVersion
 		);
 	}
@@ -94,33 +101,38 @@ void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV
 	NBT_Type::List listHandItems{ NBT_Type::Compound{}, NBT_Type::Compound{} };
 	NBT_Type::List listArmorItems{ NBT_Type::Compound{}, NBT_Type::Compound{}, NBT_Type::Compound{}, NBT_Type::Compound{} };
 
+	auto ConvertSlot = [&iV7McDataVersion](NBT_Node &nodeV7Val, NBT_Node &nodeV6Val)
+	{
+		CallProcessOrMove<ProcessSingleItem>(nodeV7Val, nodeV6Val, iV7McDataVersion);
+	};
+
 	for (auto &[strV7Key, nodeV7Val] : cpdV7Tag)
 	{
 		switch (GetHandArmorSlot(strV7Key))
 		{
 		case HandArmorSlot::mainhand:
-			(void)CallProcess<ProcessSingleItem>(nodeV7Val, listHandItems[0], iV7McDataVersion);
+			ConvertSlot(nodeV7Val, listHandItems[0]);
 			break;
 		case HandArmorSlot::offhand:
-			(void)CallProcess<ProcessSingleItem>(nodeV7Val, listHandItems[1], iV7McDataVersion);
+			ConvertSlot(nodeV7Val, listHandItems[1]);
 			break;
 		case HandArmorSlot::feet:
-			(void)CallProcess<ProcessSingleItem>(nodeV7Val, listArmorItems[0], iV7McDataVersion);
+			ConvertSlot(nodeV7Val, listArmorItems[0]);
 			break;
 		case HandArmorSlot::legs:
-			(void)CallProcess<ProcessSingleItem>(nodeV7Val, listArmorItems[1], iV7McDataVersion);
+			ConvertSlot(nodeV7Val, listArmorItems[1]);
 			break;
 		case HandArmorSlot::chest:
-			(void)CallProcess<ProcessSingleItem>(nodeV7Val, listArmorItems[2], iV7McDataVersion);
+			ConvertSlot(nodeV7Val, listArmorItems[2]);
 			break;
 		case HandArmorSlot::head:
-			(void)CallProcess<ProcessSingleItem>(nodeV7Val, listArmorItems[3], iV7McDataVersion);
+			ConvertSlot(nodeV7Val, listArmorItems[3]);
 			break;
 		case HandArmorSlot::body:
 			{
 				//注释来自投影：Why is this duplicated in 1.20.4?  the world may never know...
 				NBT_Node nodeV6Body;
-				(void)CallProcess<ProcessSingleItem>(nodeV7Val, nodeV6Body, iV7McDataVersion);
+				ConvertSlot(nodeV7Val, nodeV6Body);
 				listArmorItems[2] = nodeV6Body;//拷贝一份
 				cpdV6TagData.Put(MU8STR("ArmorItem"), std::move(nodeV6Body));
 			}
@@ -128,7 +140,7 @@ void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV
 		case HandArmorSlot::saddle:
 			{
 				NBT_Node nodeV6Saddle;
-				(void)CallProcess<ProcessSingleItem>(nodeV7Val, nodeV6Saddle, iV7McDataVersion);
+				ConvertSlot(nodeV7Val, nodeV6Saddle);
 				cpdV6TagData.Put(MU8STR("SaddleItem"), std::move(nodeV6Saddle));
 			}
 			break;

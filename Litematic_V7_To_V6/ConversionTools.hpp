@@ -491,6 +491,7 @@ requires
 struct ProcessTraits<R(*)(In &tagIn, Args...)>//普通函数指针
 {
 	using InType = In;//Always Bare Type
+	using RetType = R;
 	using ArgList = TL::PopBack<TypeList<Args...>>;//去除末尾Int
 	static constexpr NBT_TAG tag = TypeToTagSafe_V<In>;
 	static constexpr bool IsLegacy = std::is_void_v<R>;
@@ -1125,6 +1126,27 @@ ProcessResult CallProcess(InType &tIn, Args &&...args)
 	}
 }
 
+template<TransferFunc auto Func, IsBare InType, typename... Args>
+requires
+(
+	!std::same_as<typename ProcessTraits<FuncType_T<Func>>::RetType, ProcessResult> &&//限制不能是ProcessResult，原始函数只能是bool，ProcessResult只有Done和Fail二值
+	requires(InType &tIn, NBT_Node &nodeOut, Args &&...args)
+	{
+		{
+			CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...)
+		} -> std::same_as<ProcessResult>;
+	}
+)
+void CallProcessOrMove(InType &tIn, NBT_Node &nodeOut, Args &&...args)
+{
+	if (CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...) == ProcessResult::Fail)
+	{
+		nodeOut = std::move(tIn);
+	}
+
+	return;
+}
+
 template<TransferFunc auto Func, typename ToFunc, typename FallbackFunc, typename InType, typename... Args>
 requires
 (
@@ -1231,6 +1253,14 @@ Rules 用户函数形式
    - args：按 Func 签名顺序显式传入（out、Cap 的值、mcVer）。
    - 返回：void 视为 Done；bool 转为 Done/Fail；ProcessResult 原样返回。
    - 不代为处理结果：out 写到哪里、失败如何回退，由调用方根据返回值决定。
+
+  CallProcessOrMove<Func>(in, out, args...) -> void
+   - Func：形式 (1)，且只用于 bool/void 返回的函数（不接受带有 Drop 语义）。
+   - in：与 CallProcess 的 in 相同。
+   - out：NBT_Node 输出。
+   - args：按 Func 签名顺序显式传入（Cap 的值、mcVer）。
+   - 调用方不关心返回值。
+   - 伪装旧语义：调用 Func 若失败，则把原 in move 到 out，否则保留写入结果。
 
   TransferTo<Func, >(to, [Fallback,] in, args...) -> ProcessResult
    - Func：形式 (1)。内部创建临时 out 并经 CallProcess 调用，args 不含 out。

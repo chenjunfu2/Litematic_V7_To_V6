@@ -230,7 +230,7 @@ bool ProcessHoverEvent(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const 
 			{
 				NBT_Type::String strUuid{};
 				UUID uuid{};
-				if (IntArray2UUID(pUuid->GetIntArray(), uuid))
+				if (!IntArray2UUID(pUuid->GetIntArray(), uuid))
 				{
 					return false;
 				}

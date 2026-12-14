@@ -846,16 +846,12 @@ ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag
 		return ProcessResult::Fail;
 	}
 
-	NBT_Type::List listV6Modifiers = nodeV6Tag.SetList();
+	auto &listV6Modifiers = nodeV6Tag.SetList();
 	for (auto &it : *pModifiers)
 	{
-		(void)TransferTo<ProcessItemModifiers>(
-			[&](NBT_Node &tmpV6Node)
-			{
-				listV6Modifiers.AddBack(std::move(tmpV6Node));
-			}, it, iV7McDataVersion
-		);
-		
+		NBT_Node tmpV6Node;
+		CallProcessOrMove<ProcessItemModifiers>(it, tmpV6Node, iV7McDataVersion);
+		listV6Modifiers.AddBack(std::move(tmpV6Node));
 	}
 
 	return listV6Modifiers.Empty() ? ProcessResult::Drop : ProcessResult::Done;
@@ -967,10 +963,13 @@ NBT_Type::List BlockPredicateComponent2StringList(NBT_Type::Compound &cpdBlockPr
 		return listBlockPredicateString;
 	}
 
+
+	//附加到每个后面
 	for (auto &it : listBlockPredicateString)
 	{
-		it.SetString() += strSNBT;
+		it.GetString() += strTmp;
 	}
+
 	return listBlockPredicateString;
 }
 
@@ -1028,7 +1027,7 @@ bool ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, NBT_Type::Int &iHide
 			return false;
 		}
 
-		NBT_Type::List listV6Predicates = nodeV6Tag.SetList();
+		auto &listV6Predicates = nodeV6Tag.SetList();
 		for (auto &it : *pPredicates)
 		{
 			if (!it.IsCompound())//每个都必须是compound
