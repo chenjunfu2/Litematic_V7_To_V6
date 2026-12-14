@@ -1095,7 +1095,7 @@ Rules 用户函数形式
 	   Done / true / void：out 写入 NewKey。
 	   Fail / false：丢弃 out，执行 OnFail。
 	   Drop：成功但丢弃 out，不写入也不执行 OnFail。
-   - 禁用 WV6Parent，需要直接写入 V6Parent 请使用 Inject。
+   - 禁用 WV6Parent，需要直接写入 V6Parent 请使用 Inject，不要通过 RRunner 进行写入 V6Parent。
 
 (2) Inject：
 	 void Func(NBT_Node& in, [Cap&... caps,] NBT_Type::Int mcVer)
@@ -1109,8 +1109,8 @@ Rules 用户函数形式
    - 新代码改用 Inject + WV6Parent / RRunner。
 
 (4) Sequence：
-	 顺序调用多个 Rules 生成的规则函数指针，签名同规则：
 	 void Rule(const NBT_Type::String& key, NBT_Node& val, NBT_Type::Compound& out, Context& ctx, NBT_Type::Int mcVer)
+	 顺序调用多个 Rules 生成的规则函数指针，签名同规则。
 
 (5) RenameMove / RenameCast：
    - 不接收用户函数；RenameCast 由内部 CastFunc 完成类型转换。
