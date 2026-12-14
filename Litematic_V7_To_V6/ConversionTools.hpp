@@ -415,7 +415,7 @@ public:
 
 enum class [[nodiscard]] ProcessResult : uint8_t
 {
-	Fail,//失败：OnFail（Fallback）
+	Fail,//失败：回退（根据 Fallback 策略）
 	Done,//成功：插入结果
 	Drop,//成功但丢弃：忽略结果
 };

@@ -914,7 +914,7 @@ void ProcessItemModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Ty
 }
 
 //MU8RAW("AttributeModifiers")
-bool ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion)
+ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion)
 {
 	NBT_Type::List *pModifiers = NULL;
 
@@ -935,7 +935,7 @@ bool ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, NBT_Typ
 
 	if (pModifiers == NULL)
 	{
-		return false;
+		return ProcessResult::Fail;
 	}
 
 	NBT_Type::List listV6Modifiers = nodeV6Tag.SetList();
@@ -946,7 +946,7 @@ bool ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, NBT_Typ
 		listV6Modifiers.AddBack(std::move(tmpV6Node));
 	}
 
-	return true;
+	return listV6Modifiers.Empty() ? ProcessResult::Drop : ProcessResult::Done;
 }
 
 /*
