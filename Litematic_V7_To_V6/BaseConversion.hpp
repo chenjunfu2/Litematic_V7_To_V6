@@ -423,11 +423,10 @@ enum class HideFlag : NBT_Type::Int
 };
 
 //use <= MC_1_21_4_MINECRAFT_DATA_VERSION
-void TrySetHideFlag(NBT_Type::Compound &cpdV7, NBT_Type::Compound &cpdV6, HideFlag tag)
+void TrySetHideFlags(NBT_Type::Compound &cpdV7, NBT_Type::Int &iHideFlags, HideFlag tag)
 {
 	if (auto *pShow = cpdV7.HasByte(MU8STRV("show_in_tooltip")); pShow != NULL && *pShow == 0)
 	{
-		auto &iHideFlags = cpdV6.TryPutInt(MU8STRV("HideFlags"), 0).first->second.GetInt();
 		iHideFlags |= std::underlying_type_t<HideFlag>(tag);
 	}
 }

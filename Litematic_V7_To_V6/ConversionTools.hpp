@@ -285,6 +285,16 @@ void CompoundCommit(NBT_Type::Compound &data, NBT_Type::Compound &value)
 	}
 }
 
+template<IsMU8StringArray auto Key>
+void NoZeroIntCommit(NBT_Type::Compound &data, NBT_Type::Int &value)
+{
+	constexpr static auto strKey = RAWARR2STR(Key);
+	if (value != 0)
+	{
+		data.Put(strKey, value);
+	}
+}
+
 template<typename T, auto Func = NoneValue{}>
 struct ContextSlot//用于context的槽位
 {
@@ -403,6 +413,13 @@ public:
 	}
 };
 
+enum class [[nodiscard]] ProcessResult : uint8_t
+{
+	Fail,//失败：OnFail（Fallback）
+	Done,//成功：插入结果
+	Drop,//成功但丢弃：忽略结果
+};
+
 namespace Impl
 {
 template <typename T>
@@ -467,7 +484,7 @@ struct ProcessTraits<R(*)(Args...) noexcept> : public ProcessTraits<R(*)(Args...
 template<typename R, typename In, typename... Args>
 requires
 (
-	(std::is_void_v<R> || std::same_as<R, bool>) &&
+	(std::is_void_v<R> || std::same_as<R, bool> || std::same_as<R, ProcessResult>) &&
 	(std::same_as<In, NBT_Node> || NBT_Type::IsValidType_V<In>) &&
 	(sizeof...(Args) > 0 && std::same_as<Bare_T<TL::Back<TypeList<Args...>>>, NBT_Type::Int>)//至少有一个，也就是末尾Int
 )
@@ -768,23 +785,33 @@ protected:
 		}
 	};
 
+	static constexpr ProcessResult ToResult(bool bRet) noexcept
+	{
+		return bRet ? ProcessResult::Done : ProcessResult::Fail;
+	}
+
+	static constexpr ProcessResult ToResult(ProcessResult eRet) noexcept
+	{
+		return eRet;
+	}
+
 	template<auto Func, IsRW<Site>... Capacity, typename... Front>
-	static bool InvokeProcessFunc(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer, Front&... front)
+	static ProcessResult InvokeProcessFunc(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer, Front&... front)
 	{
 		using PT = ProcessTraits<FuncType_T<Func>>;
 
 		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
 
-		auto CallFunc = [&](auto &in) -> bool
+		auto CallFunc = [&](auto &in) -> ProcessResult
 		{
 			if constexpr (PT::IsLegacy)
 			{
-				std::invoke(Func, in, front..., Capacity::Value(site)..., iMcVer);
-				return true;
+				(void)std::invoke(Func, in, front..., Capacity::Value(site)..., iMcVer);
+				return ToResult(true);
 			}
 			else
 			{
-				return std::invoke(Func, in, front..., Capacity::Value(site)..., iMcVer);
+				return ToResult(std::invoke(Func, in, front..., Capacity::Value(site)..., iMcVer));
 			}
 		};
 
@@ -794,7 +821,12 @@ protected:
 		}
 		else
 		{
-			return nodeV7Val.GetTag() == PT::tag && CallFunc(nodeV7Val.Get<typename PT::InType>());//短路保护Get
+			if (nodeV7Val.GetTag() != PT::tag)//失败直接返回
+			{
+				return ToResult(false);
+			}
+
+			return CallFunc(nodeV7Val.Get<typename PT::InType>());
 		}
 	}
 
@@ -869,13 +901,17 @@ protected:
 		auto &cpdDest = At::DestType::Value(site);
 
 		NBT_Node nodeV6Out{};
-		if (InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdDest, ctx, iMcVer, nodeV6Out))
+		switch (InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdDest, ctx, iMcVer, nodeV6Out))
 		{
-			cpdDest.Put(strNewKey, std::move(nodeV6Out));
-		}
-		else
-		{
+		case ProcessResult::Fail:
 			OnFail::Apply(strV7Key, strNewKey, nodeV7Val, cpdDest);
+			break;
+		case ProcessResult::Done:
+			cpdDest.Put(strNewKey, std::move(nodeV6Out));
+			break;
+		case ProcessResult::Drop:
+			//ignore
+			break;
 		}
 	}
 
