@@ -58,37 +58,38 @@ auto ProcessEntityTag(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const N
 
 void ProcessFireworkExplosion(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	auto &cpdV6Tag = nodeV6Tag.SetCompound();
+	auto &cpdV7 = cpdV7Tag;
+	auto &cpdV6 = nodeV6Tag.SetCompound();
 
-	auto *pShape = cpdV7Tag.HasString(MU8STR("shape"));
+	auto *pShape = cpdV7.HasString(MU8STR("shape"));
 	if (pShape != NULL)
 	{
 		NBT_Type::Byte bType = FireworkShapeMap(*pShape);
-		cpdV6Tag.PutByte(MU8STR("Type"), bType);
+		cpdV6.PutByte(MU8STR("Type"), bType);
 	}
 
-	auto *pColors = cpdV7Tag.HasIntArray(MU8STR("colors"));
+	auto *pColors = cpdV7.HasIntArray(MU8STR("colors"));
 	if (pColors != NULL)
 	{
-		cpdV6Tag.PutIntArray(MU8STR("Colors"), *pColors);
+		cpdV6.PutIntArray(MU8STR("Colors"), *pColors);
 	}
 
-	auto *pFadeColors = cpdV7Tag.HasIntArray(MU8STR("fade_colors"));
+	auto *pFadeColors = cpdV7.HasIntArray(MU8STR("fade_colors"));
 	if (pFadeColors != NULL)
 	{
-		cpdV6Tag.PutIntArray(MU8STR("FadeColors"), *pFadeColors);
+		cpdV6.PutIntArray(MU8STR("FadeColors"), *pFadeColors);
 	}
 
-	auto *pHasTrail = cpdV7Tag.HasByte(MU8STR("has_trail"));
+	auto *pHasTrail = cpdV7.HasByte(MU8STR("has_trail"));
 	if (pHasTrail != NULL)
 	{
-		cpdV6Tag.PutByte(MU8STR("Trail"), *pHasTrail);
+		cpdV6.PutByte(MU8STR("Trail"), *pHasTrail);
 	}
 
-	auto *pHasTwinkle = cpdV7Tag.HasByte(MU8STR("has_twinkle"));
+	auto *pHasTwinkle = cpdV7.HasByte(MU8STR("has_twinkle"));
 	if (pHasTwinkle != NULL)
 	{
-		cpdV6Tag.PutByte(MU8STR("Flicker"), *pHasTwinkle);
+		cpdV6.PutByte(MU8STR("Flicker"), *pHasTwinkle);
 	}
 
 	return;
@@ -570,15 +571,9 @@ void ProcessItemComponentsAndMappingItemId(NBT_Type::Compound &cpdV7Item, NBT_Ty
 	return;
 }
 
-void ProcessChargedProjectile(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessChargedProjectile(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsList())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	auto &listV7 = nodeV7Tag.GetList();
+	auto &listV7 = listV7Tag;
 	auto &listV6 = nodeV6Tag.SetList();
 
 	for (auto &itV7Entry : listV7)
@@ -608,15 +603,9 @@ void ProcessChargedProjectile(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NB
 	return;
 }
 
-void ProcessLootTable(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessLootTable(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsCompound())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	auto &cpdV7 = nodeV7Tag.GetCompound();
+	auto &cpdV7 = cpdV7Tag;
 	auto &cpdV6 = nodeV6Tag.SetCompound();
 
 	if (auto *pLootTable = cpdV7.HasCompound(MU8STR("loot_table")); pLootTable != NULL)
@@ -669,15 +658,9 @@ void ProcessItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type
 	return;
 }
 
-void ProcessItemsNested(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessItemsNested(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsList())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	auto &listV7 = nodeV7Tag.GetList();
+	auto &listV7 = listV7Tag;
 	auto &listV6 = nodeV6Tag.SetList();
 
 	NBT_Type::Byte bSlot = -1;
@@ -767,17 +750,10 @@ bool ProcessSingleItemNested(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, con
 	return ProcessSingleItem(*pV7Item, nodeV6Tag, iV7McDataVersion);//透传返回值
 }
 
-void ProcessItemModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsCompound())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	auto &cpdV7 = nodeV7Tag.GetCompound();
+	auto &cpdV7 = cpdV7Tag;
 	auto &cpdV6 = nodeV6Tag.SetCompound();
-
 
 	TryRenameMove<NBT_TAG::Double>(cpdV7, MU8STRV("amount"), cpdV6, MU8STRV("Amount"));
 
@@ -873,9 +849,13 @@ ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag
 	NBT_Type::List listV6Modifiers = nodeV6Tag.SetList();
 	for (auto &it : *pModifiers)
 	{
-		NBT_Node tmpV6Node{};
-		ProcessItemModifiers(it, tmpV6Node, iV7McDataVersion);
-		listV6Modifiers.AddBack(std::move(tmpV6Node));
+		(void)TransferTo<ProcessItemModifiers>(
+			[&](NBT_Node &tmpV6Node)
+			{
+				listV6Modifiers.AddBack(std::move(tmpV6Node));
+			}, it, iV7McDataVersion
+		);
+		
 	}
 
 	return listV6Modifiers.Empty() ? ProcessResult::Drop : ProcessResult::Done;

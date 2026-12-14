@@ -332,15 +332,9 @@ void ProcessEntityModifiers(NBT_Node &V7Tag, NBT_Node &V6Tag, const NBT_Type::St
 	return;
 }
 
-void ProcessAttributesImpl(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion)
+void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!nodeV7Tag.IsList())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	auto &listV7 = nodeV7Tag.GetList();
+	auto &listV7 = listV7Tag;
 	auto &listV6 = nodeV6Tag.SetList();
 
 	for (auto &itV7Entry : listV7)
@@ -391,26 +385,18 @@ void ProcessAttributesImpl(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_T
 	return;
 }
 
-void ProcessAttributes(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
-{
-	//attributes -> Attributes
-	NBT_Type::String strEmpty{};
-	auto *pEntityId = cpdV6TagData.HasString(MU8STRV("id"));
-	if (pEntityId == NULL)
-	{
-		pEntityId = &strEmpty;
-	}
-
-	NBT_Node nodeV6TagVal;
-	ProcessAttributesImpl(nodeV7TagVal, nodeV6TagVal, *pEntityId, iV7McDataVersion);
-	cpdV6TagData.Put(MU8STR("Attributes"), std::move(nodeV6TagVal));
-};
-
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion)
 {
-	using EntityCtx = MappingContext<>;//实体层暂无槽位
+	//槽位
+	using EntityIdSlot = ContextSlot<const NBT_Type::String &>;
+	using REntityId = Read<EntityIdSlot>;
+
+	//上下文、规则、映射表
+	using EntityCtx = MappingContext<EntityIdSlot>;
 	using EntityRules = Rules<EntityCtx>;
 	using EntityMapping = TagMapping<EntityRules>;
+
+	//简写
 	using R = EntityRules;
 
 	const static EntityMapping mapProcess =
@@ -438,23 +424,29 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("HandItems"),			R::RenameTransfer<MU8RAW("HandItems"),	ProcessEntityItems<2>> },
 		{ MU8STRV("Inventory"),			R::RenameTransfer<MU8RAW("Inventory"),	ProcessEntityItems<1>> },
 		
-		{ MU8STRV("attributes"),		R::Inject<ProcessAttributes, RV7Key, WV6Parent> },
+		{ MU8STRV("attributes"),		R::RenameTransfer<MU8STR("Attributes"),	ProcessAttributes, REntityId> },
 		{ MU8STRV("equipment"),			R::Inject<ProcessEntityEquipment, RV7Key, WV6Parent> },
 		{ MU8STRV("drop_chances"),		R::Inject<ProcessEntityDropChances, RV7Key, WV6Parent> },
 	};
 
 	//首先处理id：先移入V6，业务函数需要时通过 RV6Parent 读取
-	if (auto *pEntityId = cpdV7EntityData.Has(MU8STR("id")); pEntityId != NULL)
+	NBT_Type::String *pEntityId = NULL;
+	if (auto *tmp = cpdV7EntityData.HasString(MU8STR("id")); tmp != NULL)
 	{
-		cpdV6EntityData.Put(MU8STR("id"), std::move(*pEntityId));
-		cpdV7EntityData.Remove(MU8STR("id"));//务必删除，防止下方重复使用
+		pEntityId = &cpdV6EntityData.Put(MU8STR("id"), std::move(*tmp)).first->second.GetString();//更新指针
+		cpdV7EntityData.Remove(MU8STR("id"));//务必删除，防止重复使用
+	}
+	else
+	{
+		static NBT_Type::String strEmpty{};//绑定到空，static仅构造一次，减少重复开销
+		pEntityId = &strEmpty;
 	}
 
-	EntityCtx ctx{};//滚木
+	EntityCtx ctx{ *pEntityId };//绑定到const &
 	mapProcess.DoMapping(cpdV7EntityData, cpdV6EntityData, ctx, iV7McDataVersion);
 
 	//最后处理id映射
-	if (auto *pEntityId = cpdV6EntityData.HasString(MU8STR("id")); pEntityId != NULL)
+	if (!pEntityId->empty())
 	{
 		ProcessIdMappings(*pEntityId, cpdV6EntityData, iV7McDataVersion);
 	}
