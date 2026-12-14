@@ -429,6 +429,8 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("drop_chances"),		R::Inject<ProcessEntityDropChances, RV7Key, WV6Parent> },
 	};
 
+	static_assert(&R::RenameTransfer<MU8STR("Attributes"), ProcessAttributes, REntityId>);
+
 	//首先处理id：先移入V6，业务函数需要时通过 RV6Parent 读取
 	NBT_Type::String *pEntityId = NULL;
 	if (auto *tmp = cpdV7EntityData.HasString(MU8STR("id")); tmp != NULL)
