@@ -685,7 +685,7 @@ struct RV6Parent
 	}
 };
 
-struct RKeyV7//默认使用自身去重
+struct RV7Key//默认使用自身去重
 {
 	template<typename S>
 	static const NBT_Type::String &Value(S &site)
@@ -703,7 +703,7 @@ struct RRunner//继承当前执行环境
 	}
 };
 
-static_assert(!FallbackPolicy<WV6Parent> && !FallbackPolicy<RV6Parent> && !FallbackPolicy<RKeyV7> && !FallbackPolicy<RRunner>);
+static_assert(!FallbackPolicy<WV6Parent> && !FallbackPolicy<RV6Parent> && !FallbackPolicy<RV7Key> && !FallbackPolicy<RRunner>);
 
 template<typename Cap, typename Dest>
 using ResolveId = std::conditional_t<std::same_as<RWType<Cap>, V6ParentTag>, RWType<Dest>, RWType<Cap>>;//把Cap中是V6ParentTag的映射为Dest

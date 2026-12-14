@@ -198,7 +198,7 @@ bool ProcessUnbreakable(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, NBT_T
 	return true;
 }
 
-void ProcessCustomData(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessCustomData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -1189,7 +1189,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 		{ MU8STR("minecraft:can_place_on"),				R::Legacy<ProcessCanDo<MU8RAW("CanPlaceOn"), true>> },
 
 		{ MU8STR("minecraft:attribute_modifiers"),		R::RenameTransfer<MU8RAW("AttributeModifiers"), ProcessAttributeModifiers, WHideFlags> },
-		{ MU8STR("minecraft:custom_data"),				R::Legacy<ProcessCustomData> },
+		{ MU8STR("minecraft:custom_data"),				R::Inject<ProcessCustomData, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:lodestone_tracker"),		R::Legacy<ProcessLodestoneTracker> },
 		{ MU8STR("minecraft:potion_contents"),			R::Legacy<ProcessPotionContents> },
 		{ MU8STR("minecraft:writable_book_content"),	R::Legacy<ProcessWritableBookContent> },
