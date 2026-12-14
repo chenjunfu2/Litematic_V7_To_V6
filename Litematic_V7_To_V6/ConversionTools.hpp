@@ -1040,7 +1040,7 @@ Rules 用户函数形式
 (1) RenameTransfer：
      R Func(In& in, NBT_Node& out, [Cap&... caps,] NBT_Type::Int mcVer)
 
-   - In：V7 输入节点，可指定 NBT_Node 或具体 NBT 类型；为具体类型时仅当节点 tag 匹配才调用，不匹配执行 OnFail 策略。
+   - In：V7 输入节点，可指定 NBT_Node 或具体 NBT 类型；为具体类型时自动检测节点类型，不匹配则执行 OnFail 策略。
    - out：V6 输出节点；返回 true 时写入 NewKey，返回 false 时丢弃。
    - R：bool 或 void。bool 返回 false 触发 OnFail；void 视为返回 true。
    - Cap...：可选，顺序在 out 后、mcVer 前；须与上下文槽位 Capacity... 匹配。
