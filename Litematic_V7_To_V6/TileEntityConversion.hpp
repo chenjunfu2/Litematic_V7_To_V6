@@ -114,7 +114,7 @@ void FixTileEntityId(NBT_Type::Compound &cpdTileEntity, const NBT_Type::Int iV7M
 }
 
 //唱片机特殊处理
-void ProcessJukebox(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TileEntityData, const NBT_Type::Int iV7McDataVersion)
+void ProcessJukebox(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TileEntityData, const NBT_Type::Int iV7McDataVersion)
 {
 	cpdV6TileEntityData.PutLong(MU8STR("RecordStartTick"), 0);
 	cpdV6TileEntityData.PutLong(MU8STR("TickCount"), nodeV7TagVal.IsLong() ? nodeV7TagVal.GetLong() : 0);
@@ -215,7 +215,7 @@ void ProcessTileEntity(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compou
 		{ MU8STR("custom_name"),				R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },
 		{ MU8STR("CustomName"),					R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },//高版本仍有麻将忘记改名的遗留物
 
-		{ MU8STR("ticks_since_song_started"),	R::Legacy<ProcessJukebox> }, //唱片机特殊处理
+		{ MU8STR("ticks_since_song_started"),	R::Inject<ProcessJukebox, RV7Key, WV6Parent> }, //唱片机特殊处理
 
 		{ MU8STR("Items"),						R::RenameTransfer<MU8RAW("Items"),		ProcessItems> },
 		{ MU8STR("patterns"),					R::RenameTransfer<MU8RAW("Patterns"),	ProcessPatterns> },

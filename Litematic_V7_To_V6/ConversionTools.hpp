@@ -976,6 +976,7 @@ public:
 
 	template<IsInto At, void(*Func)(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)>
 	requires(IsDest<typename At::DestType, Site>)
+	[[deprecated("Use Inject instead")]]
 	static void Legacy(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void Func(NBT_Str V7Key, NBT_Node V7Val, NBT_Cpd V6Val, NBT_Int McVer)
 	{
 		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
@@ -990,6 +991,7 @@ public:
 			Legacy<Into<WV6Parent>, Func>(std::declval<const NBT_Type::String &>(), std::declval<NBT_Node &>(), std::declval<NBT_Type::Compound &>(), std::declval<Context &>(), std::declval<const NBT_Type::Int>());
 		}
 	)
+	[[deprecated("Use Inject instead")]]
 	static void Legacy(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void Func(NBT_Str V7Key, NBT_Node V7Val, NBT_Cpd V6Val, NBT_Int McVer)
 	{
 		return Legacy<Into<WV6Parent>, Func>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);

@@ -31,7 +31,7 @@ consteval NBT_Type::String::View MakePosStr(void)
 
 template<auto PosPerfix>
 requires(IsMU8StringArray<decltype(PosPerfix)>)
-void ProcessBlockPosExternal(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessBlockPosExternal(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	if (!nodeV7TagVal.IsIntArray())
 	{
@@ -94,7 +94,7 @@ void ProcessEntityItems(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type
 	return;
 }
 
-void ProcessEntityEquipment(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -160,7 +160,7 @@ void ProcessEntityEquipment(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV
 	return;
 }
 
-void ProcessEntityDropChances(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessEntityDropChances(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -404,7 +404,7 @@ void ProcessAttributesImpl(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_T
 	return;
 }
 
-void ProcessAttributes(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessAttributes(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	//attributes -> Attributes
 	NBT_Type::String strEmpty{};
@@ -426,11 +426,6 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 	using EntityMapping = TagMapping<EntityRules>;
 	using R = EntityRules;
 
-	//以后把四参函数改成 Inject（只写父节点的那类）：
-	//template<IsMU8StringArray auto Prefix>
-	//void ProcessBlockPosExternal(NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Parent, const NBT_Type::Int iMcVer);
-	//{ MU8STR("anchor_pos"), &R::Inject<ProcessBlockPosExternal<MU8RAW("A")>, WV6Parent> },
-
 	const static EntityMapping mapProcess =
 	{
 		{ MU8STRV("custom_name"),		R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },
@@ -441,11 +436,11 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("size"),				R::RenameMove<MU8RAW("Size")> },
 		{ MU8STRV("fall_distance"),		R::RenameMove<MU8RAW("FallDistance")> },
 		
-		{ MU8STRV("anchor_pos"),		R::Legacy<ProcessBlockPosExternal<MU8RAW("A")>> },
-		{ MU8STRV("block_pos"),			R::Legacy<ProcessBlockPosExternal<MU8RAW("Tile")>> },
-		{ MU8STRV("bound_pos"),			R::Legacy<ProcessBlockPosExternal<MU8RAW("Bound")>> },
-		{ MU8STRV("home_pos"),			R::Legacy<ProcessBlockPosExternal<MU8RAW("HomePos")>> },
-		{ MU8STRV("sleeping_pos"),		R::Legacy<ProcessBlockPosExternal<MU8RAW("Sleeping")>> },
+		{ MU8STRV("anchor_pos"),		R::Inject<ProcessBlockPosExternal<MU8RAW("A")>, RV7Key, WV6Parent> },
+		{ MU8STRV("block_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("Tile")>, RV7Key, WV6Parent> },
+		{ MU8STRV("bound_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("Bound")>, RV7Key, WV6Parent> },
+		{ MU8STRV("home_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("HomePos")>, RV7Key, WV6Parent> },
+		{ MU8STRV("sleeping_pos"),		R::Inject<ProcessBlockPosExternal<MU8RAW("Sleeping")>, RV7Key, WV6Parent> },
 		
 		{ MU8STRV("flower_pos"),		R::RenameTransfer<MU8RAW("FlowerPos"),	ProcessBlockPos> },
 		{ MU8STRV("hive_pos"),			R::RenameTransfer<MU8RAW("HivePos"),	ProcessBlockPos> },
@@ -456,9 +451,9 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("HandItems"),			R::RenameTransfer<MU8RAW("HandItems"),	ProcessEntityItems<2>> },
 		{ MU8STRV("Inventory"),			R::RenameTransfer<MU8RAW("Inventory"),	ProcessEntityItems<1>> },
 		
-		{ MU8STRV("attributes"),		R::Legacy<ProcessAttributes> },
-		{ MU8STRV("equipment"),			R::Legacy<ProcessEntityEquipment> },
-		{ MU8STRV("drop_chances"),		R::Legacy<ProcessEntityDropChances> },
+		{ MU8STRV("attributes"),		R::Inject<ProcessAttributes, RV7Key, WV6Parent> },
+		{ MU8STRV("equipment"),			R::Inject<ProcessEntityEquipment, RV7Key, WV6Parent> },
+		{ MU8STRV("drop_chances"),		R::Inject<ProcessEntityDropChances, RV7Key, WV6Parent> },
 	};
 
 	//首先处理id：先移入V6，业务函数需要时通过 RV6Parent 读取

@@ -211,7 +211,7 @@ void ProcessCustomData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagK
 	return;
 }
 
-void ProcessLodestoneTracker(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessLodestoneTracker(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -245,7 +245,7 @@ void ProcessLodestoneTracker(const NBT_Type::String &strV7TagKey, NBT_Node &node
 	return;
 }
 
-void ProcessPotionContents(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessPotionContents(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -270,7 +270,7 @@ void ProcessPotionContents(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7
 	return;
 }
 
-void ProcessWritableBookContent(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessWritableBookContent(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -335,7 +335,7 @@ void ProcessWritableBookContent(const NBT_Type::String &strV7TagKey, NBT_Node &n
 	return;
 }
 
-void ProcessWrittenBookContent(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessWrittenBookContent(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -390,7 +390,7 @@ void ProcessWrittenBookContent(const NBT_Type::String &strV7TagKey, NBT_Node &no
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
 	{
 		//低版本使用书与笔处理过程的代理，平台格式，字符串处理
-		ProcessWritableBookContent(strV7TagKey, nodeV7TagVal, cpdV6TagData, iV7McDataVersion);
+		ProcessWritableBookContent(nodeV7TagVal, strV7TagKey, cpdV6TagData, iV7McDataVersion);
 	}
 	else
 	{
@@ -505,7 +505,7 @@ void ProcessDyedColor(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::
 	return;
 }
 
-void ProcessBlockEntityData(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessBlockEntityData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -533,7 +533,7 @@ void ProcessAxolotlVariant(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_T
 	return;
 }
 
-void ProcessBucketEntityData(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessBucketEntityData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -546,7 +546,7 @@ void ProcessBucketEntityData(const NBT_Type::String &strV7TagKey, NBT_Node &node
 	return;
 }
 
-void ProcessTropicalFishData(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessTropicalFishData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	if (!nodeV7TagVal.IsString())
 	{
@@ -1062,25 +1062,23 @@ NBT_Type::List BlockPredicateComponent2StringList(NBT_Type::Compound &cpdBlockPr
 	return listBlockPredicateString;
 }
 
-template<IsMU8StringArray auto NewKey, bool IsPlace>
-void ProcessCanDo(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+template<bool IsPlace>
+bool ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion)
 {
-	static constexpr auto strNewKey = RAWARR2STR(NewKey);
-
 	if (iV7McDataVersion > MC_1_21_4_MINECRAFT_DATA_VERSION)//1.21.5+
 	{
-		//只能是Compound
-		if (nodeV7TagVal.IsCompound())
+		//可以是Compound
+		if (nodeV7Tag.IsCompound())
 		{
-			auto &cpdPredicate = nodeV7TagVal.GetCompound();
+			auto &cpdPredicate = nodeV7Tag.GetCompound();
 			NBT_Type::List listV6Predicates = BlockPredicateComponent2StringList(cpdPredicate);
-			cpdV6TagData.Put(strNewKey, std::move(listV6Predicates));
-			return;
+			nodeV6Tag.SetList(std::move(listV6Predicates));
+			return true;
 		}
-		else if (nodeV7TagVal.IsList())
+		else if (nodeV7Tag.IsList())//或者list
 		{
 			NBT_Type::List listV6Predicates{};
-			for (auto &it : nodeV7TagVal.GetList())
+			for (auto &it : nodeV7Tag.GetList())
 			{
 				if (!it.IsCompound())//每个都必须是compound
 				{
@@ -1090,38 +1088,35 @@ void ProcessCanDo(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, N
 				listV6Predicates.Merge(BlockPredicateComponent2StringList(cpdPredicate));
 			}
 
-			cpdV6TagData.Put(strNewKey, std::move(listV6Predicates));
-			return;
+			nodeV6Tag.SetList(std::move(listV6Predicates));
+			return true;
 		}
 		else
 		{
-			cpdV6TagData.Put(strNewKey, std::move(nodeV7TagVal));
-			return;
+			return false;
 		}
 	}
 	else//1.20.5 – 1.21.4
 	{
 		//只能是Compound
-		if (!nodeV7TagVal.IsCompound())
+		if (!nodeV7Tag.IsCompound())
 		{
-			cpdV6TagData.Put(strNewKey, std::move(nodeV7TagVal));
-			return;
+			return false;
 		}
 
-		auto &cpdV7 = nodeV7TagVal.GetCompound();
+		auto &cpdV7 = nodeV7Tag.GetCompound();
 
 		//尝试hide flag
-		//TrySetHideFlag(cpdV7, cpdV6TagData, IsPlace ? HideFlag::CAN_PLACE : HideFlag::CAN_DESTROY);
+		TrySetHideFlags(cpdV7, iHideFlags, IsPlace ? HideFlag::CAN_PLACE : HideFlag::CAN_DESTROY);
 
 		//内含List
 		auto *pPredicates = cpdV7.HasList(MU8STRV("predicates"));
 		if (pPredicates == NULL)
 		{
-			cpdV6TagData.Put(strNewKey, std::move(nodeV7TagVal));
-			return;
+			return false;
 		}
 
-		NBT_Type::List listV6Predicates{};
+		NBT_Type::List listV6Predicates = nodeV6Tag.SetList();
 		for (auto &it : *pPredicates)
 		{
 			if (!it.IsCompound())//每个都必须是compound
@@ -1132,8 +1127,7 @@ void ProcessCanDo(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, N
 			listV6Predicates.Merge(BlockPredicateComponent2StringList(cpdPredicate));
 		}
 
-		cpdV6TagData.Put(strNewKey, std::move(listV6Predicates));
-		return;
+		return true;//总是存在
 	}
 }
 
@@ -1185,22 +1179,22 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 		{ MU8STR("minecraft:enchantments"),				R::RenameTransfer<MU8RAW("Enchantments"),		ProcessEnchantments, WHideFlags> },
 		{ MU8STR("minecraft:stored_enchantments"),		R::RenameTransfer<MU8RAW("StoredEnchantments"),	ProcessEnchantments, WHideFlags> },
 		{ MU8STR("minecraft:unbreakable"),				R::RenameTransfer<MU8RAW("Unbreakable"),		ProcessUnbreakable, WHideFlags> },
-		{ MU8STR("minecraft:can_break"),				R::Legacy<ProcessCanDo<MU8RAW("CanDestroy"), false>> },
-		{ MU8STR("minecraft:can_place_on"),				R::Legacy<ProcessCanDo<MU8RAW("CanPlaceOn"), true>> },
+		{ MU8STR("minecraft:can_break"),				R::RenameTransfer<MU8RAW("CanDestroy"),			ProcessCanDo<false>, WHideFlags> },
+		{ MU8STR("minecraft:can_place_on"),				R::RenameTransfer<MU8RAW("CanPlaceOn"),			ProcessCanDo<true>, WHideFlags> },
 
 		{ MU8STR("minecraft:attribute_modifiers"),		R::RenameTransfer<MU8RAW("AttributeModifiers"), ProcessAttributeModifiers, WHideFlags> },
 		{ MU8STR("minecraft:custom_data"),				R::Inject<ProcessCustomData, RV7Key, WV6Parent> },
-		{ MU8STR("minecraft:lodestone_tracker"),		R::Legacy<ProcessLodestoneTracker> },
-		{ MU8STR("minecraft:potion_contents"),			R::Legacy<ProcessPotionContents> },
-		{ MU8STR("minecraft:writable_book_content"),	R::Legacy<ProcessWritableBookContent> },
-		{ MU8STR("minecraft:written_book_content"),		R::Legacy<ProcessWrittenBookContent> },
-		{ MU8STR("minecraft:bucket_entity_data"),		R::Legacy<ProcessBucketEntityData> },
+		{ MU8STR("minecraft:lodestone_tracker"),		R::Inject<ProcessLodestoneTracker, RV7Key, WV6Parent> },
+		{ MU8STR("minecraft:potion_contents"),			R::Inject<ProcessPotionContents, RV7Key, WV6Parent> },
+		{ MU8STR("minecraft:writable_book_content"),	R::Inject<ProcessWritableBookContent, RV7Key, WV6Parent> },
+		{ MU8STR("minecraft:written_book_content"),		R::Inject<ProcessWrittenBookContent, RV7Key, WV6Parent> },
+		{ MU8STR("minecraft:bucket_entity_data"),		R::Inject<ProcessBucketEntityData, RV7Key, WV6Parent> },
 		//{ MU8STR("minecraft:tooltip_display"),		//TODO },
 
 
-		{ MU8STR("minecraft:tropical_fish/pattern"),		R::Legacy<ProcessTropicalFishData> },
-		{ MU8STR("minecraft:tropical_fish/base_color"),		R::Legacy<ProcessTropicalFishData> },
-		{ MU8STR("minecraft:tropical_fish/pattern_color"),	R::Legacy<ProcessTropicalFishData> },
+		{ MU8STR("minecraft:tropical_fish/pattern"),		R::Inject<ProcessTropicalFishData, RV7Key, WV6Parent> },
+		{ MU8STR("minecraft:tropical_fish/base_color"),		R::Inject<ProcessTropicalFishData, RV7Key, WV6Parent> },
+		{ MU8STR("minecraft:tropical_fish/pattern_color"),	R::Inject<ProcessTropicalFishData, RV7Key, WV6Parent> },
 
 
 		{ MU8STR("minecraft:map_color"),				R::RenameMove<Into<WDisplay>, MU8RAW("MapColor")> },
@@ -1210,7 +1204,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 		//{ MU8STR("minecraft:item_name"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("Name"),	ProcessTextComponentTag> },//功能重复，如果作为custom_name的回退很麻烦（其实也不麻烦），反正就丢了吧嘻嘻
 
 
-		{ MU8STR("minecraft:block_entity_data"),		R::Legacy<Into<WBlockEntity>, ProcessBlockEntityData> },
+		{ MU8STR("minecraft:block_entity_data"),		R::Inject<Into<WBlockEntity>, ProcessBlockEntityData, RV7Key, WV6Parent> },
 
 
 		{ MU8STR("minecraft:charged_projectiles"),		R::Sequence<
