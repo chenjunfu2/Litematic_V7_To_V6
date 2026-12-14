@@ -890,6 +890,7 @@ protected:
 	requires
 	(
 		IsDest<typename At::DestType, Site> &&
+		(!std::same_as<Capacity, WV6Parent> && ...) &&
 		NoParentAlias<typename At::DestType, Capacity...> &&
 		TransferFunc<FuncType_T<Func>> && ArgsCapsMatch<TransferCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site>
 	)
@@ -1073,31 +1074,38 @@ class TagMapping : public Impl::TagMappingImpl<std::unordered_map<NBT_Type::Stri
 /*
 Rules 用户函数形式
 
-(1) RenameTransfer：
-     R Func(In& in, NBT_Node& out, [Cap&... caps,] NBT_Type::Int mcVer)
+通用：
+   - Cap...：可选，顺序与注册时 Capacity... 一致，位于固定参数后、mcVer 前。
+	 可用绑定：Read<Slot>/Write<Slot>（上下文槽）、RKeyV7、RV6Parent、WV6Parent、RRunner。
+   - RRunner：只能转交或 Call<Rule>() 调用子规则，不应对其中 ctx 成员有任何预期。
+   - 回退约定：返回 Fail 或 Drop 前不得修改 in，也不得写任何 W 绑定。
 
-   - In：V7 输入节点，可指定 NBT_Node 或具体 NBT 类型；为具体类型时自动检测节点类型，不匹配则执行 OnFail 策略。
-   - out：V6 输出节点；返回 true 时写入 NewKey，返回 false 时丢弃。
-   - R：bool 或 void。bool 返回 false 触发 OnFail；void 视为返回 true。
-   - Cap...：可选，顺序在 out 后、mcVer 前；须与上下文槽位 Capacity... 匹配。
+(1) RenameTransfer：
+	 R Func(In& in, NBT_Node& out, [Cap&... caps,] NBT_Type::Int mcVer)
+
+   - In：V7 输入，NBT_Node 或具体 NBT 类型；具体类型时自动检查节点类型，不匹配视为 Fail。
+   - out：V6 输出节点。
+   - R：void、bool 或 ProcessResult。
+	   Done / true / void：out 写入 NewKey。
+	   Fail / false：丢弃 out，执行 OnFail。
+	   Drop：成功但丢弃 out，不写入也不执行 OnFail。
+   - 禁用 WV6Parent，需要直接写入 V6Parent 请使用 Inject。
 
 (2) Inject：
-     void Func(NBT_Node& in, [Cap&... caps,] NBT_Type::Int mcVer)
+	 void Func(NBT_Node& in, [Cap&... caps,] NBT_Type::Int mcVer)
 
-   - 无 out 参数；通过修改 in 或 Cap 槽产生效果。
-   - Cap...：可选，顺序在 in 后、mcVer 前；须与上下文槽匹配。
+   - 无 out；通过修改 in 或 Cap 产生效果。
 
 (3) Legacy：
-     void Func(const NBT_Type::String& key, NBT_Node& val, NBT_Type::Compound& out, NBT_Type::Int mcVer)
+	 void Func(const NBT_Type::String& key, NBT_Node& val, NBT_Type::Compound& out, NBT_Type::Int mcVer)
 
-   - 直接处理 V7 key/value 与目标 Compound；At 决定 out 重定向。
+   - 旧函数过渡适配，直接处理 V7 key/value 与目标 Compound；At 决定 out 重定向。
+   - 新代码改用 Inject + WV6Parent / RRunner。
 
 (4) Sequence：
-     void Func(const NBT_Type::String& key, NBT_Node& val, NBT_Type::Compound& out, Context& ctx, NBT_Type::Int mcVer)
-
-   - 顺序调用多个 Rules 生成的 rule 函数指针
+	 顺序调用多个 Rules 生成的规则函数指针，签名同规则：
+	 void Rule(const NBT_Type::String& key, NBT_Node& val, NBT_Type::Compound& out, Context& ctx, NBT_Type::Int mcVer)
 
 (5) RenameMove / RenameCast：
    - 不接收用户函数；RenameCast 由内部 CastFunc 完成类型转换。
-
  */
