@@ -424,12 +424,10 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("HandItems"),			R::RenameTransfer<MU8RAW("HandItems"),	ProcessEntityItems<2>> },
 		{ MU8STRV("Inventory"),			R::RenameTransfer<MU8RAW("Inventory"),	ProcessEntityItems<1>> },
 		
-		{ MU8STRV("attributes"),		R::RenameTransfer<MU8STR("Attributes"),	ProcessAttributes, REntityId> },
+		{ MU8STRV("attributes"),		R::RenameTransfer<MU8RAW("Attributes"),	ProcessAttributes, REntityId> },
 		{ MU8STRV("equipment"),			R::Inject<ProcessEntityEquipment, RV7Key, WV6Parent> },
 		{ MU8STRV("drop_chances"),		R::Inject<ProcessEntityDropChances, RV7Key, WV6Parent> },
 	};
-
-	static_assert(&R::RenameTransfer<MU8STR("Attributes"), ProcessAttributes, REntityId>);
 
 	//首先处理id：先移入V6，业务函数需要时通过 RV6Parent 读取
 	NBT_Type::String *pEntityId = NULL;
