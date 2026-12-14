@@ -1170,11 +1170,14 @@ struct NoFail
 template<TransferFunc auto Func, typename ToFunc, typename InType, typename... Args>
 requires
 (
-	requires(ToFunc &&funcTo, InType &tIn, Args &&...args)
+	requires(ToFunc &&funcTo, ProcessResult ret, InType &tIn, NBT_Node &nodeOut, Args &&...args)
 	{
 		{
-			TransferTo<Func>(std::forward<ToFunc>(funcTo), Impl::NoFail{}, tIn, std::forward<Args>(args)...)
+			CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...)
 		} -> std::same_as<ProcessResult>;
+		{
+			std::invoke(std::forward<ToFunc>(funcTo), nodeOut)
+		};
 	}
 )
 ProcessResult TransferTo(ToFunc &&funcTo, InType &tIn, Args &&...args)
