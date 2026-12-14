@@ -38,7 +38,7 @@ NBT_Type::String MapEntityTypeIdForDisplay(NBT_Type::String &strId, const NBT_Ty
 如果一个文本组件所有样式均为默认值、不包含子组件且为纯文本组件，游戏在序列化或持久化此组件时会直接使用字符串格式而非复合标签格式。
 */
 
-void ProcessClickEvent(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+bool ProcessClickEvent(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
 	static const std::unordered_map<NBT_Type::String, NBT_Type::String> mapActionType =
 	{
@@ -50,36 +50,27 @@ void ProcessClickEvent(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type:
 		{ MU8STR("change_page"),		MU8STR("page") },
 	};
 
-	if (!nodeV7Tag.IsCompound())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	auto &cpdV7ClickEvent = nodeV7Tag.GetCompound();
+	auto &cpdV7ClickEvent = cpdV7Tag;
 
 	//从action匹配
 	auto *pAction = cpdV7ClickEvent.HasString(MU8STRV("action"));
 	if (pAction == NULL)
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
 
 	//找不到：未知字段、新字段等情况，不处理，原始保留
 	auto itMappedActionTypeKey = mapActionType.find(*pAction);
 	if (itMappedActionTypeKey == mapActionType.end())
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
 
 	//找到，不存在，原始保留，不处理
 	auto pActionValue = cpdV7ClickEvent.Has(itMappedActionTypeKey->second);
 	if (pActionValue == NULL)
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
 
 	NBT_Type::String strValue{};
@@ -95,8 +86,7 @@ void ProcessClickEvent(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type:
 	}
 	else
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
 
 	//全部验证通过，转换
@@ -104,10 +94,10 @@ void ProcessClickEvent(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type:
 	cpdV6ClickEvent.PutString(MU8STRV("action"), std::move(*pAction));
 	cpdV6ClickEvent.PutString(MU8STRV("value"), std::move(strValue));
 
-	return;
+	return true;
 }
 
-void ProcessHoverEvent(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+bool ProcessHoverEvent(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
 	enum class ActionType : uint8_t
 	{
@@ -123,29 +113,20 @@ void ProcessHoverEvent(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type:
 		{ MU8STR("show_entity"),		ActionType::Entity },
 	};
 
-
-	if (!nodeV7Tag.IsCompound())
-	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
-	}
-
-	auto &cpdV7ClickEvent = nodeV7Tag.GetCompound();
+	auto &cpdV7ClickEvent = cpdV7Tag;
 
 	//从action匹配
 	auto *pAction = cpdV7ClickEvent.HasString(MU8STRV("action"));
 	if (pAction == NULL)
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
 
 	//找不到：未知字段、新字段等情况，不处理，原始保留
 	auto itMappedActionType = mapActionType.find(*pAction);
 	if (itMappedActionType == mapActionType.end())
 	{
-		nodeV6Tag = std::move(nodeV7Tag);
-		return;
+		return false;
 	}
 
 	switch (itMappedActionType->second)
@@ -155,8 +136,7 @@ void ProcessHoverEvent(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type:
 			auto *pValue = cpdV7ClickEvent.Has(MU8STRV("value"));
 			if (pValue == NULL)
 			{
-				nodeV6Tag = std::move(nodeV7Tag);
-				return;
+				return false;
 			}
 
 			NBT_Node nodeV6Contents{};
@@ -175,8 +155,7 @@ void ProcessHoverEvent(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type:
 				break;
 			default://必须有，否则失败
 				{
-					nodeV6Tag = std::move(nodeV7Tag);
-					return;
+					return false;
 				}
 				break;
 			}
@@ -192,8 +171,7 @@ void ProcessHoverEvent(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type:
 			auto *pId = cpdV7ClickEvent.HasString(MU8STRV("id"));
 			if (pId == NULL)
 			{
-				nodeV6Tag = std::move(nodeV7Tag);
-				return;
+				return false;
 			}
 
 			auto *pCount = cpdV7ClickEvent.HasInt(MU8STRV("count"));//可选，1.20.1也可选
@@ -230,15 +208,13 @@ void ProcessHoverEvent(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type:
 			auto *pId = cpdV7ClickEvent.HasString(MU8STRV("id"));
 			if (pId == NULL)
 			{
-				nodeV6Tag = std::move(nodeV7Tag);
-				return;
+				return false;
 			}
 
 			auto *pUuid = cpdV7ClickEvent.Has(MU8STRV("uuid"));
 			if (pUuid == NULL)
 			{
-				nodeV6Tag = std::move(nodeV7Tag);
-				return;
+				return false;
 			}
 
 			//处理contents
@@ -256,16 +232,14 @@ void ProcessHoverEvent(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type:
 				UUID uuid{};
 				if (IntArray2UUID(pUuid->GetIntArray(), uuid))
 				{
-					nodeV6Tag = std::move(nodeV7Tag);
-					return;
+					return false;
 				}
 
 				cpdV6Contents.PutString(MU8STR("id"), Uuid2String(uuid));
 			}
 			else//必须要是至少一个正确类型，否则失败
 			{
-				nodeV6Tag = std::move(nodeV7Tag);
-				return;
+				return false;
 			}
 
 			//前面失败提前返回，此插入必须在之后
@@ -305,13 +279,12 @@ void ProcessHoverEvent(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type:
 		break;
 	default:
 		{
-			nodeV6Tag = std::move(nodeV7Tag);
-			return;
+			return false;
 		}
 		break;
 	}
 
-	return;
+	return true;
 }
 
 
@@ -345,6 +318,7 @@ void ProcessTextComponentConversion(NBT_Node &nodeTextComponent, NBT_Node &nodeT
 			auto &listTextComponent = GetList(nodeTextComponent);
 			auto &listTextConversion = nodeTextConversion.SetList();
 
+			listTextConversion.Reserve(listTextComponent.Size());
 			for (auto &itText : listTextComponent)
 			{
 				ProcessTextComponentConversion(itText, listTextConversion.AddBack(NBT_Node{}), iV7McDataVersion);//插入并转换
