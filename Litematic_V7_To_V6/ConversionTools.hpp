@@ -1158,6 +1158,18 @@ void CallProcessOrMove(InType &tIn, NBT_Node &nodeOut, Args &&...args)
 	return;
 }
 
+template<ProcessFunc auto Func, typename... Args>
+requires
+(
+	ProcessTraits<FuncType_T<Func>>::IsSuccessOnly &&//限制总是成功
+	std::is_invocable_v<FuncType_T<Func>, NBT_Node &, Args &&...>//首参数必须是node可调用
+)
+void CallProcessSuccessOnly(NBT_Node &nodeIn, Args &&...args)
+{
+	(void)std::invoke(Func, nodeIn, std::forward<Args>(args)...);
+}
+
+
 template<TransferFunc auto Func, typename ToFunc, typename FallbackFunc, typename InType, typename... Args>
 requires
 (
@@ -1174,7 +1186,7 @@ requires
 		};
 	}
 )
-ProcessResult TransferTo(ToFunc &&funcTo, FallbackFunc &&funcFallback, InType &tIn, Args &&...args)
+ProcessResult CallTransfer(ToFunc &&funcTo, FallbackFunc &&funcFallback, InType &tIn, Args &&...args)
 {
 	NBT_Node nodeOut;
 	auto ret = CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...);
@@ -1213,7 +1225,7 @@ requires
 		};
 	}
 )
-void TransferToOrDrop(ToFunc &&funcTo, InType &tIn, Args &&...args)
+void CallTransferOrDrop(ToFunc &&funcTo, InType &tIn, Args &&...args)
 {
 	NBT_Node nodeOut;
 	if (CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...) == ProcessResult::Done)
@@ -1283,7 +1295,7 @@ Rules 用户函数形式
    - 调用方不关心返回值。
    - 伪装旧语义：调用 Func 若失败，则把原 in move 到 out，否则保留写入结果。
 
-  TransferTo<Func, >(to, fallback, in, args...) -> ProcessResult
+  CallTransfer<Func, >(to, fallback, in, args...) -> ProcessResult
    - Func：形式 (1)。内部创建临时 out 并经 CallProcess 调用，args 不含 out。
    - to：仅在 Done 时以临时 out 调用，决定结果放在哪里（Put、赋值、Merge 等）。
    - Fallback：仅在非 Done 时调用，传入返回值决定如何回退。
@@ -1291,7 +1303,7 @@ Rules 用户函数形式
    - 用于在函数中间嵌入可失败的子步骤：子步骤失败不影响前后的写入，
 	 是否整体失败由调用方决定。整体返回 Fail 时仍需遵守回退约定。
 
-   TransferToOrDrop<Func, >(to, in, args...) -> void
+   CallTransferOrDrop<Func, >(to, in, args...) -> void
    - Func：形式 (1)。内部创建临时 out 并经 CallProcess 调用，args 不含 out。
    - to：仅在 Done 时以临时 out 调用，决定结果放在哪里（Put、赋值、Merge 等）。
    - Fail / Drop：丢弃临时 out。
@@ -1304,7 +1316,7 @@ Rules 用户函数形式
  // ProcessToken 构造私有、不可复制/移动，只将 Rules 和 ProcessInvoker 设为友元，且 handler
  // 必须按值接收，保证只有 Rule 与 CallProcess 相关 API 能调用原始 handler，handler 内也不能
  // 转发令牌（std::invoke / std::is_invocable 会转发令牌而失败，须在友元上下文直接调用并检查）。
- // CallProcess、CallProcessOrMove、TransferTo、TransferToOrDrop 及共享调用核心移入
+ // CallProcess、CallProcessOrMove、CallTransfer、CallTransferOrDrop 及共享调用核心移入
  // ProcessInvoker，令牌只在 Rules / ProcessInvoker 内构造；CastFunc、注入 lambda 等所有经
  // ProcessTraits 调用的函数也要同步增加令牌。
  // R::RenameTransfer 等生成的规则函数指针不加令牌，它们本身已是绑定后的合法入口，可直接调用。

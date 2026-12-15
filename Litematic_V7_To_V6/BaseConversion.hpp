@@ -321,7 +321,7 @@ void ProcessTextComponentConversion(NBT_Node &nodeTextComponent, NBT_Node &nodeT
 			listTextConversion.Reserve(listTextComponent.Size());
 			for (auto &itText : listTextComponent)
 			{
-				ProcessTextComponentConversion(itText, listTextConversion.AddBack(NBT_Node{}), iV7McDataVersion);//插入并转换
+				CallProcessSuccessOnly<ProcessTextComponentConversion>(itText, listTextConversion.AddBack(NBT_Node{}), iV7McDataVersion);//插入并转换
 			}
 		}
 		break;

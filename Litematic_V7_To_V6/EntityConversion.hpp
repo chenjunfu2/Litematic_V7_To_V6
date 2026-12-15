@@ -60,7 +60,7 @@ void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NB
 
 	for (auto &itV7Entry : listV7)
 	{
-		(void)TransferTo<ProcessSingleItem>(
+		(void)CallTransfer<ProcessSingleItem>(
 			[&listV6](NBT_Node &nodeV6Entry)
 			{
 				listV6.AddBack(std::move(nodeV6Entry));
