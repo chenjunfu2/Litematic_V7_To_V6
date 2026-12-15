@@ -1297,3 +1297,25 @@ Rules 用户函数形式
    - Fail / Drop：丢弃临时 out。
    - 用于在函数中间嵌入的失败直接忽略的子步骤。
  */
+
+ // TODO: 统一入口的调用约束
+ // 所有被 R::RenameTransfer / R::Inject 接受的原始 handler，签名末尾 McVer 之后必须
+ // 增加 ProcessToken 参数，并由 ProcessTraits 将 McVer 与 ProcessToken 一起从 ArgList 剔除。
+ // ProcessToken 构造私有、不可复制/移动，只将 Rules 和 ProcessInvoker 设为友元，且 handler
+ // 必须按值接收，保证只有 Rule 与 CallProcess 相关 API 能调用原始 handler，handler 内也不能
+ // 转发令牌（std::invoke / std::is_invocable 会转发令牌而失败，须在友元上下文直接调用并检查）。
+ // CallProcess、CallProcessOrMove、TransferTo、TransferToOrDrop 及共享调用核心移入
+ // ProcessInvoker，令牌只在 Rules / ProcessInvoker 内构造；CastFunc、注入 lambda 等所有经
+ // ProcessTraits 调用的函数也要同步增加令牌。
+ // R::RenameTransfer 等生成的规则函数指针不加令牌，它们本身已是绑定后的合法入口，可直接调用。
+
+// TODO: 输出类型兼容与强类型 Fallback
+// 成功路径自动装箱：Out 为 NBT_Node 时 move/assign，否则须为合法 NBT 类型并 Set/构造进
+// NBT_Node（NBT_Node 的模板构造/Set 排除自身，因此 Out == NBT_Node 要特判）；装箱与 Fallback 无关。
+// Fallback 由用户显式选择策略模板，默认 Move：Move 要求 In == Out，Cast 要求 In != Out
+// 且可转换；不匹配应编译期报错而非静默回退。Drop 是独立的策略意图，不应受类型关系限制。
+// 输入类型不匹配时没有 In 值，无法执行 In->Out 的 Move/Cast；默认仍需基于原始 NBT_Node
+// 执行 KeepOriginal / KeepRenamed，typed fallback 只作为“已经调用且返回 Fail”的可选路径。
+// 不要因为 In != Out 就自动丢弃原值。若支持自定义 fallback，建议采用带静态 Apply 的策略类型；
+// 若要同时接受 lambda 作为 NTTP，需统一模板参数形态（或用适配器包装），且策略接口必须能拿到
+// In/Out 类型以完成编译期约束。
