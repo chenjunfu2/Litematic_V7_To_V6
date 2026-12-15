@@ -603,19 +603,32 @@ void ProcessChargedProjectile(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, co
 	return;
 }
 
-void ProcessLootTable(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+const NBT_Type::String &ShulkerBoxIdFix(const NBT_Type::String &strItemId)
 {
-	auto &cpdV7 = cpdV7Tag;
-	auto &cpdV6 = nodeV6Tag.SetCompound();
+	static const auto strShulkerBoxId = MU8STR("minecraft:shulker_box");
+	bool bShulker = strItemId.find(MU8STR("shulker_box")) != strItemId.npos;
+	return bShulker ? strShulkerBoxId : strItemId;
+}
 
-	if (auto *pLootTable = cpdV7.HasCompound(MU8STR("loot_table")); pLootTable != NULL)
+void ProcessLootTable(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strItemId, const NBT_Type::Int iV7McDataVersion)
+{
+	if (!nodeV7TagVal.IsCompound())
 	{
-		cpdV6.Merge(std::move(*pLootTable));
+		cpdV6TagData.Put(strV7TagKey, std::move(cpdV6TagData));
+	}
+	auto &cpdV7 = nodeV7TagVal.GetCompound();
+
+	//TE id
+	cpdV6TagData.PutString(MU8STR("id"), ShulkerBoxIdFix(strItemId));
+
+	if (auto *pLootTable = cpdV7.HasString(MU8STR("loot_table")); pLootTable != NULL)
+	{
+		cpdV6TagData.PutString(MU8STR("LootTable"), std::move(*pLootTable));
 	}
 
 	if (auto *pSeed = cpdV7.HasLong(MU8STR("seed")); pSeed != NULL)
 	{
-		cpdV6.PutLong(MU8STR("LootTableSeed"), *pSeed);
+		cpdV6TagData.PutLong(MU8STR("LootTableSeed"), *pSeed);
 	}
 
 	return;
@@ -1116,7 +1129,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 
 
 		{ MU8STR("minecraft:block_entity_data"),		R::Inject<Into<WBlockEntity>, ProcessBlockEntityData, RV7Key, WV6Parent> },
-
+		{ MU8STR("minecraft:container_loot"),			R::Inject<Into<WBlockEntity>, ProcessLootTable, WV6Parent, RV7Key, RItemId> },
 
 		{ MU8STR("minecraft:charged_projectiles"),		R::Sequence<
 			[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, CompCtx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
@@ -1144,6 +1157,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 		{ MU8STR("minecraft:container"),				R::Inject<Into<WBlockEntity>,
 			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
 			{
+				cpdV6TagData.PutString(MU8STR("id"), ShulkerBoxIdFix(strItemId));
 				if (strItemId.find(MU8STR("decorated_pot")) != strItemId.npos)
 				{
 					run.Call<R::RenameTransfer<MU8RAW("item"), ProcessSingleItemNested>>();
@@ -1152,16 +1166,6 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 				{
 					run.Call<R::RenameTransfer<MU8RAW("Items"), ProcessItemsNested>>();
 				}
-
-				bool bShulker = strItemId.find(MU8STR("shulker")) != strItemId.npos;
-				cpdV6TagData.PutString(MU8STR("id"), bShulker ? MU8STR("minecraft:shulker_box") : strItemId);
-			}, RRunner, RItemId, WV6Parent>
-		},
-		{ MU8STR("minecraft:container_loot"),			R::Inject<Into<WBlockEntity>,
-			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
-			{
-				cpdV6TagData.PutString(MU8STR("id"), strItemId);
-				run.Call<R::RenameTransfer<MU8RAW("LootTable"), ProcessLootTable>>();
 			}, RRunner, RItemId, WV6Parent>
 		},
 		{ MU8STR("minecraft:lock"),						R::Inject<Into<WBlockEntity>,
