@@ -611,7 +611,7 @@ void ProcessLootTable(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKe
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
-		cpdV6TagData.Put(strV7TagKey, std::move(cpdV6TagData));
+		cpdV6TagData.Put(strV7TagKey, std::move(nodeV7TagVal));
 	}
 	auto &cpdV7 = nodeV7TagVal.GetCompound();
 
