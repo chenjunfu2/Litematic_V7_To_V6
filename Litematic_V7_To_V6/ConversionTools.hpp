@@ -955,12 +955,16 @@ public:
 		IsDest<typename At::DestType, Site> &&
 		NoParentAlias<typename At::DestType, Capacity...> &&
 		ArgsCapsMatch<InjectCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site> &&
-		ProcessTraits<FuncType_T<Func>>::IsSuccessOnly && ProcessTraits<FuncType_T<Func>>::tag == NBT_TAG::ENUM_END
+		ProcessTraits<FuncType_T<Func>>::IsSuccessOnly
 	)
 	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void Func(NBT_Type_Any V7Val, CapStorage..., NBT_Int McVer)
 	{
 		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
-		(void)InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, At::DestType::Value(site), ctx, iMcVer);
+		auto &cpdDest = At::DestType::Value(site);
+		if (InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdDest, ctx, iMcVer) == ProcessResult::Fail)//Only Fail or Done, not Drop
+		{
+			cpdDest.Put(strV7Key, std::move(nodeV7Val));
+		}
 	}
 
 	template<ProcessFunc auto Func, IsRW<Site>... Capacity>
@@ -1243,9 +1247,14 @@ Rules 用户函数形式
    - 禁用 WV6Parent，需要直接写入 V6Parent 请使用 Inject，不要通过 RRunner 进行写入 V6Parent。
 
 (2) Inject：
-	 void Func(NBT_Node& in, [Cap&... caps,] NBT_Type::Int mcVer)
+	 void Func(In& in, [Cap&... caps,] NBT_Type::Int mcVer)
 
-   - 无 out；通过修改 in 或 Cap 产生效果。
+   - In：NBT_Node 或具体 NBT 类型。具体类型时自动检查节点类型；不匹配视为未处理键，
+     把原值按原 key 写入 Inject 目标（At 重定向后的 Compound）后返回。
+   - 无 out；通过修改 in 或 Cap 产生效果。返回类型固定 void。
+   - 需要自定义“不匹配时”的行为（例如转默认值、丢弃），使用 NBT_Node 作为 In 自行处理。
+   - 函数内部的失败/部分回退仍由函数自己负责；需要框架处理内部失败时使用 RenameTransfer，
+     或保持 raw NBT_Node。
 
 (3) Legacy：
 	 void Func(const NBT_Type::String& key, NBT_Node& val, NBT_Type::Compound& out, NBT_Type::Int mcVer)

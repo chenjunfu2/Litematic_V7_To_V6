@@ -383,7 +383,7 @@ void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT
 				for (auto &v7It : v7Val)
 				{
 					NBT_Node v6Tmp{};
-					ProcessEntityModifiers(v7It, v6Tmp, strEntityId, iV7McDataVersion);
+					CallProcessOrMove<ProcessEntityModifiers>(v7It, v6Tmp, strEntityId, iV7McDataVersion);
 					listV6Modifiers.AddBack(std::move(v6Tmp));
 				}
 
@@ -448,17 +448,21 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		pEntityId = &cpdV6EntityData.Put(MU8STR("id"), std::move(*tmp)).first->second.GetString();//更新指针
 		cpdV7EntityData.Remove(MU8STR("id"));//务必删除，防止重复使用
 	}
-	else
+	
+	//用于绑定ctx的id，必须有东西，为空替换为static
+	NBT_Type::String *pCtxEntityId = pEntityId;
+	if(pCtxEntityId == NULL)
 	{
 		static NBT_Type::String strEmpty{};//绑定到空，static仅构造一次，减少重复开销
-		pEntityId = &strEmpty;
+		pCtxEntityId = &strEmpty;
 	}
 
-	EntityCtx ctx{ *pEntityId };//绑定到const &
+	//先映射
+	EntityCtx ctx{ *pCtxEntityId };//绑定到const &
 	mapProcess.DoMapping(cpdV7EntityData, cpdV6EntityData, ctx, iV7McDataVersion);
 
 	//最后处理id映射
-	if (!pEntityId->empty())
+	if (pEntityId != NULL)//注意这里拿原始id引用，而非绑定
 	{
 		ProcessIdMappings(*pEntityId, cpdV6EntityData, iV7McDataVersion);
 	}
