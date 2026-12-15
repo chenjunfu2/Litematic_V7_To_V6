@@ -494,7 +494,7 @@ struct ProcessTraits<R(*)(In &tagIn, Args...)>//普通函数指针
 	using RetType = R;
 	using ArgList = TL::PopBack<TypeList<Args...>>;//去除末尾Int
 	static constexpr NBT_TAG tag = TypeToTagSafe_V<In>;
-	static constexpr bool IsLegacy = std::is_void_v<R>;
+	static constexpr bool IsSuccessOnly = std::is_void_v<R>;
 
 	static constexpr bool IsNoexcept = false;
 	static constexpr bool IsLambda = false;
@@ -812,7 +812,7 @@ protected:
 
 		auto CallFunc = [&](auto &in) -> ProcessResult
 		{
-			if constexpr (PT::IsLegacy)
+			if constexpr (PT::IsSuccessOnly)
 			{
 				(void)std::invoke(Func, in, front..., Capacity::Value(site)..., iMcVer);
 				return ToResult(true);
@@ -955,7 +955,7 @@ public:
 		IsDest<typename At::DestType, Site> &&
 		NoParentAlias<typename At::DestType, Capacity...> &&
 		ArgsCapsMatch<InjectCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site> &&
-		ProcessTraits<FuncType_T<Func>>::IsLegacy && ProcessTraits<FuncType_T<Func>>::tag == NBT_TAG::ENUM_END
+		ProcessTraits<FuncType_T<Func>>::IsSuccessOnly && ProcessTraits<FuncType_T<Func>>::tag == NBT_TAG::ENUM_END
 	)
 	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void Func(NBT_Type_Any V7Val, CapStorage..., NBT_Int McVer)
 	{
@@ -1095,7 +1095,7 @@ ProcessResult CallProcess(InType &tIn, Args &&...args)
 	auto CallFunc =//辅助调用，处理void情况为true
 	[&](auto &in) -> ProcessResult
 	{
-		if constexpr (PT::IsLegacy)
+		if constexpr (PT::IsSuccessOnly)
 		{
 			(void)std::invoke(Func, in, std::forward<Args>(args)...);
 			return ToResult(true);
@@ -1139,11 +1139,18 @@ requires
 )
 void CallProcessOrMove(InType &tIn, NBT_Node &nodeOut, Args &&...args)
 {
-	if (CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...) == ProcessResult::Fail)
+	if constexpr (ProcessTraits<FuncType_T<Func>>::IsSuccessOnly)
 	{
-		nodeOut = std::move(tIn);
+		(void)CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...);
 	}
-
+	else
+	{
+		if (CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...) == ProcessResult::Fail)
+		{
+			nodeOut = std::move(tIn);
+		}
+	}
+	
 	return;
 }
 
@@ -1202,9 +1209,17 @@ requires
 		};
 	}
 )
-ProcessResult TransferTo(ToFunc &&funcTo, InType &tIn, Args &&...args)
+void TransferToOrDrop(ToFunc &&funcTo, InType &tIn, Args &&...args)
 {
-	return TransferTo<Func>(std::forward<ToFunc>(funcTo), Impl::NoFail{}, tIn, std::forward<Args>(args)...);
+	NBT_Node nodeOut;
+	if (CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...) == ProcessResult::Done)
+	{
+		(void)std::invoke(std::forward<ToFunc>(funcTo), nodeOut);
+	}
+	else
+	{
+		//Drop
+	}
 }
 
 /*
@@ -1262,11 +1277,17 @@ Rules 用户函数形式
    - 调用方不关心返回值。
    - 伪装旧语义：调用 Func 若失败，则把原 in move 到 out，否则保留写入结果。
 
-  TransferTo<Func, >(to, [Fallback,] in, args...) -> ProcessResult
+  TransferTo<Func, >(to, fallback, in, args...) -> ProcessResult
    - Func：形式 (1)。内部创建临时 out 并经 CallProcess 调用，args 不含 out。
    - to：仅在 Done 时以临时 out 调用，决定结果放在哪里（Put、赋值、Merge 等）。
    - Fallback：仅在非 Done 时调用，传入返回值决定如何回退。
-   - Fail / Drop：丢弃临时 out，不调用 to。
+   - Fail / Drop：丢弃临时 out，调用fallback。
    - 用于在函数中间嵌入可失败的子步骤：子步骤失败不影响前后的写入，
 	 是否整体失败由调用方决定。整体返回 Fail 时仍需遵守回退约定。
+
+   TransferToOrDrop<Func, >(to, in, args...) -> void
+   - Func：形式 (1)。内部创建临时 out 并经 CallProcess 调用，args 不含 out。
+   - to：仅在 Done 时以临时 out 调用，决定结果放在哪里（Put、赋值、Merge 等）。
+   - Fail / Drop：丢弃临时 out。
+   - 用于在函数中间嵌入的失败直接忽略的子步骤。
  */

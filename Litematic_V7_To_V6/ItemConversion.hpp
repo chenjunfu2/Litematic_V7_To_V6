@@ -110,7 +110,7 @@ void ProcessFireworks(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const N
 
 		for (auto &itV7Entry : listV7)
 		{
-			(void)TransferTo<ProcessFireworkExplosion>(
+			(void)TransferToOrDrop<ProcessFireworkExplosion>(
 				[&listV6](NBT_Node &nodeV6Explosion)
 				{
 					listV6.AddBack(std::move(nodeV6Explosion));
@@ -207,7 +207,7 @@ void ProcessLodestoneTracker(NBT_Node &nodeV7TagVal, const NBT_Type::String &str
 
 		if (auto *pPos = pTarget->HasIntArray(MU8STR("pos")); pPos != NULL)
 		{
-			(void)TransferTo<ProcessBlockPos>(
+			(void)TransferToOrDrop<ProcessBlockPos>(
 				[&cpdV6TagData](NBT_Node &nodeV6Pos)
 				{
 					cpdV6TagData.Put(MU8STR("LodestonePos"), std::move(nodeV6Pos));
@@ -1129,7 +1129,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, const NBT_Type::String &
 
 
 		{ MU8STR("minecraft:block_entity_data"),		R::Inject<Into<WBlockEntity>, ProcessBlockEntityData, RV7Key, WV6Parent> },
-		{ MU8STR("minecraft:container_loot"),			R::Inject<Into<WBlockEntity>, ProcessLootTable, WV6Parent, RV7Key, RItemId> },
+		{ MU8STR("minecraft:container_loot"),			R::Inject<Into<WBlockEntity>, ProcessLootTable, RV7Key, WV6Parent, RItemId> },
 
 		{ MU8STR("minecraft:charged_projectiles"),		R::Sequence<
 			[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, CompCtx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
