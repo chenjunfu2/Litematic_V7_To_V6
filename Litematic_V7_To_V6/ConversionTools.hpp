@@ -109,13 +109,12 @@ requires
 	IsNoneValue<DV> ||
 	std::is_constructible_v<TagToTypeSafe_T<tagType>, DV>//如果NoneValue，那么前面短路，否则tagType是END，那么测试NBT_NODE，否则按类型要求测试
 )
-bool TryRenameMove(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, DV &&defaultVal = NoneValue{})
+NBT_Node *TryRenameMove(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, DV &&defaultVal = NoneValue{})
 {
 	if (NBT_Node *pSources = cpdSource.Has(std::forward<SS>(strSource));
 		pSources != NULL && (tagType == NBT_TAG::ENUM_END || pSources->GetTag() == tagType))
 	{
-		cpdTarget.Put(std::forward<ST>(strTarget), std::move(*pSources));//always no cast, is same type, move nbt_node pack
-		return true;
+		return &cpdTarget.Put(std::forward<ST>(strTarget), std::move(*pSources)).first->second;//always no cast, is same type, move nbt_node pack
 	}
 	else
 	{
@@ -124,18 +123,16 @@ bool TryRenameMove(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Comp
 			using Type_T = TagToTypeSafe_T<tagType>;//NBT_TAG::ENUM_END -> NBT_NODE
 			if constexpr (std::same_as<Bare_T<DV>, Type_T>)
 			{
-				cpdTarget.Put(std::forward<ST>(strTarget), std::forward<DV>(defaultVal));//no cast
+				return &cpdTarget.Put(std::forward<ST>(strTarget), std::forward<DV>(defaultVal)).first->second;//no cast
 			}
 			else//requires DV constructible to Target_T
 			{
-				cpdTarget.Put(std::forward<ST>(strTarget), (Type_T)std::forward<DV>(defaultVal));//cast
+				return &cpdTarget.Put(std::forward<ST>(strTarget), (Type_T)std::forward<DV>(defaultVal)).first->second;//cast
 			}
-			
-			return true;
 		}
 		else
 		{
-			return false;
+			return nullptr;
 		}
 	}
 }
@@ -152,7 +149,7 @@ requires
 		std::is_constructible_v<NBT_Type::TagToType_T<tagTargetType>, DV>
 	)
 )
-bool TryRenameCast(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, DV &&defaultVal = NoneValue{})
+NBT_Node *TryRenameCast(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, DV &&defaultVal = NoneValue{})
 {
 	using Source_T = NBT_Type::TagToType_T<tagSourceType>;
 	using Target_T = NBT_Type::TagToType_T<tagTargetType>;
@@ -160,8 +157,7 @@ bool TryRenameCast(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Comp
 	if (NBT_Node *pSources = cpdSource.Has(std::forward<SS>(strSource));
 		pSources != NULL && pSources->GetTag() == tagSourceType)
 	{
-		cpdTarget.Put(std::forward<ST>(strTarget), (Target_T)std::move(pSources->Get<Source_T>()));//always cast
-		return true;
+		return &cpdTarget.Put(std::forward<ST>(strTarget), (Target_T)std::move(pSources->Get<Source_T>())).first->second;//always cast
 	}
 	else
 	{
@@ -169,17 +165,16 @@ bool TryRenameCast(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Comp
 		{
 			if constexpr (std::same_as<Bare_T<DV>, Target_T>)
 			{
-				cpdTarget.Put(std::forward<ST>(strTarget), std::forward<DV>(defaultVal));//no cast
+				return &cpdTarget.Put(std::forward<ST>(strTarget), std::forward<DV>(defaultVal)).first->second;//no cast
 			}
 			else//requires DV constructible to Target_T
 			{
-				cpdTarget.Put(std::forward<ST>(strTarget), (Target_T)std::forward<DV>(defaultVal));//cast
+				return &cpdTarget.Put(std::forward<ST>(strTarget), (Target_T)std::forward<DV>(defaultVal)).first->second;//cast
 			}
-			return true;
 		}
 		else
 		{
-			return false;
+			return nullptr;
 		}	
 	}
 }
@@ -196,7 +191,7 @@ requires
 		std::same_as<std::invoke_result_t<F, NBT_Type::TagToType_T<tagType> &, NBT_Node &>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
 	)
 )// use: [](NBT_Node/NBT_Type::xxx &v7Val, NBT_Node &v6Val) -> bool {};
-bool TryRenameTransfer(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, F &&funcTransfer)
+NBT_Node *TryRenameTransfer(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, F &&funcTransfer)
 {
 	if (NBT_Node *pSources = cpdSource.Has(std::forward<SS>(strSource)); pSources != NULL)
 	{
@@ -205,7 +200,7 @@ bool TryRenameTransfer(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::
 		{
 			if (!std::invoke(std::forward<F>(funcTransfer), *pSources, tmpTarget))
 			{
-				return false;
+				return nullptr;
 			}
 		}
 		else//constexpr
@@ -214,16 +209,15 @@ bool TryRenameTransfer(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::
 			if (pSources->GetTag() != tagType ||//短路求值保护Get<Type_T>()
 				!std::invoke(std::forward<F>(funcTransfer), pSources->Get<Type_T>(), tmpTarget))
 			{
-				return false;
+				return nullptr;
 			}
 		}
 
-		cpdTarget.Put(std::forward<ST>(strTarget), std::move(tmpTarget));
-		return true;
+		return &cpdTarget.Put(std::forward<ST>(strTarget), std::move(tmpTarget)).first->second;
 	}
 	else
 	{
-		return false;
+		return nullptr;
 	}
 }
 
