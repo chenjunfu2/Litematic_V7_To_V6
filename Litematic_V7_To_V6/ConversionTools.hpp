@@ -11,6 +11,7 @@
 #include <charconv>
 #include <system_error>
 #include <array>
+#include <bit>
 #include <stddef.h>
 
 #include <nbt_cpp/NBT_Node.hpp>
@@ -413,13 +414,6 @@ public:
 	}
 };
 
-enum class [[nodiscard]] ProcessResult : uint8_t
-{
-	Fail,//失败：回退（根据 Fallback 策略）
-	Done,//成功：插入结果
-	Drop,//成功但丢弃：忽略结果
-};
-
 namespace Impl
 {
 template <typename T>
@@ -430,8 +424,51 @@ template <IsStorageSlotType... Ts>
 requires(TL::IsUniqueTypes<TypeList<Ts...>>)
 struct ValidMappingContextImpl<MappingContext<Ts...>> : public std::true_type
 {};
+};
+
+template <typename T>
+concept ValidMappingContext = Impl::ValidMappingContextImpl<T>::value;
+
+enum class [[nodiscard]] ProcessResult : uint8_t
+{
+	Fail,//失败：回退（根据 Fallback 策略）
+	Done,//成功：插入结果
+	Drop,//成功但丢弃：忽略结果
+};
 
 
+class ProcessTag
+{
+	template<ValidMappingContext Context>
+	friend class Rules;
+	friend class Invoker;
+
+private:
+	//私有构造，仅允许友元
+	ProcessTag(void) = default;
+	ProcessTag(const ProcessTag &)
+	{}//非平凡拷贝构造，防止std::bit_cast，不影响尾递归
+	ProcessTag(ProcessTag &&) = default;
+	ProcessTag &operator=(const ProcessTag &) = default;
+	ProcessTag &operator=(ProcessTag &&) = default;
+
+public:
+	~ProcessTag(void) = default;//平凡析构不影响尾递归，公开允许外部析构
+};
+
+namespace Impl
+{
+template<class T>
+concept BitCastable = requires(T t)
+{
+	std::bit_cast<T>(t);
+};
+
+static_assert(!BitCastable<ProcessTag>);
+}
+
+namespace Impl
+{
 template<typename F>
 struct ProcessTraits;
 
@@ -486,13 +523,17 @@ requires
 (
 	(std::is_void_v<R> || std::same_as<R, bool> || std::same_as<R, ProcessResult>) &&
 	(std::same_as<In, NBT_Node> || NBT_Type::IsValidType_V<In>) &&
-	(sizeof...(Args) > 0 && std::same_as<Bare_T<TL::Back<TypeList<Args...>>>, NBT_Type::Int>)//至少有一个，也就是末尾Int
+	(
+		sizeof...(Args) >= 2 &&
+		std::same_as<TL::Back<TypeList<Args...>>, ProcessTag> &&//最后必须是ProcessTag，不可引用
+		std::same_as<std::remove_const_t<TL::Back<TL::PopBack<TypeList<Args...>>>>, NBT_Type::Int>//前一个是Int，不可引用
+	)//至少有2个，末尾必须是NBT_Type::Int, ProcessTag
 )
 struct ProcessTraits<R(*)(In &tagIn, Args...)>//普通函数指针
 {
 	using InType = In;//Always Bare Type
 	using RetType = R;
-	using ArgList = TL::PopBack<TypeList<Args...>>;//去除末尾Int
+	using ArgList = TL::PopBack<TL::PopBack<TypeList<Args...>>>;//去除末尾Int与ProcessTag
 	static constexpr NBT_TAG tag = TypeToTagSafe_V<In>;
 	static constexpr bool IsSuccessOnly = std::is_void_v<R>;
 
@@ -507,8 +548,72 @@ struct ProcessTraits<R(*)(In &tagIn, Args...)>//普通函数指针
 template <typename T>
 using ProcessTraits = Impl::ProcessTraits<T>;
 
-template <typename T>
-concept ValidMappingContext = Impl::ValidMappingContextImpl<T>::value;
+template<typename F>
+concept ProcessFunc = requires { typename ProcessTraits<F>::InType; };
+
+namespace TestImpl
+{
+void TestFuncFail0(NBT_Node &, NBT_Type::Int)
+{}
+
+void TestFuncFail1(NBT_Node &, NBT_Type::Int, ProcessTag &)
+{}
+
+void TestFuncFail2(NBT_Node &, NBT_Type::Int, ProcessTag &&)
+{}
+
+void TestFuncFail3(NBT_Node &, NBT_Type::Int, const ProcessTag &)
+{}
+
+int TestFuncFail4(NBT_Node &, NBT_Type::Int, ProcessTag)
+{
+	return {};
+}
+
+void TestFuncFail5(NBT_Node, NBT_Type::Int, ProcessTag)
+{}
+
+void TestFuncFail6(NBT_Node &, ProcessTag)
+{}
+
+void TestFuncFail7(const NBT_Node &, ProcessTag)
+{}
+
+void TestFuncFail8(const NBT_Node &, NBT_Type::Int &, ProcessTag)
+{}
+
+static_assert(!ProcessFunc<FuncType_T<TestFuncFail0>>);
+static_assert(!ProcessFunc<FuncType_T<TestFuncFail1>>);
+static_assert(!ProcessFunc<FuncType_T<TestFuncFail2>>);
+static_assert(!ProcessFunc<FuncType_T<TestFuncFail3>>);
+static_assert(!ProcessFunc<FuncType_T<TestFuncFail4>>);
+static_assert(!ProcessFunc<FuncType_T<TestFuncFail5>>);
+static_assert(!ProcessFunc<FuncType_T<TestFuncFail6>>);
+static_assert(!ProcessFunc<FuncType_T<TestFuncFail7>>);
+static_assert(!ProcessFunc<FuncType_T<TestFuncFail8>>);
+
+void TestFuncSucc0(NBT_Node &, NBT_Type::Int, ProcessTag)
+{}
+
+void TestFuncSucc1(NBT_Node &, NBT_Type::Int, const ProcessTag)
+{}
+
+bool TestFuncSucc2(NBT_Type::Compound &, const NBT_Type::Int, ProcessTag)
+{
+	return true;
+}
+
+ProcessResult TestFuncSucc3(NBT_Type::Compound &, NBT_Type::Int, ProcessTag)
+{
+	return ProcessResult::Done;
+}
+
+static_assert(ProcessFunc<FuncType_T<TestFuncSucc0>>);
+static_assert(ProcessFunc<FuncType_T<TestFuncSucc1>>);
+static_assert(ProcessFunc<FuncType_T<TestFuncSucc2>>);
+static_assert(ProcessFunc<FuncType_T<TestFuncSucc3>>);
+}
+
 
 template<typename T>
 concept IsLvalueRef = std::is_lvalue_reference_v<T>;
@@ -556,8 +661,7 @@ using RWRetType = decltype(T::Value(std::declval<S &>()));
 template<typename T, typename S>
 concept IsConstRet = std::is_const_v<std::remove_reference_t<RWRetType<T, S>>>;
 
-template<typename F>
-concept ProcessFunc = requires { typename ProcessTraits<F>::InType; };
+
 
 namespace Impl
 {
@@ -814,12 +918,12 @@ protected:
 		{
 			if constexpr (PT::IsSuccessOnly)
 			{
-				(void)std::invoke(Func, in, front..., Capacity::Value(site)..., iMcVer);
+				(void)Func(in, front..., Capacity::Value(site)..., iMcVer, ProcessTag{});
 				return ToResult(true);
 			}
 			else
 			{
-				return ToResult(std::invoke(Func, in, front..., Capacity::Value(site)..., iMcVer));
+				return ToResult(Func(in, front..., Capacity::Value(site)..., iMcVer, ProcessTag{}));
 			}
 		};
 
@@ -839,7 +943,7 @@ protected:
 	}
 
 	template<NBT_TAG tagFrom, NBT_TAG tagTo>
-	static bool CastFunc(NBT_Type::TagToType_T<tagFrom> &in, NBT_Node &out, const NBT_Type::Int iMcVer)
+	static bool CastFunc(NBT_Type::TagToType_T<tagFrom> &in, NBT_Node &out, const NBT_Type::Int iMcVer, ProcessTag)
 	{
 		out.Set<NBT_Type::TagToType_T<tagTo>>(std::move(in));
 		return true;
@@ -1095,7 +1199,11 @@ public:
 	requires
 	(
 		(NBT_Type::IsValidType_V<InType> || std::same_as<NBT_Node, InType>) &&
-		std::is_invocable_v<FuncType_T<Func>, typename ProcessTraits<FuncType_T<Func>>::InType &, Args &&...>//检测Args是否能调用，In使用原始类型跳过，内部分流
+		//std::is_invocable_v<FuncType_T<Func>, typename ProcessTraits<FuncType_T<Func>>::InType &, Args &&..., ProcessTag>//检测Args是否能调用，In使用原始类型跳过，内部分流
+		requires(typename ProcessTraits<FuncType_T<Func>>::InType &funcIn, Args &&...args)
+		{
+			Func(funcIn, std::forward<Args>(args)..., ProcessTag{});
+		}
 	)
 	static ProcessResult Process(InType &tIn, Args &&...args)
 	{
@@ -1107,12 +1215,12 @@ public:
 		{
 			if constexpr (PT::IsSuccessOnly)
 			{
-				(void)std::invoke(Func, in, std::forward<Args>(args)...);
+				(void)Func(in, std::forward<Args>(args)..., ProcessTag{});
 				return ToResult(true);
 			}
 			else
 			{
-				return ToResult(std::invoke(Func, in, std::forward<Args>(args)...));
+				return ToResult(Func(in, std::forward<Args>(args)..., ProcessTag{}));
 			}
 		};
 	
@@ -1132,7 +1240,7 @@ public:
 		}
 		else//什么鬼
 		{
-			static_assert(false, "Invoker::Process InType requires same as Func InType or NBT_Node");	
+			static_assert(false, "Invoker::Process InType requires same as Func InType or NBT_Node");
 		}
 	}
 	
@@ -1161,11 +1269,16 @@ public:
 	requires
 	(
 		ProcessTraits<FuncType_T<Func>>::IsSuccessOnly &&//限制总是成功
-		std::is_invocable_v<FuncType_T<Func>, NBT_Node &, Args &&...>//首参数必须是node可调用
+		std::same_as<typename ProcessTraits<FuncType_T<Func>>::InType, NBT_Node> &&
+		//std::is_invocable_v<FuncType_T<Func>, NBT_Node &, Args &&..., ProcessTag>//首参数必须是node可调用
+		requires(NBT_Node &nodeIn, Args &&...args)
+		{
+			Func(nodeIn, std::forward<Args>(args)..., ProcessTag{});
+		}
 	)
 	static void ProcessSuccOnly(NBT_Node &nodeIn, Args &&...args)
 	{
-		(void)std::invoke(Func, nodeIn, std::forward<Args>(args)...);
+		(void)Func(nodeIn, std::forward<Args>(args)..., ProcessTag{});
 	}
 	
 	
