@@ -150,7 +150,7 @@ bool ProcessHoverEvent(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const 
 			case NBT_TAG::Compound://递归到文本组件主根（嵌套）
 			case NBT_TAG::List://列表
 				{
-					CallProcessOrMove<ProcessTextComponentConversion>(*pValue, nodeV6Contents, iV7McDataVersion);
+					Invoker::ProcessOrMove<ProcessTextComponentConversion>(*pValue, nodeV6Contents, iV7McDataVersion);
 				}
 				break;
 			default://必须有，否则失败
@@ -259,7 +259,7 @@ bool ProcessHoverEvent(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const 
 				case NBT_TAG::List:
 					{
 						NBT_Node nodeV6TextComponent{};
-						CallProcessOrMove<ProcessTextComponentConversion>(*pName, nodeV6TextComponent, iV7McDataVersion);
+						Invoker::ProcessOrMove<ProcessTextComponentConversion>(*pName, nodeV6TextComponent, iV7McDataVersion);
 						cpdV6Contents.Put(MU8STR("name"), std::move(nodeV6TextComponent));
 					}
 					break;
@@ -321,7 +321,7 @@ void ProcessTextComponentConversion(NBT_Node &nodeTextComponent, NBT_Node &nodeT
 			listTextConversion.Reserve(listTextComponent.Size());
 			for (auto &itText : listTextComponent)
 			{
-				CallProcessSuccessOnly<ProcessTextComponentConversion>(itText, listTextConversion.AddBack(NBT_Node{}), iV7McDataVersion);//插入并转换
+				Invoker::ProcessSuccOnly<ProcessTextComponentConversion>(itText, listTextConversion.AddBack(NBT_Node{}), iV7McDataVersion);//插入并转换
 			}
 		}
 		break;
@@ -355,7 +355,7 @@ bool IsBoolKey(const NBT_Type::String &key)
 bool ProcessTextComponent(NBT_Node &nodeTextComponent, NBT_Type::String &strRawJsonText, const NBT_Type::Int iV7McDataVersion)
 {
 	NBT_Node nodeTextConversion{};
-	CallProcessOrMove<ProcessTextComponentConversion>(nodeTextComponent, nodeTextConversion, iV7McDataVersion);//进行全部的映射转换
+	Invoker::ProcessOrMove<ProcessTextComponentConversion>(nodeTextComponent, nodeTextConversion, iV7McDataVersion);//进行全部的映射转换
 
 	switch (nodeTextConversion.GetTag())
 	{

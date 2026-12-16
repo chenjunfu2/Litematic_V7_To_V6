@@ -60,7 +60,7 @@ void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NB
 
 	for (auto &itV7Entry : listV7)
 	{
-		(void)CallTransfer<ProcessSingleItem>(
+		(void)Invoker::Transfer<ProcessSingleItem>(
 			[&listV6](NBT_Node &nodeV6Entry)
 			{
 				listV6.AddBack(std::move(nodeV6Entry));
@@ -103,7 +103,7 @@ void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV
 
 	auto ConvertSlot = [&iV7McDataVersion](NBT_Node &nodeV7Val, NBT_Node &nodeV6Val)
 	{
-		CallProcessOrMove<ProcessSingleItem>(nodeV7Val, nodeV6Val, iV7McDataVersion);
+		Invoker::ProcessOrMove<ProcessSingleItem>(nodeV7Val, nodeV6Val, iV7McDataVersion);
 	};
 
 	for (auto &[strV7Key, nodeV7Val] : cpdV7Tag)
@@ -383,7 +383,7 @@ void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT
 				for (auto &v7It : v7Val)
 				{
 					NBT_Node v6Tmp{};
-					CallProcessOrMove<ProcessEntityModifiers>(v7It, v6Tmp, strEntityId, iV7McDataVersion);
+					Invoker::ProcessOrMove<ProcessEntityModifiers>(v7It, v6Tmp, strEntityId, iV7McDataVersion);
 					listV6Modifiers.AddBack(std::move(v6Tmp));
 				}
 

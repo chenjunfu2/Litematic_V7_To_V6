@@ -1085,158 +1085,150 @@ class TagMapping : public Impl::TagMappingImpl<std::unordered_map<NBT_Type::Stri
 	using Base::Base;//继承基类构造
 };
 
-template<ProcessFunc auto Func, IsBare InType, typename... Args>
-requires
-(
-	(NBT_Type::IsValidType_V<InType> || std::same_as<NBT_Node, InType>) &&
-	std::is_invocable_v<FuncType_T<Func>, typename ProcessTraits<FuncType_T<Func>>::InType &, Args &&...>//检测Args是否能调用，In使用原始类型跳过，内部分流
-)
-ProcessResult CallProcess(InType &tIn, Args &&...args)
+class Invoker
 {
-	using PT = ProcessTraits<FuncType_T<Func>>;
-	using FuncIn = typename PT::InType;
+	Invoker(void) = delete;
+	~Invoker(void) = delete;
 
-	auto CallFunc =//辅助调用，处理void情况为true
-	[&](auto &in) -> ProcessResult
+public:
+	template<ProcessFunc auto Func, IsBare InType, typename... Args>
+	requires
+	(
+		(NBT_Type::IsValidType_V<InType> || std::same_as<NBT_Node, InType>) &&
+		std::is_invocable_v<FuncType_T<Func>, typename ProcessTraits<FuncType_T<Func>>::InType &, Args &&...>//检测Args是否能调用，In使用原始类型跳过，内部分流
+	)
+	static ProcessResult Process(InType &tIn, Args &&...args)
 	{
-		if constexpr (PT::IsSuccessOnly)
+		using PT = ProcessTraits<FuncType_T<Func>>;
+		using FuncIn = typename PT::InType;
+	
+		auto CallFunc =//辅助调用，处理void情况为true
+		[&](auto &in) -> ProcessResult
 		{
-			(void)std::invoke(Func, in, std::forward<Args>(args)...);
-			return ToResult(true);
+			if constexpr (PT::IsSuccessOnly)
+			{
+				(void)std::invoke(Func, in, std::forward<Args>(args)...);
+				return ToResult(true);
+			}
+			else
+			{
+				return ToResult(std::invoke(Func, in, std::forward<Args>(args)...));
+			}
+		};
+	
+		if constexpr (std::same_as<InType, FuncIn>)//类型等同，透传
+		{
+			return CallFunc(tIn);
 		}
-		else
+		else if constexpr (std::same_as<InType, NBT_Node>)//类型不同但是是节点，尝试转换
 		{
-			return ToResult(std::invoke(Func, in, std::forward<Args>(args)...));
+			auto *pIn = tIn.template GetIf<FuncIn>();
+			if (pIn == NULL)
+			{
+				return ToResult(false);
+			}
+	
+			return CallFunc(*pIn);
 		}
-	};
-
-	if constexpr (std::same_as<InType, FuncIn>)//类型等同，透传
-	{
-		return CallFunc(tIn);
-	}
-	else if constexpr (std::same_as<InType, NBT_Node>)//类型不同但是是节点，尝试转换
-	{
-		auto *pIn = tIn.template GetIf<FuncIn>();
-		if (pIn == NULL)
+		else//什么鬼
 		{
-			return ToResult(false);
-		}
-
-		return CallFunc(*pIn);
-	}
-	else//什么鬼
-	{
-		static_assert(false, "CallProcess InType requires same as Func InType or NBT_Node");	
-	}
-}
-
-template<TransferFunc auto Func, IsBare InType, typename... Args>
-requires
-(
-	!std::same_as<typename ProcessTraits<FuncType_T<Func>>::RetType, ProcessResult> &&//限制不能是ProcessResult，原始函数只能是bool，ProcessResult只有Done和Fail二值
-	requires(InType &tIn, NBT_Node &nodeOut, Args &&...args)
-	{
-		{
-			CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...)
-		} -> std::same_as<ProcessResult>;
-	}
-)
-void CallProcessOrMove(InType &tIn, NBT_Node &nodeOut, Args &&...args)
-{
-	if constexpr (ProcessTraits<FuncType_T<Func>>::IsSuccessOnly)
-	{
-		(void)CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...);
-	}
-	else
-	{
-		if (CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...) == ProcessResult::Fail)
-		{
-			nodeOut = std::move(tIn);
+			static_assert(false, "Invoker::Process InType requires same as Func InType or NBT_Node");	
 		}
 	}
 	
-	return;
-}
-
-template<ProcessFunc auto Func, typename... Args>
-requires
-(
-	ProcessTraits<FuncType_T<Func>>::IsSuccessOnly &&//限制总是成功
-	std::is_invocable_v<FuncType_T<Func>, NBT_Node &, Args &&...>//首参数必须是node可调用
-)
-void CallProcessSuccessOnly(NBT_Node &nodeIn, Args &&...args)
-{
-	(void)std::invoke(Func, nodeIn, std::forward<Args>(args)...);
-}
-
-
-template<TransferFunc auto Func, typename ToFunc, typename FallbackFunc, typename InType, typename... Args>
-requires
-(
-	requires(ToFunc &&funcTo, FallbackFunc &&funcFallback, ProcessResult ret, InType &tIn, NBT_Node &nodeOut, Args &&...args)
-	{
+	template<TransferFunc auto Func, IsBare InType, typename... Args>
+	requires
+	(
+		!std::same_as<typename ProcessTraits<FuncType_T<Func>>::RetType, ProcessResult> &&//限制不能是ProcessResult，原始函数只能是bool，ProcessResult只有Done和Fail二值
+		requires(InType &tIn, NBT_Node &nodeOut, Args &&...args)
 		{
-			CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...)
-		} -> std::same_as<ProcessResult>;
-		{
-			std::invoke(std::forward<ToFunc>(funcTo), nodeOut)
-		};
-		{
-			std::invoke(std::forward<FallbackFunc>(funcFallback), tIn, ret)
-		};
-	}
-)
-ProcessResult CallTransfer(ToFunc &&funcTo, FallbackFunc &&funcFallback, InType &tIn, Args &&...args)
-{
-	NBT_Node nodeOut;
-	auto ret = CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...);
-	if (ret == ProcessResult::Done)
+			{
+				Process<Func>(tIn, nodeOut, std::forward<Args>(args)...)
+			} -> std::same_as<ProcessResult>;
+		}
+	)
+	static void ProcessOrMove(InType &tIn, NBT_Node &nodeOut, Args &&...args)
 	{
-		(void)std::invoke(std::forward<ToFunc>(funcTo), nodeOut);
+		if (Process<Func>(tIn, nodeOut, std::forward<Args>(args)...) == ProcessResult::Fail)//注意哪怕函数是SuccessOnly的，因为Process有转换，也可能导致失败
+		{
+			nodeOut = std::move(tIn);
+		}
+		
+		return;
 	}
-	else
+	
+	template<ProcessFunc auto Func, typename... Args>
+	requires
+	(
+		ProcessTraits<FuncType_T<Func>>::IsSuccessOnly &&//限制总是成功
+		std::is_invocable_v<FuncType_T<Func>, NBT_Node &, Args &&...>//首参数必须是node可调用
+	)
+	static void ProcessSuccOnly(NBT_Node &nodeIn, Args &&...args)
 	{
-		(void)std::invoke(std::forward<FallbackFunc>(funcFallback), tIn, ret);
+		(void)std::invoke(Func, nodeIn, std::forward<Args>(args)...);
+	}
+	
+	
+	template<TransferFunc auto Func, typename ToFunc, typename FallbackFunc, typename InType, typename... Args>
+	requires
+	(
+		requires(ToFunc &&funcTo, FallbackFunc &&funcFallback, ProcessResult ret, InType &tIn, NBT_Node &nodeOut, Args &&...args)
+		{
+			{
+				Process<Func>(tIn, nodeOut, std::forward<Args>(args)...)
+			} -> std::same_as<ProcessResult>;
+			{
+				std::invoke(std::forward<ToFunc>(funcTo), nodeOut)
+			};
+			{
+				std::invoke(std::forward<FallbackFunc>(funcFallback), tIn, ret)
+			};
+		}
+	)
+	static ProcessResult Transfer(ToFunc &&funcTo, FallbackFunc &&funcFallback, InType &tIn, Args &&...args)
+	{
+		NBT_Node nodeOut;
+		auto ret = Process<Func>(tIn, nodeOut, std::forward<Args>(args)...);
+		if (ret == ProcessResult::Done)
+		{
+			(void)std::invoke(std::forward<ToFunc>(funcTo), nodeOut);
+		}
+		else
+		{
+			(void)std::invoke(std::forward<FallbackFunc>(funcFallback), tIn, ret);
+		}
+	
+		return ret;
+	}
+	
+	template<TransferFunc auto Func, typename ToFunc, typename InType, typename... Args>
+	requires
+	(
+		requires(ToFunc &&funcTo, ProcessResult ret, InType &tIn, NBT_Node &nodeOut, Args &&...args)
+		{
+			{
+				Process<Func>(tIn, nodeOut, std::forward<Args>(args)...)
+			} -> std::same_as<ProcessResult>;
+			{
+				std::invoke(std::forward<ToFunc>(funcTo), nodeOut)
+			};
+		}
+	)
+	static void TransferOrDrop(ToFunc &&funcTo, InType &tIn, Args &&...args)
+	{
+		NBT_Node nodeOut;
+		if (Process<Func>(tIn, nodeOut, std::forward<Args>(args)...) == ProcessResult::Done)
+		{
+			(void)std::invoke(std::forward<ToFunc>(funcTo), nodeOut);
+		}
+		else
+		{
+			//Drop
+		}
 	}
 
-	return ret;
-}
 
-namespace Impl
-{
-struct NoFail
-{
-	template<typename T>
-	constexpr void operator()(T &tIn, ProcessResult ret) const noexcept
-	{}
 };
-}//---------------- Impl ----------------//
-
-template<TransferFunc auto Func, typename ToFunc, typename InType, typename... Args>
-requires
-(
-	requires(ToFunc &&funcTo, ProcessResult ret, InType &tIn, NBT_Node &nodeOut, Args &&...args)
-	{
-		{
-			CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...)
-		} -> std::same_as<ProcessResult>;
-		{
-			std::invoke(std::forward<ToFunc>(funcTo), nodeOut)
-		};
-	}
-)
-void CallTransferOrDrop(ToFunc &&funcTo, InType &tIn, Args &&...args)
-{
-	NBT_Node nodeOut;
-	if (CallProcess<Func>(tIn, nodeOut, std::forward<Args>(args)...) == ProcessResult::Done)
-	{
-		(void)std::invoke(std::forward<ToFunc>(funcTo), nodeOut);
-	}
-	else
-	{
-		//Drop
-	}
-}
 
 /*
 Rules 用户函数形式
@@ -1280,31 +1272,31 @@ Rules 用户函数形式
 
 
 直接调用（不经过 Rules 规则，仅用于函数之间互相调用）：
-  CallProcess<Func>(in, args...) -> ProcessResult
+  Invoker::Process<Func>(in, args...) -> ProcessResult
    - Func：形式 (1) 或 (2) 的用户函数。
    - in：NBT_Node，或与 Func 的 In 相同的具体类型；为 NBT_Node 且类型不匹配时返回 Fail。
    - args：按 Func 签名顺序显式传入（out、Cap 的值、mcVer）。
    - 返回：void 视为 Done；bool 转为 Done/Fail；ProcessResult 原样返回。
    - 不代为处理结果：out 写到哪里、失败如何回退，由调用方根据返回值决定。
 
-  CallProcessOrMove<Func>(in, out, args...) -> void
+  Invoker::ProcessOrMove<Func>(in, out, args...) -> void
    - Func：形式 (1)，且只用于 bool/void 返回的函数（不接受带有 Drop 语义）。
-   - in：与 CallProcess 的 in 相同。
+   - in：与 Invoker::Process 的 in 相同。
    - out：NBT_Node 输出。
    - args：按 Func 签名顺序显式传入（Cap 的值、mcVer）。
    - 调用方不关心返回值。
    - 伪装旧语义：调用 Func 若失败，则把原 in move 到 out，否则保留写入结果。
 
-  CallTransfer<Func, >(to, fallback, in, args...) -> ProcessResult
-   - Func：形式 (1)。内部创建临时 out 并经 CallProcess 调用，args 不含 out。
+  Invoker::Transfer<Func, >(to, fallback, in, args...) -> ProcessResult
+   - Func：形式 (1)。内部创建临时 out 并经 Invoker::Process 调用，args 不含 out。
    - to：仅在 Done 时以临时 out 调用，决定结果放在哪里（Put、赋值、Merge 等）。
    - Fallback：仅在非 Done 时调用，传入返回值决定如何回退。
    - Fail / Drop：丢弃临时 out，调用fallback。
    - 用于在函数中间嵌入可失败的子步骤：子步骤失败不影响前后的写入，
 	 是否整体失败由调用方决定。整体返回 Fail 时仍需遵守回退约定。
 
-   CallTransferOrDrop<Func, >(to, in, args...) -> void
-   - Func：形式 (1)。内部创建临时 out 并经 CallProcess 调用，args 不含 out。
+   Invoker::TransferOrDrop<Func, >(to, in, args...) -> void
+   - Func：形式 (1)。内部创建临时 out 并经 Invoker::Process 调用，args 不含 out。
    - to：仅在 Done 时以临时 out 调用，决定结果放在哪里（Put、赋值、Merge 等）。
    - Fail / Drop：丢弃临时 out。
    - 用于在函数中间嵌入的失败直接忽略的子步骤。
@@ -1314,9 +1306,9 @@ Rules 用户函数形式
  // 所有被 R::RenameTransfer / R::Inject 接受的原始 handler，签名末尾 McVer 之后必须
  // 增加 ProcessToken 参数，并由 ProcessTraits 将 McVer 与 ProcessToken 一起从 ArgList 剔除。
  // ProcessToken 构造私有、不可复制/移动，只将 Rules 和 ProcessInvoker 设为友元，且 handler
- // 必须按值接收，保证只有 Rule 与 CallProcess 相关 API 能调用原始 handler，handler 内也不能
+ // 必须按值接收，保证只有 Rule 与 Invoker::Process 相关 API 能调用原始 handler，handler 内也不能
  // 转发令牌（std::invoke / std::is_invocable 会转发令牌而失败，须在友元上下文直接调用并检查）。
- // CallProcess、CallProcessOrMove、CallTransfer、CallTransferOrDrop 及共享调用核心移入
+ // Invoker::Process、Invoker::ProcessOrMove、Invoker::Transfer、Invoker::TransferOrDrop 及共享调用核心移入
  // ProcessInvoker，令牌只在 Rules / ProcessInvoker 内构造；CastFunc、注入 lambda 等所有经
  // ProcessTraits 调用的函数也要同步增加令牌。
  // R::RenameTransfer 等生成的规则函数指针不加令牌，它们本身已是绑定后的合法入口，可直接调用。

@@ -107,7 +107,7 @@ void ProcessFireworks(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const N
 
 		for (auto &itV7Entry : listV7)
 		{
-			(void)CallTransferOrDrop<ProcessFireworkExplosion>(
+			(void)Invoker::TransferOrDrop<ProcessFireworkExplosion>(
 				[&listV6](NBT_Node &nodeV6Explosion)
 				{
 					listV6.AddBack(std::move(nodeV6Explosion));
@@ -204,7 +204,7 @@ void ProcessLodestoneTracker(NBT_Node &nodeV7TagVal, const NBT_Type::String &str
 
 		if (auto *pPos = pTarget->HasIntArray(MU8STR("pos")); pPos != NULL)
 		{
-			(void)CallTransferOrDrop<ProcessBlockPos>(
+			(void)Invoker::TransferOrDrop<ProcessBlockPos>(
 				[&cpdV6TagData](NBT_Node &nodeV6Pos)
 				{
 					cpdV6TagData.Put(MU8STR("LodestonePos"), std::move(nodeV6Pos));
@@ -361,7 +361,7 @@ void ProcessWrittenBookContent(NBT_Node &nodeV7TagVal, const NBT_Type::String &s
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
 	{
 		//低版本使用书与笔处理过程的代理，平台格式，字符串处理
-		CallProcessSuccessOnly<ProcessWritableBookContent>(nodeV7TagVal, strV7TagKey, cpdV6TagData, iV7McDataVersion);
+		Invoker::ProcessSuccOnly<ProcessWritableBookContent>(nodeV7TagVal, strV7TagKey, cpdV6TagData, iV7McDataVersion);
 		return;
 	}
 	
@@ -757,7 +757,7 @@ bool ProcessSingleItemNested(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, con
 		return false;
 	}
 
-	CallProcessOrMove<ProcessSingleItem>(*pV7Item, nodeV6Tag, iV7McDataVersion);
+	Invoker::ProcessOrMove<ProcessSingleItem>(*pV7Item, nodeV6Tag, iV7McDataVersion);
 	return true;
 }
 
@@ -861,7 +861,7 @@ ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag
 	for (auto &it : *pModifiers)
 	{
 		NBT_Node tmpV6Node;
-		CallProcessOrMove<ProcessItemModifiers>(it, tmpV6Node, iV7McDataVersion);
+		Invoker::ProcessOrMove<ProcessItemModifiers>(it, tmpV6Node, iV7McDataVersion);
 		listV6Modifiers.AddBack(std::move(tmpV6Node));
 	}
 
