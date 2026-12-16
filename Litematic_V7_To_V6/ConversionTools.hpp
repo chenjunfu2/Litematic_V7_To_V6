@@ -446,7 +446,7 @@ class ProcessTag
 private:
 	//私有构造，仅允许友元
 
-	//平凡构造
+	//平凡构造，配合平凡析构，不影响尾递归
 	ProcessTag(void) = default;
 	ProcessTag(const ProcessTag &) = default;
 	ProcessTag(ProcessTag &&) = default;
@@ -458,7 +458,7 @@ private:
 	ProcessTag &operator=(ProcessTag &&) = default;//有非平凡拷贝赋值，移动赋值默认即可
 
 public:
-	~ProcessTag(void) = default;//平凡析构不影响尾递归，公开允许外部析构
+	~ProcessTag(void) = default;//平凡析构，公开允许外部析构
 };
 
 namespace Impl
@@ -1419,17 +1419,6 @@ Rules 用户函数形式
    - Fail / Drop：丢弃临时 out。
    - 用于在函数中间嵌入的失败直接忽略的子步骤。
  */
-
- // TODO: 统一入口的调用约束
- // 所有被 R::RenameTransfer / R::Inject 接受的原始 handler，签名末尾 McVer 之后必须
- // 增加 ProcessToken 参数，并由 ProcessTraits 将 McVer 与 ProcessToken 一起从 ArgList 剔除。
- // ProcessToken 构造私有、不可复制/移动，只将 Rules 和 ProcessInvoker 设为友元，且 handler
- // 必须按值接收，保证只有 Rule 与 Invoker::Process 相关 API 能调用原始 handler，handler 内也不能
- // 转发令牌（std::invoke / std::is_invocable 会转发令牌而失败，须在友元上下文直接调用并检查）。
- // Invoker::Process、Invoker::ProcessOrMove、Invoker::Transfer、Invoker::TransferOrDrop 及共享调用核心移入
- // ProcessInvoker，令牌只在 Rules / ProcessInvoker 内构造；CastFunc、注入 lambda 等所有经
- // ProcessTraits 调用的函数也要同步增加令牌。
- // R::RenameTransfer 等生成的规则函数指针不加令牌，它们本身已是绑定后的合法入口，可直接调用。
 
 // TODO: 输出类型兼容与强类型 Fallback
 // 成功路径自动装箱：Out 为 NBT_Node 时 move/assign，否则须为合法 NBT 类型并 Set/构造进
