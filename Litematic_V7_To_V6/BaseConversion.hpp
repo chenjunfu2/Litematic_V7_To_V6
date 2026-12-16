@@ -507,6 +507,7 @@ void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_T
 	return;
 }
 
+//版本回退函数，暂不做类型
 bool ProcessTextComponentTag(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	//1.21.4及以前无需修改（具体问题参考ProcessTextComponentListTag中的说明）
@@ -562,23 +563,20 @@ bool ProcessTextComponentListTag(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const
 	return true;
 }
 
-void ProcessSkullProfile(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessSkullProfile(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	auto &cpdV7 = cpdV7Tag;
-	auto &cpdV6 = nodeV6Tag.SetCompound();
-
 	//UUID
-	if (auto *pId = cpdV7.HasIntArray(MU8STR("id")); pId != NULL)
+	if (auto *pId = cpdV7Tag.HasIntArray(MU8STR("id")); pId != NULL)
 	{
-		cpdV6.PutIntArray(MU8STR("Id"), std::move(*pId));
+		cpdV6Tag.PutIntArray(MU8STR("Id"), std::move(*pId));
 	}
 	//Name
-	if (auto *pName = cpdV7.HasString(MU8STR("name")); pName != NULL)
+	if (auto *pName = cpdV7Tag.HasString(MU8STR("name")); pName != NULL)
 	{
-		cpdV6.PutString(MU8STR("Name"), std::move(*pName));
+		cpdV6Tag.PutString(MU8STR("Name"), std::move(*pName));
 	}
 
-	auto *pProperties = cpdV7.Has(MU8STR("properties"));
+	auto *pProperties = cpdV7Tag.Has(MU8STR("properties"));
 	if (pProperties == NULL)
 	{
 		return;//提前返回（后面几个都是，不丢弃数据fallback，总是保留）
@@ -650,7 +648,7 @@ void ProcessSkullProfile(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, cons
 
 	if (!listTextures.Empty())
 	{
-		cpdV6.PutCompound(MU8STR("Properties"), NBT_Type::Compound{ {MU8STR("textures"), NBT_Node{ std::move(listTextures) }} });
+		cpdV6Tag.PutCompound(MU8STR("Properties"), NBT_Type::Compound{ {MU8STR("textures"), NBT_Node{ std::move(listTextures) }} });
 	}
 
 	return;

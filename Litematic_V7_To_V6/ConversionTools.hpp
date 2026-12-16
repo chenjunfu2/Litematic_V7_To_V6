@@ -1198,7 +1198,7 @@ public:
 		ArgsCapsMatch<InjectCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site> &&
 		!std::same_as<typename ProcessTraits<FuncType_T<Func>>::RetType, ProcessResult>
 	)
-	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void Func(NBT_Type_Any V7Val, CapStorage..., NBT_Int McVer)
+	static void Inject(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void/bool Func(NBT_Type_Any V7Val, CapStorage..., NBT_Int McVer)
 	{
 		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
 		auto &cpdDest = At::DestType::Value(site);
@@ -1437,20 +1437,20 @@ public:
 		return;
 	}
 
-	template<ProcessFunc auto Func, typename... Args>
+	template<ProcessFunc auto Func, IsBare InType, typename... Args>
 	requires
 	(
 		ProcessTraits<FuncType_T<Func>>::IsSuccessOnly &&//限制总是成功
-		std::same_as<typename ProcessTraits<FuncType_T<Func>>::InType, NBT_Node> &&
-		//std::is_invocable_v<FuncType_T<Func>, NBT_Node &, Args &&..., ProcessTag>//首参数必须是node可调用
-		requires(NBT_Node &nodeIn, Args &&...args)
+		std::same_as<typename ProcessTraits<FuncType_T<Func>>::InType, InType> &&//首参数必须是InType引用
+		//std::is_invocable_v<FuncType_T<Func>, InType &, Args &&..., ProcessTag>
+		requires(InType &tIn, Args &&...args)
 		{
-			Func(nodeIn, std::forward<Args>(args)..., ProcessTag{});
+			Func(tIn, std::forward<Args>(args)..., ProcessTag{});
 		}
 	)
-	static void ProcessSuccOnly(NBT_Node &nodeIn, Args &&...args)
+	static void ProcessSuccOnly(InType &tIn, Args &&...args)
 	{
-		(void)Func(nodeIn, std::forward<Args>(args)..., ProcessTag{});
+		(void)Func(tIn, std::forward<Args>(args)..., ProcessTag{});
 	}
 	
 	
@@ -1589,13 +1589,4 @@ Rules 用户函数形式
    - 用于在函数中间嵌入的失败直接忽略的子步骤。
  */
 
-// TODO: 输出类型兼容与强类型 Fallback
-// 成功路径自动装箱：Out 为 NBT_Node 时 move/assign，否则须为合法 NBT 类型并 Set/构造进
-// NBT_Node（NBT_Node 的模板构造/Set 排除自身，因此 Out == NBT_Node 要特判）；装箱与 Fallback 无关。
-// Fallback 由用户显式选择策略模板，默认 Move：Move 要求 In == Out，Cast 要求 In != Out
-// 且可转换；不匹配应编译期报错而非静默回退。Drop 是独立的策略意图，不应受类型关系限制。
-// 输入类型不匹配时没有 In 值，无法执行 In->Out 的 Move/Cast；默认仍需基于原始 NBT_Node
-// 执行 KeepOriginal / KeepRenamed，typed fallback 只作为“已经调用且返回 Fail”的可选路径。
-// 不要因为 In != Out 就自动丢弃原值。若支持自定义 fallback，建议采用带静态 Apply 的策略类型；
-// 若要同时接受 lambda 作为 NTTP，需统一模板参数形态（或用适配器包装），且策略接口必须能拿到
-// In/Out 类型以完成编译期约束。
+//TODO:ProcessTag与ProcessWithOutTag分开，使用不同的函数，约束写好
