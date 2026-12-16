@@ -445,12 +445,17 @@ class ProcessTag
 
 private:
 	//私有构造，仅允许友元
+
+	//平凡构造
 	ProcessTag(void) = default;
-	ProcessTag(const ProcessTag &)
-	{}//非平凡拷贝构造，防止std::bit_cast，不影响尾递归
+	ProcessTag(const ProcessTag &) = default;
 	ProcessTag(ProcessTag &&) = default;
-	ProcessTag &operator=(const ProcessTag &) = default;
-	ProcessTag &operator=(ProcessTag &&) = default;
+
+	ProcessTag &operator=(const ProcessTag &)//非平凡拷贝赋值，防止std::bit_cast，不影响尾递归
+	{
+		return *this;
+	}
+	ProcessTag &operator=(ProcessTag &&) = default;//有非平凡拷贝赋值，移动赋值默认即可
 
 public:
 	~ProcessTag(void) = default;//平凡析构不影响尾递归，公开允许外部析构
@@ -458,13 +463,13 @@ public:
 
 namespace Impl
 {
-template<class T>
-concept BitCastable = requires(T t)
+template<typename S, typename T>
+concept BitCastable = requires(S t)
 {
 	std::bit_cast<T>(t);
 };
 
-static_assert(!BitCastable<ProcessTag>);
+static_assert(!BitCastable<char, ProcessTag> && !std::is_trivially_copyable_v<ProcessTag>);
 }
 
 namespace Impl
