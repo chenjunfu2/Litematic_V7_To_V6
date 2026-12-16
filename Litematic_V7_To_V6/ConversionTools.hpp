@@ -132,7 +132,7 @@ NBT_Node *TryRenameMove(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type:
 		}
 		else
 		{
-			return nullptr;
+			return NULL;
 		}
 	}
 }
@@ -154,70 +154,183 @@ NBT_Node *TryRenameCast(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type:
 	using Source_T = NBT_Type::TagToType_T<tagSourceType>;
 	using Target_T = NBT_Type::TagToType_T<tagTargetType>;
 
-	if (NBT_Node *pSources = cpdSource.Has(std::forward<SS>(strSource));
-		pSources != NULL && pSources->GetTag() == tagSourceType)
+	do
 	{
-		return &cpdTarget.Put(std::forward<ST>(strTarget), (Target_T)std::move(pSources->Get<Source_T>())).first->second;//always cast
+		NBT_Node *pSources = cpdSource.Has(std::forward<SS>(strSource));
+		if (pSources == NULL)//find
+		{
+			break;
+		}
+
+		auto *pGet = pSources->GetIf<Source_T>();
+		if (pGet == NULL)//get and cast
+		{
+			break;
+		}
+
+		return &cpdTarget.Put(std::forward<ST>(strTarget), (Target_T)std::move(*pGet)).first->second;//always cast
+
+	} while (false);
+	
+	//fallback
+	if constexpr (!IsNoneValue<DV>)
+	{
+		if constexpr (std::same_as<Bare_T<DV>, Target_T>)
+		{
+			return &cpdTarget.Put(std::forward<ST>(strTarget), std::forward<DV>(defaultVal)).first->second;//no cast
+		}
+		else//requires DV constructible to Target_T
+		{
+			return &cpdTarget.Put(std::forward<ST>(strTarget), (Target_T)std::forward<DV>(defaultVal)).first->second;//cast
+		}
 	}
 	else
 	{
-		if constexpr (!IsNoneValue<DV>)
-		{
-			if constexpr (std::same_as<Bare_T<DV>, Target_T>)
-			{
-				return &cpdTarget.Put(std::forward<ST>(strTarget), std::forward<DV>(defaultVal)).first->second;//no cast
-			}
-			else//requires DV constructible to Target_T
-			{
-				return &cpdTarget.Put(std::forward<ST>(strTarget), (Target_T)std::forward<DV>(defaultVal)).first->second;//cast
-			}
-		}
-		else
-		{
-			return nullptr;
-		}	
+		return NULL;
 	}
+	
 }
 
-template<NBT_TAG tagType = NBT_TAG::ENUM_END, IsNBTKeyString SS, IsNBTKeyString ST, typename F>
+template<NBT_TAG tagType = NBT_TAG::ENUM_END, typename DV = NoneValue, IsNBTKeyString SS, IsNBTKeyString ST, typename F>
 requires
 (
-	(
+	((
 		tagType == NBT_TAG::ENUM_END &&
 		std::same_as<std::invoke_result_t<F, NBT_Node &, NBT_Node &>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
 	) ||
 	(
 		tagType < NBT_TAG::ENUM_END &&//短路求值保护NBT_Type::TagToType_T<tagType>中的requires，否则硬错误
 		std::same_as<std::invoke_result_t<F, NBT_Type::TagToType_T<tagType> &, NBT_Node &>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
+	)) &&
+	(
+		IsNoneValue<DV> ||
+		std::is_constructible_v<TagToTypeSafe_T<tagType>, DV>
 	)
 )// use: [](NBT_Node/NBT_Type::xxx &v7Val, NBT_Node &v6Val) -> bool {};
-NBT_Node *TryRenameTransfer(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, F &&funcTransfer)
+NBT_Node *TryRenameTransfer(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, F &&funcTransfer, DV &&defaultVal = NoneValue{})
 {
-	if (NBT_Node *pSources = cpdSource.Has(std::forward<SS>(strSource)); pSources != NULL)
+	using Type_T = TagToTypeSafe_T<tagType>;//NBT_TAG::ENUM_END -> NBT_NODE
+	do
 	{
+		NBT_Node *pSources = cpdSource.Has(std::forward<SS>(strSource));
+		if (pSources == NULL)
+		{
+			break;
+		}
+
 		NBT_Node tmpTarget{};
+
 		if constexpr (tagType == NBT_TAG::ENUM_END)//不解包
 		{
 			if (!std::invoke(std::forward<F>(funcTransfer), *pSources, tmpTarget))
 			{
-				return nullptr;
+				return NULL;//函数失败总是硬错误，跳过值
 			}
 		}
 		else//constexpr
 		{
-			using Type_T = NBT_Type::TagToType_T<tagType>;//必不可能为NBT_TAG::ENUM_END
-			if (pSources->GetTag() != tagType ||//短路求值保护Get<Type_T>()
-				!std::invoke(std::forward<F>(funcTransfer), pSources->Get<Type_T>(), tmpTarget))
+			//Type_T这里必不可能为NBT_TAG::ENUM_END
+			//短路求值保护指针
+			auto *pGet = pSources->GetIf<Type_T>();
+			if (pGet == NULL)
 			{
-				return nullptr;
+				break;//错误处理
+			}
+
+			if (!std::invoke(std::forward<F>(funcTransfer), *pGet, tmpTarget))
+			{
+				return NULL;//函数失败总是硬错误，跳过值
 			}
 		}
 
+		//成功插入
 		return &cpdTarget.Put(std::forward<ST>(strTarget), std::move(tmpTarget)).first->second;
+
+	} while (false);
+	
+	//类型错误，软回退
+	if constexpr (!IsNoneValue<DV>)
+	{
+		if constexpr (std::same_as<Bare_T<DV>, Type_T>)
+		{
+			return &cpdTarget.Put(std::forward<ST>(strTarget), std::forward<DV>(defaultVal)).first->second;//no cast
+		}
+		else//requires DV constructible to Target_T
+		{
+			return &cpdTarget.Put(std::forward<ST>(strTarget), (Type_T)std::forward<DV>(defaultVal)).first->second;//cast
+		}
 	}
 	else
 	{
-		return nullptr;
+		return NULL;
+	}
+}
+
+template<NBT_TAG tagType = NBT_TAG::ENUM_END, typename DV = NoneValue, typename F>
+requires
+(
+	((
+		IsNoneValue<DV> &&//函数是形式1则DV必须是NoneValue，因为回退值永无作用
+		tagType == NBT_TAG::ENUM_END &&
+		std::same_as<std::invoke_result_t<F, NBT_Node &, NBT_Node &, size_t>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
+	) ||
+	(
+		!IsNoneValue<DV> &&//形式2则DV必须不是NoneValue，否则默认回退插入空值，直接丢弃
+		tagType < NBT_TAG::ENUM_END &&//短路求值保护NBT_Type::TagToType_T<tagType>中的requires，否则硬错误
+		std::same_as<std::invoke_result_t<F, NBT_Type::TagToType_T<tagType> &, NBT_Node &, size_t>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
+	)) &&
+	(
+		IsNoneValue<DV> ||
+		std::is_constructible_v<TagToTypeSafe_T<tagType>, DV>
+	)
+)// use: [](NBT_Node/NBT_Type::xxx &v7Val, NBT_Node &v6Val, size_t) -> bool {};
+void TryTransferBackListElements(NBT_Type::List &listSource, NBT_Type::List &listTarget, F &&funcTransfer, DV &&defaultVal = NoneValue{})//列表转换后插版本
+{
+	for (size_t i = (size_t)-1; auto &itSource : listSource)//unsigned类型环绕良定义。
+	{
+		++i;//计数
+
+		NBT_Node tmpTarget{};
+		if constexpr (tagType == NBT_TAG::ENUM_END)//不解包
+		{
+			if (!std::invoke(std::forward<F>(funcTransfer), itSource, tmpTarget, i))
+			{
+				continue;//函数失败总是硬错误，跳过值
+			}
+		}
+		else//constexpr
+		{
+			//必不可能为NBT_TAG::ENUM_END
+			using Type_T = NBT_Type::TagToType_T<tagType>;
+			if (auto *pGet = itSource.GetIf<Type_T>(); pGet != NULL)
+			{
+				if (!std::invoke(std::forward<F>(funcTransfer), *pGet, tmpTarget, i))
+				{
+					continue;//函数失败总是硬错误，跳过值
+				}
+			}
+			else
+			{
+				//类型失败，软回退
+				if constexpr (!IsNoneValue<DV>)
+				{
+					//回退插入默认值
+					if constexpr (std::same_as<Bare_T<DV>, Type_T>)
+					{
+						listTarget.AddBack(defaultVal);//no cast
+					}
+					else//requires DV constructible to Target_T
+					{
+						listTarget.AddBack((Type_T)defaultVal);//cast
+					}
+				}
+
+				continue;
+			}
+		}
+
+		//成功插入
+		listTarget.AddBack(std::move(tmpTarget));
 	}
 }
 
