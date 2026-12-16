@@ -31,7 +31,7 @@ consteval NBT_Type::String::View MakePosStr(void)
 
 template<auto PosPerfix>
 requires(IsMU8StringArray<decltype(PosPerfix)>)
-void ProcessBlockPosExternal(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessBlockPosExternal(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (!nodeV7TagVal.IsIntArray())
 	{
@@ -53,7 +53,7 @@ void ProcessBlockPosExternal(NBT_Node &nodeV7TagVal, const NBT_Type::String &str
 }
 
 template<size_t SlotSize>
-void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	auto &listV7 = listV7Tag;
 	auto &listV6 = nodeV6Tag.SetList();
@@ -88,7 +88,7 @@ void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NB
 	return;
 }
 
-void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -159,7 +159,7 @@ void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV
 	return;
 }
 
-void ProcessEntityDropChances(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessEntityDropChances(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -344,7 +344,7 @@ void ProcessEntityModifiers(NBT_Node &V7Tag, NBT_Node &V6Tag, const NBT_Type::St
 	return;
 }
 
-void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion)
+void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	auto &listV7 = listV7Tag;
 	auto &listV6 = nodeV6Tag.SetList();
@@ -383,7 +383,7 @@ void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT
 				for (auto &v7It : v7Val)
 				{
 					NBT_Node v6Tmp{};
-					Invoker::ProcessOrMove<ProcessEntityModifiers>(v7It, v6Tmp, strEntityId, iV7McDataVersion);
+					ProcessEntityModifiers(v7It, v6Tmp, strEntityId, iV7McDataVersion);
 					listV6Modifiers.AddBack(std::move(v6Tmp));
 				}
 

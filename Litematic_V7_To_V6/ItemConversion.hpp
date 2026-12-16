@@ -4,7 +4,7 @@
 #include "ItemMappings.hpp"
 
 
-bool ProcessEnchantments(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, NBT_Type::Int& iHideFlags, const NBT_Type::Int iV7McDataVersion)
+bool ProcessEnchantments(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, NBT_Type::Int& iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	NBT_Type::Compound *pEnchantments = NULL;
 
@@ -48,12 +48,12 @@ bool ProcessEnchantments(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, NBT_
 	return true;
 }
 
-void ProcessEntityTag(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessEntityTag(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	ProcessEntity(cpdV7Tag, nodeV6Tag.SetCompound(), iV7McDataVersion);
 }
 
-void ProcessFireworkExplosion(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessFireworkExplosion(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	auto &cpdV7 = cpdV7Tag;
 	auto &cpdV6 = nodeV6Tag.SetCompound();
@@ -92,7 +92,7 @@ void ProcessFireworkExplosion(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag,
 	return;
 }
 
-void ProcessFireworks(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessFireworks(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	auto &cpdV7 = cpdV7Tag;
 	auto &cpdV6 = nodeV6Tag.SetCompound();
@@ -121,7 +121,7 @@ void ProcessFireworks(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const N
 	return;
 }
 
-void ProcessMapDecorations(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessMapDecorations(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	auto &cpdV7 = cpdV7Tag;
 	auto &listV6 = nodeV6Tag.SetList();
@@ -154,7 +154,7 @@ void ProcessMapDecorations(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, co
 	return;
 }
 
-void ProcessUnbreakable(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion)
+void ProcessUnbreakable(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)// else -> empty compound
 	{
@@ -166,7 +166,7 @@ void ProcessUnbreakable(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, NBT_T
 	nodeV6Tag.SetByte(1);
 }
 
-void ProcessCustomData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessCustomData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -179,7 +179,7 @@ void ProcessCustomData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagK
 	return;
 }
 
-void ProcessLodestoneTracker(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessLodestoneTracker(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -216,7 +216,7 @@ void ProcessLodestoneTracker(NBT_Node &nodeV7TagVal, const NBT_Type::String &str
 	return;
 }
 
-void ProcessPotionContents(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessPotionContents(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -241,7 +241,7 @@ void ProcessPotionContents(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7
 	return;
 }
 
-void ProcessWritableBookContent(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessWritableBookContent(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -306,7 +306,7 @@ void ProcessWritableBookContent(NBT_Node &nodeV7TagVal, const NBT_Type::String &
 	return;
 }
 
-void ProcessWrittenBookContent(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessWrittenBookContent(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -418,7 +418,7 @@ void ProcessWrittenBookContent(NBT_Node &nodeV7TagVal, const NBT_Type::String &s
 	return;
 }
 
-void ProcessDyedColor(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessDyedColor(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	auto *pRGB = cpdV7Tag.Has(MU8STR("rgb"));
 	if (pRGB == NULL)
@@ -470,7 +470,7 @@ void ProcessDyedColor(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const N
 	return;
 }
 
-void ProcessBlockEntityData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessBlockEntityData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -483,14 +483,14 @@ void ProcessBlockEntityData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV
 	return;
 }
 
-void ProcessAxolotlVariant(NBT_Type::String &strV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessAxolotlVariant(NBT_Type::String &strV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	auto iVariant = AxolotlVariantMap(strV7Tag);
 	nodeV6Tag.SetInt(iVariant);
 	return;
 }
 
-void ProcessBucketEntityData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessBucketEntityData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -503,7 +503,7 @@ void ProcessBucketEntityData(NBT_Node &nodeV7TagVal, const NBT_Type::String &str
 	return;
 }
 
-void ProcessTropicalFishData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessTropicalFishData(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (!nodeV7TagVal.IsString())
 	{
@@ -568,7 +568,7 @@ void ProcessItemComponentsAndMappingItemId(NBT_Type::Compound &cpdV7Item, NBT_Ty
 	return;
 }
 
-void ProcessChargedProjectile(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessChargedProjectile(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	auto &listV7 = listV7Tag;
 	auto &listV6 = nodeV6Tag.SetList();
@@ -607,7 +607,7 @@ const NBT_Type::String &ShulkerBoxIdFix(const NBT_Type::String &strItemId)
 	return bShulker ? strShulkerBoxId : strItemId;
 }
 
-void ProcessLootTable(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strItemId, const NBT_Type::Int iV7McDataVersion)
+void ProcessLootTable(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strItemId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (!nodeV7TagVal.IsCompound())
 	{
@@ -631,7 +631,7 @@ void ProcessLootTable(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKe
 	return;
 }
 
-void ProcessItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	auto &listV7 = listV7Tag;
 	auto &listV6 = nodeV6Tag.SetList();
@@ -668,7 +668,7 @@ void ProcessItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type
 	return;
 }
 
-void ProcessItemsNested(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessItemsNested(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	auto &listV7 = listV7Tag;
 	auto &listV6 = nodeV6Tag.SetList();
@@ -718,7 +718,7 @@ void ProcessItemsNested(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NB
 	return;
 }
 
-bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	auto *pId = cpdV7Tag.HasString(MU8STR("id"));
 	if (pId == NULL)
@@ -736,7 +736,7 @@ bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const 
 }
 
 //套了一层item而已，解出来使用ProcessSingleItem处理
-bool ProcessSingleItemNested(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+bool ProcessSingleItemNested(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (listV7Tag.Empty())
 	{
@@ -833,7 +833,7 @@ void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, con
 }
 
 //MU8RAW("AttributeModifiers")
-ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion)
+ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	NBT_Type::List *pModifiers = NULL;
 
@@ -860,8 +860,14 @@ ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag
 	auto &listV6Modifiers = nodeV6Tag.SetList();
 	for (auto &it : *pModifiers)
 	{
+		if (!it.IsCompound())
+		{
+			listV6Modifiers.AddBack(NBT_Node{});
+			continue;
+		}
+
 		NBT_Node tmpV6Node;
-		Invoker::ProcessOrMove<ProcessItemModifiers>(it, tmpV6Node, iV7McDataVersion);
+		ProcessItemModifiers(it.GetCompound(), tmpV6Node, iV7McDataVersion);
 		listV6Modifiers.AddBack(std::move(tmpV6Node));
 	}
 
@@ -985,7 +991,7 @@ NBT_Type::List BlockPredicateComponent2StringList(NBT_Type::Compound &cpdBlockPr
 }
 
 template<bool IsPlace>
-bool ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion)
+bool ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (iV7McDataVersion > MC_1_21_4_MINECRAFT_DATA_VERSION)//1.21.5+
 	{
@@ -1139,21 +1145,21 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 
 
 		{ MU8STR("minecraft:banner_patterns"),			R::Inject<Into<WBlockEntity>,
-			[](NBT_Node &nodeV7TagVal, const R::Runner &run, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+			[](NBT_Node &nodeV7TagVal, const R::Runner &run, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), MU8STR("minecraft:banner"));
 				run.Call<R::RenameTransfer<MU8RAW("Patterns"), ProcessPatterns>>();
 			}, RRunner, WV6Parent>
 		},
 		{ MU8STR("minecraft:bees"),						R::Inject<Into<WBlockEntity>,
-			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), strItemId);
 				run.Call<R::RenameTransfer<MU8RAW("Bees"), ProcessBees>>();
 			}, RRunner, RItemId, WV6Parent>
 		},
 		{ MU8STR("minecraft:container"),				R::Inject<Into<WBlockEntity>,
-			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), ShulkerBoxIdFix(strItemId));
 				if (strItemId.find(MU8STR("decorated_pot")) != strItemId.npos)
@@ -1167,14 +1173,14 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 			}, RRunner, RItemId, WV6Parent>
 		},
 		{ MU8STR("minecraft:lock"),						R::Inject<Into<WBlockEntity>,
-			[](NBT_Node &nodeV7TagVal, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+			[](NBT_Node &nodeV7TagVal, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), strItemId);
 				cpdV6TagData.Put(MU8STR("Lock"), std::move(nodeV7TagVal));
 			}, RItemId, WV6Parent>
 		},
 		{ MU8STR("minecraft:pot_decorations"),			R::Inject<Into<WBlockEntity>,
-			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion) -> void
+			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), strItemId);
 				run.Call<R::RenameMove<MU8RAW("sherds")>>();

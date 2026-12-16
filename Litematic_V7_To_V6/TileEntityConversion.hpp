@@ -114,14 +114,14 @@ void FixTileEntityId(NBT_Type::Compound &cpdTileEntity, const NBT_Type::Int iV7M
 }
 
 //唱片机特殊处理
-void ProcessJukebox(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TileEntityData, const NBT_Type::Int iV7McDataVersion)
+void ProcessJukebox(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TileEntityData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	cpdV6TileEntityData.PutLong(MU8STR("RecordStartTick"), 0);
 	cpdV6TileEntityData.PutLong(MU8STR("TickCount"), nodeV7TagVal.IsLong() ? nodeV7TagVal.GetLong() : 0);
 	cpdV6TileEntityData.PutByte(MU8STR("IsPlaying"), 0);
 }
 
-bool ProcessSignText(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+bool ProcessSignText(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	//1.21.4及以前无需修改
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
@@ -178,7 +178,7 @@ bool ProcessSignText(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NB
 	return true;
 }
 
-void ProcessBeaconEffect(NBT_Type::String &strV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessBeaconEffect(NBT_Type::String &strV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	//查找并映射
 	NBT_Type::Int iEffect = BeaconEffectMap(strV7Tag);
