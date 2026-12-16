@@ -57,6 +57,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Resources", "Resources", "{
 		Directory.Build.targets = Directory.Build.targets
 		LibraryDependencies.props = LibraryDependencies.props
 		README.md = README.md
+		README_EN.md = README_EN.md
 		sln-build-windows.bat = sln-build-windows.bat
 	EndProjectSection
 EndProject

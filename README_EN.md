@@ -18,7 +18,7 @@ converting schematic files **from V7 (MC1.20.5+) to V6 (MC1.20.4-)**, so that **
 > (In short, if you want to use schematics in older versions, don't delete the source schematic you converted from. I mean, schematics are only a few KB. If your hard drive can't even hold that, you might as well delete some po\*n videos. Of course, if you insist on deleting them and **will die** if you don't, I won't stop you either.)  
   
 ## Project Description
-This is an offline conversion tool that does not depend on **any `Minecraft`-related environment**.  
+This is an offline conversion tool that does not depend on **any `Minecraft-related` environment**.  
 The project is mainly written in `C++` and supports cross-platform builds.  
   
 > What? Why not use the **great and safe always-rewriting-everything community brat who jumps around showing off and full of borrow checkers everywhere, with gigantic compile times and huge disk usage, the invincible [`Rust`](https://cubk.cn/rust/)**?  
