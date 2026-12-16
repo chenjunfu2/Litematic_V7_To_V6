@@ -862,7 +862,7 @@ ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag
 	{
 		if (!it.IsCompound())
 		{
-			listV6Modifiers.AddBack(NBT_Node{});
+			listV6Modifiers.AddBack(std::move(it));
 			continue;
 		}
 
