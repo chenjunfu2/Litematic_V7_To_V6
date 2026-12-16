@@ -87,6 +87,13 @@ macro(set_release_static_link target)
     endif()
 endmacro()
 
+#添加IPO/LTO优化
+include(CheckIPOSupported)
+check_ipo_supported(RESULT _ipo_ok LANGUAGES C CXX)
+if(_ipo_ok)
+    set(CMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE TRUE)
+endif()
+
 #添加库
 add_subdirectory(Dependencies/xxhash)
 add_subdirectory(Dependencies/zlib)
