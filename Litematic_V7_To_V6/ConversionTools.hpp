@@ -1333,14 +1333,14 @@ class Invoker
 
 public:
 	template<ProcessFunc auto Func, IsBare InType, typename... Args>
-	//requires
-	//(
-	//	(std::same_as<NBT_Node, InType> && NBT_Type::IsValidType_V<InType>) &&
-	//	requires(typename ProcessTraits<FuncType_T<Func>>::InType &funcIn, Args &&...args)//检测Args是否能调用，In使用原始类型跳过，内部分流
-	//	{
-	//		Func(funcIn, std::forward<Args>(args)..., ProcessTag{});
-	//	}
-	//)
+	requires
+	(
+		(std::same_as<NBT_Node, InType> && NBT_Type::IsValidType_V<InType>) &&
+		requires(typename ProcessTraits<FuncType_T<Func>>::InType &funcIn, Args &&...args)//检测Args是否能调用，In使用原始类型跳过，内部分流
+		{
+			Func(funcIn, std::forward<Args>(args)..., ProcessTag{});
+		}
+	)
 	static ProcessResult Process(InType &tIn, Args &&...args)
 	{
 		using PT = ProcessTraits<FuncType_T<Func>>;

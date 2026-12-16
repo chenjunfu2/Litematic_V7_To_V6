@@ -51,9 +51,9 @@ void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, co
 	for (auto &itV7Entry : listV7Tag)
 	{
 		(void)Invoker::Transfer<ProcessSingleItem>(
-			[&listV6Tag](NBT_Node &nodeV6Entry)
+			[&listV6Tag](NBT_Type::Compound &cpdV6Entry)
 			{
-				listV6Tag.AddBack(std::move(nodeV6Entry));
+				listV6Tag.AddBack(std::move(cpdV6Entry));
 			},
 			[&listV6Tag](NBT_Node &nodeV7Entry, ProcessResult)
 			{
