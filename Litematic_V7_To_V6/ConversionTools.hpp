@@ -539,13 +539,14 @@ struct ProcessTraits<R(*)(In &tagIn, Args...)>//普通函数指针
 	using InType = In;//Always Bare Type
 	using RetType = R;
 	using ArgList = TL::PopBack<TL::PopBack<TypeList<Args...>>>;//去除末尾Int与ProcessTag
-	static constexpr NBT_TAG tag = TypeToTagSafe_V<In>;
+	static constexpr NBT_TAG tagIn = TypeToTagSafe_V<In>;
 	static constexpr bool IsSuccessOnly = std::is_void_v<R>;
 
 	static constexpr bool IsNoexcept = false;
 	static constexpr bool IsLambda = false;
 	static constexpr bool IsMemberFunc = false;
 	static constexpr bool IsConstMember = false;
+
 };
 
 }//---------------- Impl ----------------//
@@ -555,6 +556,41 @@ using ProcessTraits = Impl::ProcessTraits<T>;
 
 template<typename F>
 concept ProcessFunc = requires { typename ProcessTraits<F>::InType; };
+
+template<typename T>
+concept IsConstRef = std::is_const_v<std::remove_reference_t<T>>;
+
+namespace Impl
+{
+template<ProcessFunc F>
+requires
+(
+	ProcessTraits<F>::ArgList::TypeSize >= 1 &&//至少要有一个
+	std::is_reference_v<TL::Front<typename ProcessTraits<F>::ArgList>> &&//这里没有ProcessTraits的模板约束必须直接写ref判断
+	!IsConstRef<TL::Front<typename ProcessTraits<F>::ArgList>> &&
+	(
+		std::same_as<Bare_T<TL::Front<typename ProcessTraits<F>::ArgList>>, NBT_Node> ||
+		NBT_Type::IsValidType_V<Bare_T<TL::Front<typename ProcessTraits<F>::ArgList>>>
+	)
+)
+struct ProcessTraitsWithOut : public ProcessTraits<F>
+{
+protected:
+	using Base = ProcessTraits<F>;
+
+public:
+	using OutType = Bare_T<TL::Front<typename ProcessTraits<F>::ArgList>>;
+	using ArgList = TL::PopFront<typename Base::ArgList>;
+	static constexpr NBT_TAG tagOut = TypeToTagSafe_V<OutType>;
+
+};
+}
+
+template <typename T>
+using ProcessTraitsWithOut = Impl::ProcessTraitsWithOut<T>;
+
+template<typename F>
+concept ProcessFuncWithOut = requires { typename ProcessTraitsWithOut<F>::OutType; };
 
 namespace TestImpl
 {
@@ -687,9 +723,6 @@ struct RWTypeImpl<T>
 template<typename T>
 using RWType = typename Impl::RWTypeImpl<T>::Type;
 
-template<typename T>
-concept IsConstV = std::is_const_v<T>;
-
 namespace Impl
 {
 template<typename Arg, typename Cap, typename Site>
@@ -718,15 +751,6 @@ TL::IsTypeList<ArgList> && TL::IsTypeList<CapList> &&
 ArgList::TypeSize == CapList::TypeSize &&
 Impl::CapsArgListMatchImpl<ArgList, CapList, Site>::value &&
 Impl::IsUniqueCaps<CapList>;
-
-//Transfer首个其余参数必须是NBT_Node&，去掉后才是Caps
-template<typename F>
-concept TransferFunc = ProcessFunc<F> &&
-ProcessTraits<F>::ArgList::TypeSize > 0 &&
-std::same_as<TL::Front<typename ProcessTraits<F>::ArgList>, NBT_Node &>;
-
-template<TransferFunc F>
-using TransferCaps = TL::PopFront<typename ProcessTraits<F>::ArgList>;
 
 //Inject默认无特殊参数
 template<ProcessFunc F>
@@ -913,7 +937,7 @@ protected:
 	};
 
 	template<auto Func, IsRW<Site>... Capacity, typename... Front>
-	static ProcessResult InvokeProcessFunc(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer, Front&... front)
+	static ProcessResult InvokeProcessFunc(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer, Front&&... front)
 	{
 		using PT = ProcessTraits<FuncType_T<Func>>;
 
@@ -923,22 +947,22 @@ protected:
 		{
 			if constexpr (PT::IsSuccessOnly)
 			{
-				(void)Func(in, front..., Capacity::Value(site)..., iMcVer, ProcessTag{});
+				(void)Func(in, std::forward<Front>(front)..., Capacity::Value(site)..., iMcVer, ProcessTag{});
 				return ToResult(true);
 			}
 			else
 			{
-				return ToResult(Func(in, front..., Capacity::Value(site)..., iMcVer, ProcessTag{}));
+				return ToResult(Func(in, std::forward<Front>(front)..., Capacity::Value(site)..., iMcVer, ProcessTag{}));
 			}
 		};
 
-		if constexpr (PT::tag == NBT_TAG::ENUM_END)
+		if constexpr (PT::tagIn == NBT_TAG::ENUM_END)
 		{
 			return CallFunc(nodeV7Val);
 		}
 		else
 		{
-			if (nodeV7Val.GetTag() != PT::tag)//失败直接返回
+			if (nodeV7Val.GetTag() != PT::tagIn)//失败直接返回
 			{
 				return ToResult(false);
 			}
@@ -1009,23 +1033,24 @@ protected:
 		IsDest<typename At::DestType, Site> &&
 		(!WritesDest<Capacity, typename At::DestType, Site> && ...) &&
 		NoParentAlias<typename At::DestType, Capacity...> &&
-		TransferFunc<FuncType_T<Func>> && ArgsCapsMatch<TransferCaps<FuncType_T<Func>>, TypeList<Capacity...>, Site>
+		ProcessFuncWithOut<FuncType_T<Func>> && ArgsCapsMatch<typename ProcessTraitsWithOut<FuncType_T<Func>>::ArgList, TypeList<Capacity...>, Site>
 	)
 	static void RenameTransferImpl(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void/bool Func(NBT_Type_Any V7Val, NBT_Node V6Out, CapStorage..., NBT_Int McVer)
 	{
+		using PTO = ProcessTraitsWithOut<FuncType_T<Func>>;
 		static constexpr auto strNewKey = RAWARR2STR(NewKey);
 		
 		Site site{ strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer };
 		auto &cpdDest = At::DestType::Value(site);
 
-		NBT_Node nodeV6Out{};
-		switch (InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdDest, ctx, iMcVer, nodeV6Out))
+		typename PTO::OutType tV6Out{};
+		switch (InvokeProcessFunc<Func, Capacity...>(strV7Key, nodeV7Val, cpdDest, ctx, iMcVer, tV6Out))
 		{
 		case ProcessResult::Fail:
 			OnFail::Apply(strV7Key, strNewKey, nodeV7Val, cpdDest);
 			break;
 		case ProcessResult::Done:
-			cpdDest.Put(strNewKey, std::move(nodeV6Out));
+			cpdDest.Put(strNewKey, std::move(tV6Out));
 			break;
 		case ProcessResult::Drop:
 			//ignore
@@ -1249,22 +1274,25 @@ public:
 		}
 	}
 	
-	template<TransferFunc auto Func, IsBare InType, typename... Args>
+	template<ProcessFuncWithOut auto Func, IsBare InType, IsBare OutType, typename... Args>
 	requires
 	(
 		!std::same_as<typename ProcessTraits<FuncType_T<Func>>::RetType, ProcessResult> &&//限制不能是ProcessResult，原始函数只能是bool，ProcessResult只有Done和Fail二值
-		requires(InType &tIn, NBT_Node &nodeOut, Args &&...args)
+		requires(InType &tIn, OutType &tOut, Args &&...args)
 		{
 			{
-				Process<Func>(tIn, nodeOut, std::forward<Args>(args)...)
+				Process<Func>(tIn, tOut, std::forward<Args>(args)...)
 			} -> std::same_as<ProcessResult>;
+			{
+				tOut = std::move(tIn)
+			};
 		}
 	)
-	static void ProcessOrMove(InType &tIn, NBT_Node &nodeOut, Args &&...args)
+	static void ProcessOrMove(InType &tIn, OutType &tOut, Args &&...args)
 	{
-		if (Process<Func>(tIn, nodeOut, std::forward<Args>(args)...) == ProcessResult::Fail)//注意哪怕函数是SuccessOnly的，因为Process有转换，也可能导致失败
+		if (Process<Func>(tIn, tOut, std::forward<Args>(args)...) == ProcessResult::Fail)//注意哪怕函数是SuccessOnly的，因为Process有转换，也可能导致失败
 		{
-			nodeOut = std::move(tIn);
+			tOut = std::move(tIn);
 		}
 		
 		return;
@@ -1287,16 +1315,16 @@ public:
 	}
 	
 	
-	template<TransferFunc auto Func, typename ToFunc, typename FallbackFunc, typename InType, typename... Args>
+	template<ProcessFuncWithOut auto Func, typename ToFunc, typename FallbackFunc, typename InType, typename... Args>
 	requires
 	(
-		requires(ToFunc &&funcTo, FallbackFunc &&funcFallback, ProcessResult ret, InType &tIn, NBT_Node &nodeOut, Args &&...args)
+		requires(ToFunc &&funcTo, FallbackFunc &&funcFallback, ProcessResult ret, InType &tIn, typename ProcessTraitsWithOut<FuncType_T<Func>>::OutType &tOut, Args &&...args)
 		{
 			{
-				Process<Func>(tIn, nodeOut, std::forward<Args>(args)...)
+				Process<Func>(tIn, tOut, std::forward<Args>(args)...)
 			} -> std::same_as<ProcessResult>;
 			{
-				std::invoke(std::forward<ToFunc>(funcTo), nodeOut)
+				std::invoke(std::forward<ToFunc>(funcTo), tOut)
 			};
 			{
 				std::invoke(std::forward<FallbackFunc>(funcFallback), tIn, ret)
@@ -1305,11 +1333,12 @@ public:
 	)
 	static ProcessResult Transfer(ToFunc &&funcTo, FallbackFunc &&funcFallback, InType &tIn, Args &&...args)
 	{
-		NBT_Node nodeOut;
-		auto ret = Process<Func>(tIn, nodeOut, std::forward<Args>(args)...);
+		using PTO = ProcessTraitsWithOut<FuncType_T<Func>>;
+		typename PTO::OutType tOut{};
+		auto ret = Process<Func>(tIn, tOut, std::forward<Args>(args)...);
 		if (ret == ProcessResult::Done)
 		{
-			(void)std::invoke(std::forward<ToFunc>(funcTo), nodeOut);
+			(void)std::invoke(std::forward<ToFunc>(funcTo), tOut);
 		}
 		else
 		{
@@ -1319,25 +1348,26 @@ public:
 		return ret;
 	}
 	
-	template<TransferFunc auto Func, typename ToFunc, typename InType, typename... Args>
+	template<ProcessFuncWithOut auto Func, typename ToFunc, typename InType, typename... Args>
 	requires
 	(
-		requires(ToFunc &&funcTo, ProcessResult ret, InType &tIn, NBT_Node &nodeOut, Args &&...args)
+		requires(ToFunc &&funcTo, ProcessResult ret, InType &tIn, typename ProcessTraitsWithOut<FuncType_T<Func>>::OutType &tOut, Args &&...args)
 		{
 			{
-				Process<Func>(tIn, nodeOut, std::forward<Args>(args)...)
+				Process<Func>(tIn, tOut, std::forward<Args>(args)...)
 			} -> std::same_as<ProcessResult>;
 			{
-				std::invoke(std::forward<ToFunc>(funcTo), nodeOut)
+				std::invoke(std::forward<ToFunc>(funcTo), tOut)
 			};
 		}
 	)
 	static void TransferOrDrop(ToFunc &&funcTo, InType &tIn, Args &&...args)
 	{
-		NBT_Node nodeOut;
-		if (Process<Func>(tIn, nodeOut, std::forward<Args>(args)...) == ProcessResult::Done)
+		using PTO = ProcessTraitsWithOut<FuncType_T<Func>>;
+		typename PTO::OutType tOut{};
+		if (Process<Func>(tIn, tOut, std::forward<Args>(args)...) == ProcessResult::Done)
 		{
-			(void)std::invoke(std::forward<ToFunc>(funcTo), nodeOut);
+			(void)std::invoke(std::forward<ToFunc>(funcTo), tOut);
 		}
 		else
 		{
