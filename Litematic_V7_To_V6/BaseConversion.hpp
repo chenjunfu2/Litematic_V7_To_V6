@@ -28,8 +28,8 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 
 NBT_Type::String MapEntityTypeIdForDisplay(NBT_Type::String &strId, const NBT_Type::Int iV7McDataVersion);
 
-void ProcessItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag);
-bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag);
+void ProcessItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag);
+bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag);
 void ProcessTextComponentConversion(NBT_Node &nodeTextComponent, NBT_Node &nodeTextConversion, const NBT_Type::Int iV7McDataVersion, ProcessTag);
 
 /*
@@ -39,7 +39,7 @@ void ProcessTextComponentConversion(NBT_Node &nodeTextComponent, NBT_Node &nodeT
 如果一个文本组件所有样式均为默认值、不包含子组件且为纯文本组件，游戏在序列化或持久化此组件时会直接使用字符串格式而非复合标签格式。
 */
 
-bool ProcessClickEvent(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+bool ProcessClickEvent(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	static const std::unordered_map<NBT_Type::String, NBT_Type::String> mapActionType =
 	{
@@ -91,14 +91,13 @@ bool ProcessClickEvent(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const 
 	}
 
 	//全部验证通过，转换
-	auto &cpdV6ClickEvent = nodeV6Tag.SetCompound();
-	cpdV6ClickEvent.PutString(MU8STRV("action"), std::move(*pAction));
-	cpdV6ClickEvent.PutString(MU8STRV("value"), std::move(strValue));
+	cpdV6Tag.PutString(MU8STRV("action"), std::move(*pAction));
+	cpdV6Tag.PutString(MU8STRV("value"), std::move(strValue));
 
 	return true;
 }
 
-bool ProcessHoverEvent(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+bool ProcessHoverEvent(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	enum class ActionType : uint8_t
 	{
@@ -162,9 +161,8 @@ bool ProcessHoverEvent(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const 
 			}
 
 			//准备就绪，一次性插入
-			auto &cpdV6HoverEvent = nodeV6Tag.SetCompound();
-			cpdV6HoverEvent.PutString(MU8STRV("action"), std::move(*pAction));
-			cpdV6HoverEvent.Put(MU8STRV("contents"), std::move(nodeV6Contents));
+			cpdV6Tag.PutString(MU8STRV("action"), std::move(*pAction));
+			cpdV6Tag.Put(MU8STRV("contents"), std::move(nodeV6Contents));
 		}
 		break;
 	case ActionType::Item:
@@ -199,9 +197,8 @@ bool ProcessHoverEvent(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const 
 			cpdV6Contents.PutString(MU8STR("id"), std::move(*pId));
 
 			//准备就绪，一次性插入
-			auto &cpdV6HoverEvent = nodeV6Tag.SetCompound();
-			cpdV6HoverEvent.PutString(MU8STRV("action"), std::move(*pAction));
-			cpdV6HoverEvent.Put(MU8STRV("contents"), std::move(nodeV6Contents));
+			cpdV6Tag.PutString(MU8STRV("action"), std::move(*pAction));
+			cpdV6Tag.Put(MU8STRV("contents"), std::move(nodeV6Contents));
 		}
 		break;
 	case ActionType::Entity:
@@ -273,9 +270,8 @@ bool ProcessHoverEvent(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const 
 			}
 
 			//准备就绪，一次性插入
-			auto &cpdV6HoverEvent = nodeV6Tag.SetCompound();
-			cpdV6HoverEvent.PutString(MU8STRV("action"), std::move(*pAction));
-			cpdV6HoverEvent.Put(MU8STRV("contents"), std::move(nodeV6Contents));
+			cpdV6Tag.PutString(MU8STRV("action"), std::move(*pAction));
+			cpdV6Tag.Put(MU8STRV("contents"), std::move(nodeV6Contents));
 		}
 		break;
 	default:
@@ -416,7 +412,7 @@ void TrySetHideFlags(NBT_Type::Compound &cpdV7, NBT_Type::Int &iHideFlags, HideF
 //TODO:方块实体替换功能（仅LUA脚本支持）
 //TODO:全面重构注册表，用模板自动匹配+注册式编译期绑定API替代原始普通绑定，并处理类型回退
 
-bool ProcessBlockPos(NBT_Type::IntArray &iarrV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+bool ProcessBlockPos(NBT_Type::IntArray &iarrV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	//V7为IntArray顺序存储的xyz坐标
 	//V6为Compound打包的x、y、z的Int类型成员
@@ -426,20 +422,16 @@ bool ProcessBlockPos(NBT_Type::IntArray &iarrV7Tag, NBT_Node &nodeV6Tag, const N
 		return false;
 	}
 
-	auto &cpdBlockPos = nodeV6Tag.SetCompound();
-	cpdBlockPos.PutInt(MU8STR("X"), iarrV7Tag[0]);
-	cpdBlockPos.PutInt(MU8STR("Y"), iarrV7Tag[1]);
-	cpdBlockPos.PutInt(MU8STR("Z"), iarrV7Tag[2]);
+	cpdV6Tag.PutInt(MU8STR("X"), iarrV7Tag[0]);
+	cpdV6Tag.PutInt(MU8STR("Y"), iarrV7Tag[1]);
+	cpdV6Tag.PutInt(MU8STR("Z"), iarrV7Tag[2]);
 
 	return true;
 }
 
-void ProcessBees(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessBees(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	auto &listV7 = listV7Tag;
-	auto &listV6 = nodeV6Tag.SetList();
-
-	for (auto &itV7Entry : listV7)
+	for (auto &itV7Entry : listV7Tag)
 	{
 		if (!itV7Entry.IsCompound())
 		{
@@ -448,7 +440,7 @@ void ProcessBees(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type:
 
 		//获取类型，并新建类型
 		auto &cpdV7Entry = itV7Entry.GetCompound();
-		auto &cpdV6Entry = listV6.AddBackCompound({}).GetCompound();
+		auto &cpdV6Entry = listV6Tag.AddBackCompound({}).GetCompound();
 
 		TryRenameMove<NBT_TAG::Int>(cpdV7Entry, MU8STR("ticks_in_hive"), cpdV6Entry, MU8STR("TicksInHive"), 0);
 		TryRenameMove<NBT_TAG::Int>(cpdV7Entry, MU8STR("min_ticks_in_hive"), cpdV6Entry, MU8STR("MinOccupationTicks"), 0);
@@ -470,12 +462,9 @@ void ProcessBees(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type:
 	return;
 }
 
-void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	NBT_Type::List &listV7 = listV7Tag;
-	NBT_Type::List &listV6 = nodeV6Tag.SetList();
-
-	for (auto &itEntry : listV7)
+	for (auto &itEntry : listV7Tag)
 	{
 		if (!itEntry.IsCompound())
 		{
@@ -483,7 +472,7 @@ void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_T
 		}
 
 		auto &cpdV7Entry = itEntry.GetCompound();
-		auto &cpdV6Entry = listV6.AddBackCompound({}).GetCompound();
+		auto &cpdV6Entry = listV6Tag.AddBackCompound({}).GetCompound();
 
 		//查找并映射颜色
 		NBT_Type::Int iColor = 0;
@@ -507,57 +496,40 @@ void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_T
 	return;
 }
 
-//版本回退函数，暂不做类型
-bool ProcessTextComponentTag(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+bool ProcessTextComponentTag(NBT_Node &nodeV7Tag, NBT_Type::String &strV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	//1.21.4及以前无需修改（具体问题参考ProcessTextComponentListTag中的说明）
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
 	{
-		return false;
+		return false;//总是走fallback原样返回
 	}
 
 	//1.21.4后修改
-	NBT_Type::String strJsonTemp{};
-	if (!ProcessTextComponent(nodeV7Tag, strJsonTemp, iV7McDataVersion))//目标只能是字符串，不论是str、cpd、list都直接序列化为字符串
-	{
-		return false;
-	}
-
-	nodeV6Tag.SetString(std::move(strJsonTemp));
-
-	return true;
+	//目标只能是字符串，不论是str、cpd、list都直接序列化为字符串
+	return ProcessTextComponent(nodeV7Tag, strV6Tag, iV7McDataVersion);
 }
 
 //lore专用
-//注意因为低版本不走转换，参数不做类型预检要求，在内部检测回退
-bool ProcessTextComponentListTag(NBT_Node &nodeV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+bool ProcessTextComponentListTag(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	//1.21.4及以前无需修改（实际上1.21.4之前，虽然还是json字符串，但是内部部分key已经部分根据1.20.5+的nbt规则修改了，如果需要
 	//严格映射，必须写json反解析器到nbt，然后重新递归传入ProcessTextComponent之类的例程，我*你*的mojang，劳资不搞了，此处直接忽略！
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
 	{
-		return false;
+		return false;//走fallback原样返回
 	}
 
 	//1.21.4后修改
-	if (!nodeV7Tag.IsList())
-	{
-		return false;
-	}
-
-	auto &listV7 = nodeV7Tag.GetList();
-	auto &listV6 = nodeV6Tag.SetList();
-
-	for (auto &it : listV7)
+	for (auto &it : listV7Tag)
 	{
 		NBT_Type::String strJsonTemp{};
 		if (!ProcessTextComponent(it, strJsonTemp, iV7McDataVersion))//目标只能是字符串，不论是str、cpd、list都直接序列化为字符串
 		{
-			listV6.AddBack(std::move(it));
+			listV6Tag.AddBackString({});//语义改动，字符串列表不能回退入其它类型，否则会被包装，只能为空string（单一类型列表）才能保持原始类型。
 			continue;
 		}
 
-		listV6.AddBackString(std::move(strJsonTemp));
+		listV6Tag.AddBackString(std::move(strJsonTemp));
 	}
 
 	return true;

@@ -31,57 +31,47 @@ consteval NBT_Type::String::View MakePosStr(void)
 
 template<auto PosPerfix>
 requires(IsMU8StringArray<decltype(PosPerfix)>)
-void ProcessBlockPosExternal(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessBlockPosExternal(NBT_Type::IntArray &iarrV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	if (!nodeV7TagVal.IsIntArray())
+	if (iarrV7TagVal.size() != 3)
 	{
-		cpdV6TagData.Put(strV7TagKey, std::move(nodeV7TagVal));
-		return;
+		return;//ignore no fallback
 	}
 
-	auto &iarrBlockPos = nodeV7TagVal.GetIntArray();
-	if (iarrBlockPos.size() != 3)
-	{
-		return;
-	}
-
-	cpdV6TagData.PutInt(MakePosStr<PosPerfix, 0>(), iarrBlockPos[0]);
-	cpdV6TagData.PutInt(MakePosStr<PosPerfix, 1>(), iarrBlockPos[1]);
-	cpdV6TagData.PutInt(MakePosStr<PosPerfix, 2>(), iarrBlockPos[2]);
+	cpdV6TagData.PutInt(MakePosStr<PosPerfix, 0>(), iarrV7TagVal[0]);
+	cpdV6TagData.PutInt(MakePosStr<PosPerfix, 1>(), iarrV7TagVal[1]);
+	cpdV6TagData.PutInt(MakePosStr<PosPerfix, 2>(), iarrV7TagVal[2]);
 
 	return;
 }
 
 template<size_t SlotSize>
-void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	auto &listV7 = listV7Tag;
-	auto &listV6 = nodeV6Tag.SetList();
-
-	for (auto &itV7Entry : listV7)
+	for (auto &itV7Entry : listV7Tag)
 	{
 		(void)Invoker::Transfer<ProcessSingleItem>(
-			[&listV6](NBT_Node &nodeV6Entry)
+			[&listV6Tag](NBT_Node &nodeV6Entry)
 			{
-				listV6.AddBack(std::move(nodeV6Entry));
+				listV6Tag.AddBack(std::move(nodeV6Entry));
 			},
-			[&listV6](NBT_Node &nodeV7Entry, ProcessResult)
+			[&listV6Tag](NBT_Node &nodeV7Entry, ProcessResult)
 			{
 				if (nodeV7Entry.IsCompound())
 				{
-					listV6.AddBack(std::move(nodeV7Entry));
+					listV6Tag.AddBack(std::move(nodeV7Entry));
 				}
 			}, itV7Entry, iV7McDataVersion
 		);
 	}
 
 	size_t szSlotSize = SlotSize;
-	if (listV6.Size() < szSlotSize)
+	if (listV6Tag.Size() < szSlotSize)
 	{
-		szSlotSize -= listV6.Size();
+		szSlotSize -= listV6Tag.Size();
 		while (szSlotSize-- > 0)
 		{
-			listV6.AddBackCompound({});
+			listV6Tag.AddBackCompound({});
 		}
 	}
 
@@ -159,20 +149,12 @@ void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV
 	return;
 }
 
-void ProcessEntityDropChances(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessEntityDropChances(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	if (!nodeV7TagVal.IsCompound())
-	{
-		cpdV6TagData.Put(strV7TagKey, std::move(nodeV7TagVal));
-		return;
-	}
-
-	auto &cpdV7Tag = nodeV7TagVal.GetCompound();
-
 	NBT_Type::List listHandDrops{ NBT_Type::Compound{}, NBT_Type::Compound{} };
 	NBT_Type::List listArmorDrops{ NBT_Type::Compound{}, NBT_Type::Compound{}, NBT_Type::Compound{}, NBT_Type::Compound{} };
 
-	for (auto &[strV7Key, nodeV7Val] : cpdV7Tag)
+	for (auto &[strV7Key, nodeV7Val] : cpdV7TagVal)
 	{
 		switch (GetHandArmorSlot(strV7Key))
 		{
@@ -344,12 +326,9 @@ void ProcessEntityModifiers(NBT_Node &V7Tag, NBT_Node &V6Tag, const NBT_Type::St
 	return;
 }
 
-void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	auto &listV7 = listV7Tag;
-	auto &listV6 = nodeV6Tag.SetList();
-
-	for (auto &itV7Entry : listV7)
+	for (auto &itV7Entry : listV7Tag)
 	{
 		if (!itV7Entry.IsCompound())
 		{
@@ -391,7 +370,7 @@ void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Node &nodeV6Tag, const NBT
 			}
 		);
 
-		listV6.AddBackCompound(std::move(cpdV6Entry));
+		listV6Tag.AddBackCompound(std::move(cpdV6Entry));
 	}
 
 	return;

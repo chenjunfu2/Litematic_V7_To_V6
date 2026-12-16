@@ -1333,15 +1333,14 @@ class Invoker
 
 public:
 	template<ProcessFunc auto Func, IsBare InType, typename... Args>
-	requires
-	(
-		(NBT_Type::IsValidType_V<InType> || std::same_as<NBT_Node, InType>) &&
-		//std::is_invocable_v<FuncType_T<Func>, typename ProcessTraits<FuncType_T<Func>>::InType &, Args &&..., ProcessTag>//检测Args是否能调用，In使用原始类型跳过，内部分流
-		requires(typename ProcessTraits<FuncType_T<Func>>::InType &funcIn, Args &&...args)
-		{
-			Func(funcIn, std::forward<Args>(args)..., ProcessTag{});
-		}
-	)
+	//requires
+	//(
+	//	(std::same_as<NBT_Node, InType> && NBT_Type::IsValidType_V<InType>) &&
+	//	requires(typename ProcessTraits<FuncType_T<Func>>::InType &funcIn, Args &&...args)//检测Args是否能调用，In使用原始类型跳过，内部分流
+	//	{
+	//		Func(funcIn, std::forward<Args>(args)..., ProcessTag{});
+	//	}
+	//)
 	static ProcessResult Process(InType &tIn, Args &&...args)
 	{
 		using PT = ProcessTraits<FuncType_T<Func>>;
@@ -1442,7 +1441,6 @@ public:
 	(
 		ProcessTraits<FuncType_T<Func>>::IsSuccessOnly &&//限制总是成功
 		std::same_as<typename ProcessTraits<FuncType_T<Func>>::InType, InType> &&//首参数必须是InType引用
-		//std::is_invocable_v<FuncType_T<Func>, InType &, Args &&..., ProcessTag>
 		requires(InType &tIn, Args &&...args)
 		{
 			Func(tIn, std::forward<Args>(args)..., ProcessTag{});
@@ -1454,7 +1452,7 @@ public:
 	}
 	
 	
-	template<ProcessFuncWithOut auto Func, typename ToFunc, typename FallbackFunc, typename InType, typename... Args>
+	template<ProcessFuncWithOut auto Func, typename ToFunc, typename FallbackFunc, IsBare InType, typename... Args>
 	requires
 	(
 		requires(ToFunc &&funcTo, FallbackFunc &&funcFallback, ProcessResult ret, InType &tIn, typename ProcessTraitsWithOut<FuncType_T<Func>>::OutType &tOut, Args &&...args)
@@ -1590,3 +1588,6 @@ Rules 用户函数形式
  */
 
 //TODO:ProcessTag与ProcessWithOutTag分开，使用不同的函数，约束写好
+//TODO:本文件注释同步
+//TODO:RenameTransfer外部系列函数用起来
+//TODO:BaseConversion文件的Text处理部分单开.hpp
