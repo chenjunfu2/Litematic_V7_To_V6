@@ -1335,7 +1335,7 @@ public:
 	template<ProcessFunc auto Func, IsBare InType, typename... Args>
 	requires
 	(
-		(std::same_as<NBT_Node, InType> && NBT_Type::IsValidType_V<InType>) &&
+		(std::same_as<InType, NBT_Node> || NBT_Type::IsValidType_V<InType>) &&
 		requires(typename ProcessTraits<FuncType_T<Func>>::InType &funcIn, Args &&...args)//检测Args是否能调用，In使用原始类型跳过，内部分流
 		{
 			Func(funcIn, std::forward<Args>(args)..., ProcessTag{});
@@ -1383,56 +1383,48 @@ public:
 	template<ProcessFuncWithOut auto Func, IsBare InType, IsBare OutType, typename... Args>
 	requires
 	(
-		!std::same_as<typename ProcessTraits<FuncType_T<Func>>::RetType, ProcessResult> &&//限制不能是ProcessResult，原始函数只能是bool，ProcessResult只有Done和Fail二值
-		requires(InType &tIn, OutType &tOut, Args &&...args)
+		!std::same_as<typename ProcessTraitsWithOut<FuncType_T<Func>>::RetType, ProcessResult> &&//限制不能是ProcessResult，原始函数只能是bool，ProcessResult只有Done和Fail二值
+		requires(InType &tIn, OutType &tOut, typename ProcessTraitsWithOut<FuncType_T<Func>>::OutType &tFuncOut, Args &&...args)
 		{
 			{
-				Process<Func>(tIn, tOut, std::forward<Args>(args)...)
+				Process<Func>(tIn, tFuncOut, std::forward<Args>(args)...)//包含InType验证
 			} -> std::same_as<ProcessResult>;
 			{
-				tOut = std::move(tIn)
+				tOut = std::move(tIn)//校验IO类型是否能赋值（覆盖装箱）
 			};
 		} &&
-		(
-			std::same_as<OutType, NBT_Node> ||//允许自动装箱
-			std::same_as<InType, OutType>//类型相等移动
+		(std::same_as<NBT_Node, OutType> || NBT_Type::IsValidType_V<OutType>) &&//在内部走static assert而非模板约束
+		(//要么目标可以装箱，要么目标不可装箱但是类型必须等同，不允许隐式Cast
+			(std::same_as<NBT_Node, OutType>) ||
+			(!std::same_as<NBT_Node, OutType> && std::same_as<InType, OutType>)
 		)
 	)
 	static void ProcessOrMove(InType &tIn, OutType &tOut, Args &&...args)
 	{
-		if (Process<Func>(tIn, tOut, std::forward<Args>(args)...) == ProcessResult::Fail)//注意哪怕函数是SuccessOnly的，因为Process有转换，也可能导致失败
+		using PTO = ProcessTraitsWithOut<FuncType_T<Func>>;
+
+		if constexpr (std::same_as<OutType, typename PTO::OutType>)//类型一致透传
 		{
-			tOut = std::move(tIn);
+			if (Process<Func>(tIn, tOut, std::forward<Args>(args)...) == ProcessResult::Fail)//注意哪怕函数是SuccessOnly的，因为Process有转换，也可能导致失败
+			{
+				tOut = std::move(tIn);
+			}
+		}
+		else
+		{
+			if constexpr (std::same_as<OutType, NBT_Node>)//装箱
+			{
+				if (Process<Func>(tIn, tOut.template Set<typename PTO::OutType>(), std::forward<Args>(args)...) == ProcessResult::Fail)//注意哪怕函数是SuccessOnly的，因为Process有转换，也可能导致失败
+				{
+					tOut = std::move(tIn);
+				}
+			}
+			else
+			{
+				static_assert(false, "Invoker::ProcessOrMove OutType requires same as Func OutType or NBT_Node");
+			}
 		}
 		
-		return;
-	}
-
-	template<ProcessFuncWithOut auto Func, IsBare InType, IsBare OutType, typename... Args>
-	requires
-	(
-		!std::same_as<typename ProcessTraits<FuncType_T<Func>>::RetType, ProcessResult> &&//限制不能是ProcessResult，原始函数只能是bool，ProcessResult只有Done和Fail二值
-		requires(InType &tIn, OutType &tOut, Args &&...args)
-		{
-			{
-				Process<Func>(tIn, tOut, std::forward<Args>(args)...)
-			} -> std::same_as<ProcessResult>;
-			{
-				tOut = std::move(tIn)
-			};
-		} &&
-		(
-			!std::same_as<OutType, NBT_Node> &&//不允许自动装箱
-			!std::same_as<InType, OutType>//类型不可相等
-		)
-	)
-	static void ProcessOrCast(InType &tIn, OutType &tOut, Args &&...args)//cast不包含move，也不允许装箱
-	{
-		if (Process<Func>(tIn, tOut, std::forward<Args>(args)...) == ProcessResult::Fail)//注意哪怕函数是SuccessOnly的，因为Process有转换，也可能导致失败
-		{
-			tOut = std::move(tIn);
-		}
-
 		return;
 	}
 
@@ -1485,7 +1477,7 @@ public:
 		return ret;
 	}
 	
-	template<ProcessFuncWithOut auto Func, typename ToFunc, typename InType, typename... Args>
+	template<ProcessFuncWithOut auto Func, typename ToFunc, IsBare InType, typename... Args>
 	requires
 	(
 		requires(ToFunc &&funcTo, ProcessResult ret, InType &tIn, typename ProcessTraitsWithOut<FuncType_T<Func>>::OutType &tOut, Args &&...args)
