@@ -566,7 +566,7 @@ template<ProcessFunc F>
 requires
 (
 	ProcessTraits<F>::ArgList::TypeSize >= 1 &&//至少要有一个
-	std::is_reference_v<TL::Front<typename ProcessTraits<F>::ArgList>> &&//这里没有ProcessTraits的模板约束必须直接写ref判断
+	std::is_lvalue_reference_v<TL::Front<typename ProcessTraits<F>::ArgList>> &&//这里没有ProcessTraits的模板约束必须直接写ref判断
 	!IsConstRef<TL::Front<typename ProcessTraits<F>::ArgList>> &&
 	(
 		std::same_as<Bare_T<TL::Front<typename ProcessTraits<F>::ArgList>>, NBT_Node> ||
@@ -1286,7 +1286,11 @@ public:
 			{
 				tOut = std::move(tIn)
 			};
-		}
+		} &&
+		(
+			std::same_as<OutType, NBT_Node> ||//允许自动装箱
+			std::same_as<InType, OutType>//类型相等移动
+		)
 	)
 	static void ProcessOrMove(InType &tIn, OutType &tOut, Args &&...args)
 	{
@@ -1297,7 +1301,35 @@ public:
 		
 		return;
 	}
-	
+
+	template<ProcessFuncWithOut auto Func, IsBare InType, IsBare OutType, typename... Args>
+	requires
+	(
+		!std::same_as<typename ProcessTraits<FuncType_T<Func>>::RetType, ProcessResult> &&//限制不能是ProcessResult，原始函数只能是bool，ProcessResult只有Done和Fail二值
+		requires(InType &tIn, OutType &tOut, Args &&...args)
+		{
+			{
+				Process<Func>(tIn, tOut, std::forward<Args>(args)...)
+			} -> std::same_as<ProcessResult>;
+			{
+				tOut = std::move(tIn)
+			};
+		} &&
+		(
+			!std::same_as<OutType, NBT_Node> &&//不允许自动装箱
+			!std::same_as<InType, OutType>//类型不可相等
+		)
+	)
+	static void ProcessOrCast(InType &tIn, OutType &tOut, Args &&...args)//cast不包含move，也不允许装箱
+	{
+		if (Process<Func>(tIn, tOut, std::forward<Args>(args)...) == ProcessResult::Fail)//注意哪怕函数是SuccessOnly的，因为Process有转换，也可能导致失败
+		{
+			tOut = std::move(tIn);
+		}
+
+		return;
+	}
+
 	template<ProcessFunc auto Func, typename... Args>
 	requires
 	(
