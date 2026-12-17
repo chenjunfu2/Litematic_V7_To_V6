@@ -479,7 +479,7 @@ void ProcessChargedProjectile(NBT_Type::List &listV7Tag, NBT_Type::List &listV6T
 				return false;
 			}
 
-			TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Entry, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);
+			(void)TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Entry, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);
 
 			ProcessItemComponentsAndMappingItemId(cpdV7Entry, cpdV6Item, pItemId->GetString(), iV7McDataVersion);
 
@@ -534,46 +534,37 @@ void ProcessItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NB
 
 void ProcessItemsNested(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	NBT_Type::Byte bSlot = -1;
-	for (auto &itV7Entry : listV7Tag)
-	{
-		++bSlot;//槽位计数，用于默认值修复
-
-		if (!itV7Entry.IsCompound())
+	NBT_Type::Byte bSlot = -1;//槽位计数，用于默认值修复
+	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+		listV7Tag,
+		listV6Tag,
+		[&](auto &cpdV7Entry, auto &cpdV6Item, size_t i)
 		{
-			continue;
+			//查找物品组件
+			auto *pV7Item = cpdV7Entry.HasCompound(MU8STR("item"));
+			if (pV7Item == NULL)
+			{
+				return false;
+			}
+
+			auto &cpdV7Item = *pV7Item;
+
+			//无id视为空物品
+			auto *pItemId = TryMove<NBT_TAG::String>(cpdV7Item, cpdV6Item, MU8STR("id"));
+			if (pItemId == NULL)
+			{
+				return false;
+			}
+
+			//依次插入Count和Slot
+			(void)TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Item, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);//至少要有1个
+			(void)TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Entry, MU8STR("slot"), cpdV6Item, MU8STR("Slot"), ++bSlot);//获取外层槽位，如果不存在则使用修复值
+
+			//递归转换tag
+			ProcessItemComponentsAndMappingItemId(cpdV7Item, cpdV6Item, pItemId->GetString(), iV7McDataVersion);
+			return true;
 		}
-
-		auto &cpdV7Entry = itV7Entry.GetCompound();
-		NBT_Type::Compound cpdV6Item;
-
-		//查找物品组件
-		auto *pV7Item = cpdV7Entry.HasCompound(MU8STR("item"));
-		if (pV7Item == NULL)
-		{
-			--bSlot;//空物品，不要递增修复计数
-			continue;
-		}
-
-		auto &cpdV7Item = *pV7Item;
-
-		//无id视为空物品
-		auto *pItemId = TryMove<NBT_TAG::String>(cpdV7Item, cpdV6Item, MU8STR("id"));
-		if (pItemId == NULL)
-		{
-			--bSlot;//空物品，不要递增修复计数
-			continue;
-		}
-
-		//依次插入Count和Slot
-		(void)TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Item, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);//至少要有1个
-		(void)TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Entry, MU8STR("slot"), cpdV6Item, MU8STR("Slot"), bSlot);//获取外层槽位，如果不存在则使用修复值
-
-		//递归转换tag
-		ProcessItemComponentsAndMappingItemId(cpdV7Item, cpdV6Item, pItemId->GetString(), iV7McDataVersion);
-
-		listV6Tag.AddBackCompound(std::move(cpdV6Item));
-	}
+	);
 
 	return;
 }
@@ -586,7 +577,7 @@ bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Ta
 		return false;
 	}
 
-	TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Tag, MU8STR("count"), cpdV6Tag, MU8STR("Count"), 1);
+	(void)TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Tag, MU8STR("count"), cpdV6Tag, MU8STR("Count"), 1);
 
 	ProcessItemComponentsAndMappingItemId(cpdV7Tag, cpdV6Tag, pItemId->GetString(), iV7McDataVersion);
 
@@ -725,7 +716,8 @@ ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Type::List &lis
 		{
 			ProcessItemModifiers(cpdV7, cpdV6, iV7McDataVersion);
 			return true;
-		}
+		},
+		NBT_Type::Compound{}
 	);
 
 	return listV6Tag.Empty() ? ProcessResult::Drop : ProcessResult::Done;
