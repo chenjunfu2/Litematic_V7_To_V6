@@ -54,36 +54,20 @@ void ProcessEntityTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag
 
 void ProcessFireworkExplosion(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	auto *pShape = cpdV7Tag.HasString(MU8STR("shape"));
-	if (pShape != NULL)
-	{
-		NBT_Type::Byte bType = FireworkShapeMap(*pShape);
-		cpdV6Tag.PutByte(MU8STR("Type"), bType);
-	}
+	(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::Byte>(
+		cpdV7Tag, MU8STR("shape"),
+		cpdV6Tag, MU8STR("Type"),
+		[&](auto &strShape, auto &bShape)
+		{
+			bShape = FireworkShapeMap(strShape);
+			return true;
+		}
+	);
 
-	auto *pColors = cpdV7Tag.HasIntArray(MU8STR("colors"));
-	if (pColors != NULL)
-	{
-		cpdV6Tag.PutIntArray(MU8STR("Colors"), *pColors);
-	}
-
-	auto *pFadeColors = cpdV7Tag.HasIntArray(MU8STR("fade_colors"));
-	if (pFadeColors != NULL)
-	{
-		cpdV6Tag.PutIntArray(MU8STR("FadeColors"), *pFadeColors);
-	}
-
-	auto *pHasTrail = cpdV7Tag.HasByte(MU8STR("has_trail"));
-	if (pHasTrail != NULL)
-	{
-		cpdV6Tag.PutByte(MU8STR("Trail"), *pHasTrail);
-	}
-
-	auto *pHasTwinkle = cpdV7Tag.HasByte(MU8STR("has_twinkle"));
-	if (pHasTwinkle != NULL)
-	{
-		cpdV6Tag.PutByte(MU8STR("Flicker"), *pHasTwinkle);
-	}
+	(void)TryRenameMove<NBT_TAG::IntArray>(cpdV7Tag, MU8STR("colors"), cpdV6Tag,MU8STR("Colors") );
+	(void)TryRenameMove<NBT_TAG::IntArray>(cpdV7Tag, MU8STR("fade_colors"), cpdV6Tag, MU8STR("FadeColors"));
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STR("has_trail"), cpdV6Tag, MU8STR("Trail"));
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STR("has_twinkle"), cpdV6Tag, MU8STR("Flicker"));
 
 	return;
 }
