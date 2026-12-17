@@ -25,6 +25,17 @@ using Bare_T = std::remove_cvref_t<T>;
 template<typename T>
 concept IsBare = std::same_as<Bare_T<T>, T>;
 
+template<typename T, template<typename...> typename Templ>//T:实例化 Templ:模板
+struct IsSpecializationOfImpl : public std::false_type
+{};
+
+template<template<typename...> typename Templ, typename... Ts>//Templ:模板 Ts:模板类型
+struct IsSpecializationOfImpl<Templ<Ts...>, Templ> : public std::true_type
+{};
+
+template<typename T, template<typename...> typename Templ>//T:实例化 Templ:模板
+concept IsSpecializationOf = IsSpecializationOfImpl<T, Templ>::value;
+
 template<typename S>
 concept IsNBTKeyString = NBT_String_Helper::Is_NBT_String_Or_View<Bare_T<S>>;
 
@@ -543,30 +554,51 @@ enum class [[nodiscard]] ProcessResult : uint8_t
 	Drop,//成功但丢弃：忽略结果
 };
 
-
-class ProcessTag
+template<typename T>
+class AccessTag
 {
 	template<ValidMappingContext Context>
 	friend class Rules;
 	friend class Invoker;
 
+public:
+	using AccessType = T;
+
 private:
 	//私有构造，仅允许友元
 
 	//平凡构造，配合平凡析构，不影响尾递归
-	ProcessTag(void) = default;
-	ProcessTag(const ProcessTag &) = default;
-	ProcessTag(ProcessTag &&) = default;
+	AccessTag(void) = default;
+	AccessTag(const AccessTag &) = default;
+	AccessTag(AccessTag &&) = default;
 
-	ProcessTag &operator=(const ProcessTag &)//非平凡拷贝赋值，防止std::bit_cast，不影响尾递归
+	AccessTag &operator=(const AccessTag &)//非平凡拷贝赋值，防止std::bit_cast，不影响尾递归
 	{
 		return *this;
 	}
-	ProcessTag &operator=(ProcessTag &&) = default;//有非平凡拷贝赋值，移动赋值默认即可
+	AccessTag &operator=(AccessTag &&) = default;//有非平凡拷贝赋值，移动赋值默认即可
 
 public:
-	~ProcessTag(void) = default;//平凡析构，公开允许外部析构
+	~AccessTag(void) = default;//平凡析构，公开允许外部析构
 };
+
+template<typename T>
+concept IsAccessTag = IsSpecializationOf<T, AccessTag>;
+
+namespace Impl
+{
+struct ProcessWithOutAccess
+{};
+
+struct ProcessAccess
+{};
+}
+
+using ProcessTag = AccessTag<Impl::ProcessAccess>;//更弱约束
+static_assert(IsAccessTag<ProcessTag>);
+
+using ProcessWithOutTag = AccessTag<Impl::ProcessWithOutAccess>;//更强约束
+static_assert(IsAccessTag<ProcessWithOutTag>);
 
 namespace Impl
 {
@@ -576,7 +608,7 @@ concept BitCastable = requires(S t)
 	std::bit_cast<T>(t);
 };
 
-static_assert(!BitCastable<char, ProcessTag> && !std::is_trivially_copyable_v<ProcessTag>);
+static_assert(!BitCastable<char, AccessTag<NoneValue>> && !std::is_trivially_copyable_v<AccessTag<NoneValue>>);
 }
 
 namespace Impl
@@ -637,15 +669,16 @@ requires
 	(std::same_as<In, NBT_Node> || NBT_Type::IsValidType_V<In>) &&
 	(
 		sizeof...(Args) >= 2 &&
-		std::same_as<TL::Back<TypeList<Args...>>, ProcessTag> &&//最后必须是ProcessTag，不可引用
+		IsAccessTag<TL::Back<TypeList<Args...>>> &&//最后必须是AccessTag<T>，不可引用，通配所有约束，最弱
 		std::same_as<std::remove_const_t<TL::Back<TL::PopBack<TypeList<Args...>>>>, NBT_Type::Int>//前一个是Int，不可引用
-	)//至少有2个，末尾必须是NBT_Type::Int, ProcessTag
+	)//至少有2个，末尾必须是NBT_Type::Int, AccessTag
 )
 struct ProcessTraits<R(*)(In &tagIn, Args...)>//普通函数指针
 {
 	using InType = In;//Always Bare Type
 	using RetType = R;
-	using ArgList = TL::PopBack<TL::PopBack<TypeList<Args...>>>;//去除末尾Int与ProcessTag
+	using ArgList = TL::PopBack<TL::PopBack<TypeList<Args...>>>;//去除末尾Int与AccessTag
+	using AccessType = TL::Back<TypeList<Args...>>;//拿出最后一个类型
 	static constexpr NBT_TAG tagIn = TypeToTagSafe_V<In>;
 	static constexpr bool IsSuccessOnly = std::is_void_v<R>;
 
@@ -678,7 +711,8 @@ requires
 	(
 		std::same_as<Bare_T<TL::Front<typename ProcessTraits<F>::ArgList>>, NBT_Node> ||
 		NBT_Type::IsValidType_V<Bare_T<TL::Front<typename ProcessTraits<F>::ArgList>>>
-	)
+	) &&
+	std::same_as<typename ProcessTraits<F>::AccessType, ProcessWithOutTag>//加强约束AccessType只能是ProcessWithOutTag
 )
 struct ProcessTraitsWithOut : public ProcessTraits<F>
 {
@@ -704,16 +738,16 @@ namespace TestImpl
 void TestFuncFail0(NBT_Node &, NBT_Type::Int)
 {}
 
-void TestFuncFail1(NBT_Node &, NBT_Type::Int, ProcessTag &)
+void TestFuncFail1(NBT_Node &, NBT_Type::Int, AccessTag<NoneValue> &)
 {}
 
-void TestFuncFail2(NBT_Node &, NBT_Type::Int, ProcessTag &&)
+void TestFuncFail2(NBT_Node &, NBT_Type::Int, ProcessWithOutTag &&)
 {}
 
 void TestFuncFail3(NBT_Node &, NBT_Type::Int, const ProcessTag &)
 {}
 
-int TestFuncFail4(NBT_Node &, NBT_Type::Int, ProcessTag)
+int TestFuncFail4(NBT_Node &, NBT_Type::Int, ProcessWithOutTag)
 {
 	return {};
 }
@@ -721,13 +755,13 @@ int TestFuncFail4(NBT_Node &, NBT_Type::Int, ProcessTag)
 void TestFuncFail5(NBT_Node, NBT_Type::Int, ProcessTag)
 {}
 
-void TestFuncFail6(NBT_Node &, ProcessTag)
+void TestFuncFail6(NBT_Node &, ProcessWithOutTag)
 {}
 
 void TestFuncFail7(const NBT_Node &, ProcessTag)
 {}
 
-void TestFuncFail8(const NBT_Node &, NBT_Type::Int &, ProcessTag)
+void TestFuncFail8(const NBT_Node &, NBT_Type::Int &, ProcessWithOutTag)
 {}
 
 static_assert(!ProcessFunc<FuncType_T<TestFuncFail0>>);
@@ -740,13 +774,13 @@ static_assert(!ProcessFunc<FuncType_T<TestFuncFail6>>);
 static_assert(!ProcessFunc<FuncType_T<TestFuncFail7>>);
 static_assert(!ProcessFunc<FuncType_T<TestFuncFail8>>);
 
-void TestFuncSucc0(NBT_Node &, NBT_Type::Int, ProcessTag)
+void TestFuncSucc0(NBT_Node &, NBT_Type::Int, ProcessWithOutTag)
 {}
 
 void TestFuncSucc1(NBT_Node &, NBT_Type::Int, const ProcessTag)
 {}
 
-bool TestFuncSucc2(NBT_Type::Compound &, const NBT_Type::Int, ProcessTag)
+bool TestFuncSucc2(NBT_Type::Compound &, const NBT_Type::Int, ProcessWithOutTag)
 {
 	return true;
 }
@@ -814,21 +848,21 @@ concept IsConstRet = std::is_const_v<std::remove_reference_t<RWRetType<T, S>>>;
 namespace Impl
 {
 template<typename T>
-struct RWTypeImpl
+struct RWType
 {
 	using Type = T;
 };
 
 template<typename T>
 requires(requires { typename T::Type; })
-struct RWTypeImpl<T>
+struct RWType<T>
 {
 	using Type = Bare_T<typename T::Type>;
 };
 }
 
 template<typename T>
-using RWType = typename Impl::RWTypeImpl<T>::Type;
+using RWType = typename Impl::RWType<T>::Type;
 
 namespace Impl
 {
@@ -839,12 +873,12 @@ std::same_as<Bare_T<Arg>, Bare_T<RWRetType<Cap, Site>>> &&
 std::is_convertible_v<RWRetType<Cap, Site>, Arg>;
 
 template<typename ArgsList, typename CapsList, typename Site>
-struct CapsArgListMatchImpl : public std::false_type
+struct CapsArgListMatch : public std::false_type
 {};
 
 template<typename... Args, typename... Caps, typename Site>
 requires(sizeof...(Args) == sizeof...(Caps))
-struct CapsArgListMatchImpl<TypeList<Args...>, TypeList<Caps...>, Site>
+struct CapsArgListMatch<TypeList<Args...>, TypeList<Caps...>, Site>
 	: public std::bool_constant<(CapArgMatch<Args, Caps, Site> && ...)>
 {};
 
@@ -856,7 +890,7 @@ template<typename ArgList, typename CapList, typename Site>
 concept ArgsCapsMatch =
 TL::IsTypeList<ArgList> && TL::IsTypeList<CapList> &&
 ArgList::TypeSize == CapList::TypeSize &&
-Impl::CapsArgListMatchImpl<ArgList, CapList, Site>::value &&
+Impl::CapsArgListMatch<ArgList, CapList, Site>::value &&
 Impl::IsUniqueCaps<CapList>;
 
 //Inject默认无特殊参数
@@ -966,19 +1000,8 @@ struct Into//重定向写入环境，重定向后WV6Parent语义与Dest等同，
 	using DestType = Dest;
 };
 
-namespace Impl
-{
 template<typename T>
-struct IsIntoImpl : public std::false_type
-{};
-
-template<typename D>
-struct IsIntoImpl<Into<D>> : public std::true_type
-{};
-}
-
-template<typename T>
-concept IsInto = Impl::IsIntoImpl<T>::value;
+concept IsInto = IsSpecializationOf<T, Into>;
 
 
 constexpr ProcessResult ToResult(bool bRet) noexcept
@@ -1054,12 +1077,12 @@ protected:
 		{
 			if constexpr (PT::IsSuccessOnly)
 			{
-				(void)Func(in, std::forward<Front>(front)..., Capacity::Value(site)..., iMcVer, ProcessTag{});
+				(void)Func(in, std::forward<Front>(front)..., Capacity::Value(site)..., iMcVer, PT::AccessType{});
 				return ToResult(true);
 			}
 			else
 			{
-				return ToResult(Func(in, std::forward<Front>(front)..., Capacity::Value(site)..., iMcVer, ProcessTag{}));
+				return ToResult(Func(in, std::forward<Front>(front)..., Capacity::Value(site)..., iMcVer, PT::AccessType{}));
 			}
 		};
 
@@ -1079,7 +1102,7 @@ protected:
 	}
 
 	template<NBT_TAG tagFrom, NBT_TAG tagTo>
-	static bool CastFunc(NBT_Type::TagToType_T<tagFrom> &in, NBT_Node &out, const NBT_Type::Int iMcVer, ProcessTag)
+	static bool CastFunc(NBT_Type::TagToType_T<tagFrom> &in, NBT_Node &out, const NBT_Type::Int iMcVer, TransferTag)
 	{
 		out.Set<NBT_Type::TagToType_T<tagTo>>(std::move(in));
 		return true;
@@ -1338,7 +1361,7 @@ public:
 		(std::same_as<InType, NBT_Node> || NBT_Type::IsValidType_V<InType>) &&
 		requires(typename ProcessTraits<FuncType_T<Func>>::InType &funcIn, Args &&...args)//检测Args是否能调用，In使用原始类型跳过，内部分流
 		{
-			Func(funcIn, std::forward<Args>(args)..., ProcessTag{});
+			Func(funcIn, std::forward<Args>(args)..., typename ProcessTraits<FuncType_T<Func>>::AccessType{});
 		}
 	)
 	static ProcessResult Process(InType &tIn, Args &&...args)
@@ -1351,12 +1374,12 @@ public:
 		{
 			if constexpr (PT::IsSuccessOnly)
 			{
-				(void)Func(in, std::forward<Args>(args)..., ProcessTag{});
+				(void)Func(in, std::forward<Args>(args)..., PT::AccessType{});
 				return ToResult(true);
 			}
 			else
 			{
-				return ToResult(Func(in, std::forward<Args>(args)..., ProcessTag{}));
+				return ToResult(Func(in, std::forward<Args>(args)..., PT::AccessType{}));
 			}
 		};
 	
@@ -1435,12 +1458,12 @@ public:
 		std::same_as<typename ProcessTraits<FuncType_T<Func>>::InType, InType> &&//首参数必须是InType引用
 		requires(InType &tIn, Args &&...args)
 		{
-			Func(tIn, std::forward<Args>(args)..., ProcessTag{});
+			Func(tIn, std::forward<Args>(args)..., typename ProcessTraits<FuncType_T<Func>>::AccessType{});
 		}
 	)
 	static void ProcessSuccOnly(InType &tIn, Args &&...args)
 	{
-		(void)Func(tIn, std::forward<Args>(args)..., ProcessTag{});
+		(void)Func(tIn, std::forward<Args>(args)..., typename ProcessTraits<FuncType_T<Func>>::AccessType{});
 	}
 	
 	
@@ -1579,7 +1602,7 @@ Rules 用户函数形式
    - 用于在函数中间嵌入的失败直接忽略的子步骤。
  */
 
-//TODO:ProcessTag与ProcessWithOutTag分开，使用不同的函数，约束写好
+//TODO:AccessTag与ProcessWithOutTag分开，使用不同的函数，约束写好
 //TODO:本文件注释同步
 //TODO:RenameTransfer外部系列函数用起来
 //TODO:BaseConversion文件的Text处理部分单开.hpp
