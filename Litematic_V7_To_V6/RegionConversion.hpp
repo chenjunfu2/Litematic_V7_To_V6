@@ -25,23 +25,24 @@ bool ProcessRegion(NBT_Type::Compound &cpdV7RegionData, NBT_Type::Compound &cpdV
 		return false;
 	};
 
+
 	//这两个必须有，否则失败
-	if (!TransferDirectOptionalField(MU8STR("Position"), NBT_TAG::Compound))
+	if (!TryMove<NBT_TAG::Compound>(cpdV7RegionData, cpdV6RegionData, MU8STR("Position")))
 	{
 		printf("Position not found!\n");
 		return false;
 	}
 
-	if (!TransferDirectOptionalField(MU8STR("Size"), NBT_TAG::Compound))
+	if (!TryMove<NBT_TAG::Compound>(cpdV7RegionData, cpdV6RegionData, MU8STR("Size")))
 	{
 		printf("Size not found!\n");
 		return false;
 	}
 
 	//下面的可能没有，没有则跳过插入
-	(void)TransferDirectOptionalField(MU8STR("PendingBlockTicks"), NBT_TAG::List);
-	(void)TransferDirectOptionalField(MU8STR("PendingFluidTicks"), NBT_TAG::List);
-	(void)TransferDirectOptionalField(MU8STR("BlockStates"), NBT_TAG::LongArray);
+	(void)TryMove<NBT_TAG::List>(cpdV7RegionData, cpdV6RegionData, MU8STR("PendingBlockTicks"));
+	(void)TryMove<NBT_TAG::List>(cpdV7RegionData, cpdV6RegionData, MU8STR("PendingFluidTicks"));
+	(void)TryMove<NBT_TAG::LongArray>(cpdV7RegionData, cpdV6RegionData, MU8STR("BlockStates"));
 
 	//如果没有则跳过转换处理
 

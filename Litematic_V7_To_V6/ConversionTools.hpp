@@ -120,6 +120,7 @@ requires
 	IsNoneValue<DV> ||
 	std::is_constructible_v<TagToTypeSafe_T<tagType>, DV>//如果NoneValue，那么前面短路，否则tagType是END，那么测试NBT_NODE，否则按类型要求测试
 )
+[[nodiscard]]
 NBT_Node *TryRenameMove(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, DV &&defaultVal = DV{})
 {
 	if (NBT_Node *pSources = cpdSource.Has(std::forward<SS>(strSource));
@@ -148,6 +149,18 @@ NBT_Node *TryRenameMove(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type:
 	}
 }
 
+template<NBT_TAG tagType = NBT_TAG::ENUM_END, typename DV = NoneValue, IsNBTKeyString SK>
+requires
+(
+	IsNoneValue<DV> ||
+	std::is_constructible_v<TagToTypeSafe_T<tagType>, DV>
+)
+[[nodiscard]]
+NBT_Node *TryMove(NBT_Type::Compound &cpdSource, NBT_Type::Compound &cpdTarget, SK &&strKey, DV &&defaultVal = DV{})
+{
+	return TryRenameMove<tagType>(cpdSource, strKey, cpdTarget, std::forward<SK>(strKey), std::forward<DV>(defaultVal));//第一个str引用，第二个str走forward，因为总是先查询，然后才插入，不会导致访问已移动对象。
+}
+
 template<NBT_TAG tagSourceType, NBT_TAG tagTargetType, typename DV = NoneValue, IsNBTKeyString SS, IsNBTKeyString ST>
 requires
 (
@@ -160,6 +173,7 @@ requires
 		std::is_constructible_v<NBT_Type::TagToType_T<tagTargetType>, DV>
 	)
 )
+[[nodiscard]]
 NBT_Node *TryRenameCast(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, DV &&defaultVal = DV{})
 {
 	using Source_T = NBT_Type::TagToType_T<tagSourceType>;
@@ -219,6 +233,7 @@ requires
 		NBT_Type::IsValidType_V<Bare_T<DV>>
 	)
 )// use: [](NBT_Node/NBT_Type::xxx &v7Val, NBT_Node &v6Val) -> bool {};
+[[nodiscard]]
 NBT_Node *TryRenameTransfer(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, F &&funcTransfer, DV &&defaultVal = DV{})
 {
 	using Type_T = TagToTypeSafe_T<tagType>;//NBT_TAG::ENUM_END -> NBT_NODE
@@ -271,7 +286,32 @@ NBT_Node *TryRenameTransfer(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_T
 	}
 }
 
-struct TransferBackListMoveFallback
+/*
+TryTransferBackListElements：把 listSource 按顺序投影到 listTarget。
+
+每个源元素最多产生一个目标元素，index 为源列表下标，从 0 开始，包含被跳过的元素。
+
+两种模式：
+1. tagType == NBT_TAG::ENUM_END（要求 DV = NoneValue）
+   - 不检查元素类型，回调接收 NBT_Node&。
+   - 回调返回 true：将输出追加到 listTarget。
+   - 回调返回 false：跳过该元素。
+
+2. tagType 为具体类型
+   - 元素类型匹配：回调接收 TagToType_T<tagType>&。
+	   返回 true 追加输出，返回 false 跳过。
+   - 元素类型不匹配：不调用回调。
+	   - DV == NoneValue：跳过该元素；
+	   - DV == KeepElement：把原元素 move 到 listTarget；
+	   - 其他 NBT_Node 或合法 NBT 类型：追加该默认值。
+
+- 回调返回 false 永远只表示跳过，不使用 fallback/defaultVal。
+- fallback 只在元素类型不匹配时触发。
+- listTarget 必须由调用方准备好；函数只追加，不清空列表，也不检查列表类型。
+- 函数没有整体返回值，每个元素独立处理。
+*/
+
+struct KeepElement//标记类型，仅TryTransferBackListElements使用
 {};
 
 template<NBT_TAG tagType = NBT_TAG::ENUM_END, typename DV = NoneValue, typename F>
@@ -283,13 +323,13 @@ requires
 		std::same_as<std::invoke_result_t<F, NBT_Node &, NBT_Node &, size_t>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
 	) ||
 	(
-		!IsNoneValue<DV> &&//形式2则DV必须不是NoneValue（可以是TransferBackListMoveFallback），否则默认回退插入空值，直接丢弃
+		//形式2则DV不做特别约束
 		tagType < NBT_TAG::ENUM_END &&//短路求值保护NBT_Type::TagToType_T<tagType>中的requires，否则硬错误
 		std::same_as<std::invoke_result_t<F, NBT_Type::TagToType_T<tagType> &, NBT_Node &, size_t>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
 	)) &&
 	(
 		IsNoneValue<DV> ||
-		std::same_as<Bare_T<DV>, TransferBackListMoveFallback> ||
+		std::same_as<Bare_T<DV>, KeepElement> ||
 		std::same_as<Bare_T<DV>, NBT_Node> ||
 		NBT_Type::IsValidType_V<Bare_T<DV>>
 	)
@@ -324,7 +364,7 @@ void TryTransferBackListElements(NBT_Type::List &listSource, NBT_Type::List &lis
 				//类型失败，软回退
 				if constexpr (!IsNoneValue<DV>)
 				{
-					if constexpr (std::same_as<Bare_T<DV>, TransferBackListMoveFallback>)
+					if constexpr (std::same_as<Bare_T<DV>, KeepElement>)
 					{
 						listTarget.AddBack(std::move(itSource));
 					}
@@ -343,6 +383,7 @@ void TryTransferBackListElements(NBT_Type::List &listSource, NBT_Type::List &lis
 	}
 }
 
+[[nodiscard]]
 std::optional<NBT_Type::Int> String2Int(const NBT_Type::String &strNumber)
 {
 	if (strNumber.empty())
