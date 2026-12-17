@@ -121,7 +121,7 @@ void ProcessJukebox(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey,
 	cpdV6TileEntityData.PutByte(MU8STR("IsPlaying"), 0);
 }
 
-bool ProcessSignText(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+bool ProcessSignText(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	//1.21.4及以前无需修改
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
@@ -178,7 +178,7 @@ bool ProcessSignText(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag,
 	return true;
 }
 
-void ProcessBeaconEffect(NBT_Type::String &strV7Tag, NBT_Type::Int &iV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessBeaconEffect(NBT_Type::String &strV7Tag, NBT_Type::Int &iV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	//查找并映射
 	iV6Tag = BeaconEffectMap(strV7Tag);

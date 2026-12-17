@@ -582,17 +582,21 @@ public:
 	~AccessTag(void) = default;//平凡析构，公开允许外部析构
 };
 
-template<typename T>
-concept IsAccessTag = IsSpecializationOf<T, AccessTag>;
-
 namespace Impl
 {
-struct ProcessWithOutAccess
+struct ProcessAccess//弱约束权限
 {};
 
-struct ProcessAccess
+struct ProcessWithOutAccess//带输出强约束权限
 {};
+
+using AccessList = TypeList<ProcessAccess, ProcessWithOutAccess>;//权限列表
 }
+
+template<typename T>
+concept IsAccessTag =
+IsSpecializationOf<T, AccessTag> &&
+TL::Contains<typename T::AccessType, Impl::AccessList>;//必须在权限列表中，禁止自定义权限
 
 using ProcessTag = AccessTag<Impl::ProcessAccess>;//更弱约束
 static_assert(IsAccessTag<ProcessTag>);
@@ -738,7 +742,7 @@ namespace TestImpl
 void TestFuncFail0(NBT_Node &, NBT_Type::Int)
 {}
 
-void TestFuncFail1(NBT_Node &, NBT_Type::Int, AccessTag<NoneValue> &)
+void TestFuncFail1(NBT_Node &, NBT_Type::Int, ProcessTag &)
 {}
 
 void TestFuncFail2(NBT_Node &, NBT_Type::Int, ProcessWithOutTag &&)
@@ -764,6 +768,9 @@ void TestFuncFail7(const NBT_Node &, ProcessTag)
 void TestFuncFail8(const NBT_Node &, NBT_Type::Int &, ProcessWithOutTag)
 {}
 
+void TestFuncFail9(NBT_Node &, NBT_Type::Int, AccessTag<NoneValue>)//自定义权限测试
+{}
+
 static_assert(!ProcessFunc<FuncType_T<TestFuncFail0>>);
 static_assert(!ProcessFunc<FuncType_T<TestFuncFail1>>);
 static_assert(!ProcessFunc<FuncType_T<TestFuncFail2>>);
@@ -773,6 +780,7 @@ static_assert(!ProcessFunc<FuncType_T<TestFuncFail5>>);
 static_assert(!ProcessFunc<FuncType_T<TestFuncFail6>>);
 static_assert(!ProcessFunc<FuncType_T<TestFuncFail7>>);
 static_assert(!ProcessFunc<FuncType_T<TestFuncFail8>>);
+static_assert(!ProcessFunc<FuncType_T<TestFuncFail9>>);
 
 void TestFuncSucc0(NBT_Node &, NBT_Type::Int, ProcessWithOutTag)
 {}
@@ -1077,12 +1085,12 @@ protected:
 		{
 			if constexpr (PT::IsSuccessOnly)
 			{
-				(void)Func(in, std::forward<Front>(front)..., Capacity::Value(site)..., iMcVer, PT::AccessType{});
+				(void)Func(in, std::forward<Front>(front)..., Capacity::Value(site)..., iMcVer, typename PT::AccessType{});
 				return ToResult(true);
 			}
 			else
 			{
-				return ToResult(Func(in, std::forward<Front>(front)..., Capacity::Value(site)..., iMcVer, PT::AccessType{}));
+				return ToResult(Func(in, std::forward<Front>(front)..., Capacity::Value(site)..., iMcVer, typename PT::AccessType{}));
 			}
 		};
 
@@ -1102,7 +1110,7 @@ protected:
 	}
 
 	template<NBT_TAG tagFrom, NBT_TAG tagTo>
-	static bool CastFunc(NBT_Type::TagToType_T<tagFrom> &in, NBT_Node &out, const NBT_Type::Int iMcVer, TransferTag)
+	static bool CastFunc(NBT_Type::TagToType_T<tagFrom> &in, NBT_Node &out, const NBT_Type::Int iMcVer, ProcessWithOutTag)
 	{
 		out.Set<NBT_Type::TagToType_T<tagTo>>(std::move(in));
 		return true;
@@ -1157,13 +1165,13 @@ public:
 	}
 
 protected:
-	template<IsInto At, IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail, IsRW<Site>... Capacity>
+	template<IsInto At, IsMU8StringArray auto NewKey, ProcessFuncWithOut auto Func, FallbackPolicy OnFail, IsRW<Site>... Capacity>
 	requires
 	(
 		IsDest<typename At::DestType, Site> &&
 		(!WritesDest<Capacity, typename At::DestType, Site> && ...) &&
 		NoParentAlias<typename At::DestType, Capacity...> &&
-		ProcessFuncWithOut<FuncType_T<Func>> && ArgsCapsMatch<typename ProcessTraitsWithOut<FuncType_T<Func>>::ArgList, TypeList<Capacity...>, Site>
+		ArgsCapsMatch<typename ProcessTraitsWithOut<FuncType_T<Func>>::ArgList, TypeList<Capacity...>, Site>
 	)
 	static void RenameTransferImpl(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void/bool Func(NBT_Type_Any V7Val, NBT_Node V6Out, CapStorage..., NBT_Int McVer)
 	{
@@ -1189,25 +1197,25 @@ protected:
 	}
 
 public:
-	template<IsInto At, IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail, IsRW<Site>... Capacity>
+	template<IsInto At, IsMU8StringArray auto NewKey, ProcessFuncWithOut auto Func, FallbackPolicy OnFail, IsRW<Site>... Capacity>
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		RenameTransferImpl<At, NewKey, Func, OnFail, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
 	}
 
-	template<IsInto At, IsMU8StringArray auto NewKey, ProcessFunc auto Func, IsRW<Site>... Capacity>
+	template<IsInto At, IsMU8StringArray auto NewKey, ProcessFuncWithOut auto Func, IsRW<Site>... Capacity>
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		RenameTransferImpl<At, NewKey, Func, KeepRenamed, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
 	}
 
-	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, FallbackPolicy OnFail, IsRW<Site>... Capacity>
+	template<IsMU8StringArray auto NewKey, ProcessFuncWithOut auto Func, FallbackPolicy OnFail, IsRW<Site>... Capacity>
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		RenameTransferImpl<Into<WV6Parent>, NewKey, Func, OnFail, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
 	}
 
-	template<IsMU8StringArray auto NewKey, ProcessFunc auto Func, IsRW<Site>... Capacity>
+	template<IsMU8StringArray auto NewKey, ProcessFuncWithOut auto Func, IsRW<Site>... Capacity>
 	static void RenameTransfer(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)
 	{
 		RenameTransferImpl<Into<WV6Parent>, NewKey, Func, KeepRenamed, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
@@ -1374,12 +1382,12 @@ public:
 		{
 			if constexpr (PT::IsSuccessOnly)
 			{
-				(void)Func(in, std::forward<Args>(args)..., PT::AccessType{});
+				(void)Func(in, std::forward<Args>(args)..., typename PT::AccessType{});
 				return ToResult(true);
 			}
 			else
 			{
-				return ToResult(Func(in, std::forward<Args>(args)..., PT::AccessType{}));
+				return ToResult(Func(in, std::forward<Args>(args)..., typename PT::AccessType{}));
 			}
 		};
 	

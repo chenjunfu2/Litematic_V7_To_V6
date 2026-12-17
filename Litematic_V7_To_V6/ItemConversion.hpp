@@ -4,7 +4,7 @@
 #include "ItemMappings.hpp"
 
 
-bool ProcessEnchantments(NBT_Type::Compound &cpdV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int& iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+bool ProcessEnchantments(NBT_Type::Compound &cpdV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int& iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	NBT_Type::Compound *pEnchantments = NULL;
 
@@ -47,12 +47,12 @@ bool ProcessEnchantments(NBT_Type::Compound &cpdV7Tag, NBT_Type::List &listV6Tag
 	return true;
 }
 
-void ProcessEntityTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessEntityTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	ProcessEntity(cpdV7Tag, cpdV6Tag, iV7McDataVersion);//这个函数需要保持纯粹度，不可接入Process体系
 }
 
-void ProcessFireworkExplosion(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessFireworkExplosion(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	auto *pShape = cpdV7Tag.HasString(MU8STR("shape"));
 	if (pShape != NULL)
@@ -88,7 +88,7 @@ void ProcessFireworkExplosion(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &
 	return;
 }
 
-void ProcessFireworks(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessFireworks(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STR("flight_duration"), cpdV6Tag, MU8STR("Flight"), 1);
 
@@ -114,7 +114,7 @@ void ProcessFireworks(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag
 	return;
 }
 
-void ProcessMapDecorations(NBT_Type::Compound &cpdV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessMapDecorations(NBT_Type::Compound &cpdV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	for (auto &[strV7Key, nodeV7Val] : cpdV7Tag)
 	{
@@ -144,7 +144,7 @@ void ProcessMapDecorations(NBT_Type::Compound &cpdV7Tag, NBT_Type::List &listV6T
 	return;
 }
 
-void ProcessUnbreakable(NBT_Type::Compound &cpdV7Tag, NBT_Type::Byte &byteV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessUnbreakable(NBT_Type::Compound &cpdV7Tag, NBT_Type::Byte &byteV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)// else -> empty compound
 	{
@@ -377,7 +377,7 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 	return;
 }
 
-void ProcessDyedColor(NBT_Type::Compound &cpdV7Tag, NBT_Type::Int &iV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessDyedColor(NBT_Type::Compound &cpdV7Tag, NBT_Type::Int &iV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	auto *pRGB = cpdV7Tag.Has(MU8STR("rgb"));
 	if (pRGB == NULL)
@@ -435,7 +435,7 @@ void ProcessBlockEntityData(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::Str
 	return;
 }
 
-void ProcessAxolotlVariant(NBT_Type::String &strV7Tag, NBT_Type::Int &iV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessAxolotlVariant(NBT_Type::String &strV7Tag, NBT_Type::Int &iV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	iV6Tag = AxolotlVariantMap(strV7Tag);
 	return;
@@ -503,7 +503,7 @@ void ProcessItemComponentsAndMappingItemId(NBT_Type::Compound &cpdV7Item, NBT_Ty
 	return;
 }
 
-void ProcessChargedProjectile(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessChargedProjectile(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	for (auto &itV7Entry : listV7Tag)
 	{
@@ -557,7 +557,7 @@ void ProcessLootTable(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &s
 	return;
 }
 
-void ProcessItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	NBT_Type::Byte bSlot = -1;
 	for (auto &itV7Entry : listV7Tag)
@@ -591,7 +591,7 @@ void ProcessItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NB
 	return;
 }
 
-void ProcessItemsNested(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessItemsNested(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	NBT_Type::Byte bSlot = -1;
 	for (auto &itV7Entry : listV7Tag)
@@ -638,7 +638,7 @@ void ProcessItemsNested(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, co
 	return;
 }
 
-bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	auto *pId = cpdV7Tag.HasString(MU8STR("id"));
 	if (pId == NULL)
@@ -655,7 +655,7 @@ bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Ta
 }
 
 //套了一层item而已，解出来使用ProcessSingleItem处理
-bool ProcessSingleItemNested(NBT_Type::List &listV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+bool ProcessSingleItemNested(NBT_Type::List &listV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	if (listV7Tag.Empty())
 	{
@@ -752,7 +752,7 @@ void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, con
 }
 
 //MU8RAW("AttributeModifiers")
-ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	NBT_Type::List *pModifiers = NULL;
 
@@ -909,7 +909,7 @@ NBT_Type::List BlockPredicateComponent2StringList(NBT_Type::Compound &cpdBlockPr
 }
 
 template<bool IsPlace>
-bool ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+bool ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	if (iV7McDataVersion > MC_1_21_4_MINECRAFT_DATA_VERSION)//1.21.5+
 	{

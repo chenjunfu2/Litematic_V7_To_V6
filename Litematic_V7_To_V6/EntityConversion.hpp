@@ -46,7 +46,7 @@ void ProcessBlockPosExternal(NBT_Type::IntArray &iarrV7TagVal, const NBT_Type::S
 }
 
 template<size_t SlotSize>
-void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	for (auto &itV7Entry : listV7Tag)
 	{
@@ -326,7 +326,7 @@ void ProcessEntityModifiers(NBT_Node &V7Tag, NBT_Node &V6Tag, const NBT_Type::St
 	return;
 }
 
-void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	for (auto &itV7Entry : listV7Tag)
 	{
