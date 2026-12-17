@@ -451,7 +451,7 @@ bool ProcessTropicalFishData(NBT_Type::String &strV7TagVal, const NBT_Type::Stri
 
 void ProcessItemComponentsAndMappingItemId(NBT_Type::Compound &cpdV7Item, NBT_Type::Compound &cpdV6Item, NBT_Type::String &strItemId, const NBT_Type::Int iV7McDataVersion)
 {
-	TryRenameTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(
+	(void)TryRenameTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(
 		cpdV7Item, MU8STR("components"),
 		cpdV6Item, MU8STR("tag"),
 		[&](auto &cpdV7Tag, auto &cpdV6Tag)
@@ -566,8 +566,8 @@ void ProcessItemsNested(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, co
 		}
 
 		//依次插入Count和Slot
-		TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Item, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);//至少要有1个
-		TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Entry, MU8STR("slot"), cpdV6Item, MU8STR("Slot"), bSlot);//获取外层槽位，如果不存在则使用修复值
+		(void)TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Item, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);//至少要有1个
+		(void)TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Entry, MU8STR("slot"), cpdV6Item, MU8STR("Slot"), bSlot);//获取外层槽位，如果不存在则使用修复值
 
 		//递归转换tag
 		ProcessItemComponentsAndMappingItemId(cpdV7Item, cpdV6Item, pItemId->GetString(), iV7McDataVersion);
@@ -621,9 +621,9 @@ bool ProcessSingleItemNested(NBT_Type::List &listV7Tag, NBT_Type::Compound &cpdV
 
 void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	TryRenameMove<NBT_TAG::Double>(cpdV7Tag, MU8STRV("amount"), cpdV6Tag, MU8STRV("Amount"));
+	(void)TryRenameMove<NBT_TAG::Double>(cpdV7Tag, MU8STRV("amount"), cpdV6Tag, MU8STRV("Amount"));
 
-	TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
+	(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
 		cpdV7Tag, MU8STRV("type"),
 		cpdV6Tag, MU8STRV("AttributeName"),
 		[iV7McDataVersion](auto &strV7Val, auto &strV6Val)
@@ -662,11 +662,11 @@ void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 	}
 	else
 	{
-		TryRenameMove<NBT_TAG::String>(cpdV7Tag, MU8STRV("name"), cpdV6Tag, MU8STRV("Name"));
-		TryRenameMove<NBT_TAG::IntArray>(cpdV7Tag, MU8STRV("uuid"), cpdV6Tag, MU8STRV("UUID"));
+		(void)TryRenameMove<NBT_TAG::String>(cpdV7Tag, MU8STRV("name"), cpdV6Tag, MU8STRV("Name"));
+		(void)TryRenameMove<NBT_TAG::IntArray>(cpdV7Tag, MU8STRV("uuid"), cpdV6Tag, MU8STRV("UUID"));
 	}
 
-	TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
+	(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
 		cpdV7Tag, MU8STRV("operation"),
 		cpdV6Tag, MU8STRV("Operation"),
 		[](auto &strV7Val, auto &iV6Val)
@@ -676,7 +676,7 @@ void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		}
 	);
 
-	TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
+	(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
 		cpdV7Tag, MU8STRV("slot"),
 		cpdV6Tag, MU8STRV("Slot"),
 		[](auto &strV7Val, auto &strV6Val)

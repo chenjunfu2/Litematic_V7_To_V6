@@ -51,9 +51,9 @@ void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, co
 	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
 		listV7Tag,
 		listV6Tag,
-		[&](auto &cpdV7Entry, auto &cpdV6Entry)
+		[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
 		{
-			(void)Invoker::Process<ProcessSingleItem>(itV7Entry, cpdV6Entry, iV7McDataVersion);//此处失败外部cpdV6Entry是默认初始化的，直接true插入即可
+			(void)Invoker::Process<ProcessSingleItem>(cpdV7Entry, cpdV6Entry, iV7McDataVersion);//此处失败外部cpdV6Entry是默认初始化的，直接true插入即可
 			return true;
 		},
 		NBT_Type::Compound{}
@@ -294,13 +294,13 @@ void ProcessEntityModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cp
 	}
 	else//实体侧Ojang忘记改名了，就物品侧改了，原始映射即可
 	{
-		TryRenameMove<NBT_TAG::String>(cpdV7Tag, MU8STRV("Name"), cpdV6Tag, MU8STRV("Name"));
-		TryRenameMove<NBT_TAG::IntArray>(cpdV7Tag, MU8STRV("UUID"), cpdV6Tag, MU8STRV("UUID"));
+		(void)TryRenameMove<NBT_TAG::String>(cpdV7Tag, MU8STRV("Name"), cpdV6Tag, MU8STRV("Name"));
+		(void)TryRenameMove<NBT_TAG::IntArray>(cpdV7Tag, MU8STRV("UUID"), cpdV6Tag, MU8STRV("UUID"));
 	}
 
-	TryRenameMove<NBT_TAG::Double>(cpdV7Tag, MU8STRV("amount"), cpdV6Tag, MU8STRV("Amount"));
+	(void)TryRenameMove<NBT_TAG::Double>(cpdV7Tag, MU8STRV("amount"), cpdV6Tag, MU8STRV("Amount"));
 
-	TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
+	(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
 		cpdV7Tag, MU8STRV("operation"),
 		cpdV6Tag, MU8STRV("Operation"),
 		[](auto &strV7Val, auto &iV6Val) -> bool
@@ -320,7 +320,7 @@ void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, con
 		listV6Tag,
 		[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
 		{
-			TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
+			(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
 				cpdV7Entry, MU8STRV("id"),
 				cpdV6Entry, MU8STRV("Name"),
 				[iV7McDataVersion](auto &strV7Val, auto &strV6Val) -> bool
@@ -339,7 +339,7 @@ void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, con
 
 			(void)TryRenameMove<NBT_TAG::Double>(cpdV7Entry, MU8STR("base"), cpdV6Entry, MU8STR("Base"), 0.0);
 
-			TryRenameTransfer<NBT_TAG::List, NBT_TAG::List>(
+			(void)TryRenameTransfer<NBT_TAG::List, NBT_TAG::List>(
 				cpdV7Entry, MU8STRV("modifiers"),
 				cpdV6Entry, MU8STR("Modifiers"),
 				[&strEntityId, iV7McDataVersion](auto &listV7, auto &listV6) -> bool
