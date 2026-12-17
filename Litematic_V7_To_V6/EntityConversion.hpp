@@ -192,7 +192,7 @@ void ProcessEntityDropChances(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::S
 bool ProcessBoatMappings(
 	const NBT_Type::String &strEntityId,
 	NBT_Type::String &strMappedId,
-	NBT_Type::String::View &strvBoatType,
+	NBT_Type::String &strBoatType,
 	NBT_Type::String::View strvBoatSuffix,
 	NBT_Type::String::View strvChestBoatSuffix)
 {
@@ -205,17 +205,19 @@ bool ProcessBoatMappings(
 		return false;
 	}
 
-	strvBoatType = NBT_Type::String::View{ strEntityId };
+	auto strvBoatType = NBT_Type::String::View{ strEntityId };
 	strvBoatType.remove_prefix(strvMcPrefix.size());
 
 	if (strEntityId.ends_with(strvChestBoatSuffix))
 	{
 		strvBoatType.remove_suffix(strvChestBoatSuffix.size());
+		strBoatType = strvBoatType;
 		strMappedId = strvChestBoat;
 	}
 	else
 	{
 		strvBoatType.remove_suffix(strvBoatSuffix.size());
+		strBoatType = strvBoatType;
 		strMappedId = strvBoat;
 	}
 
@@ -228,16 +230,16 @@ void ProcessIdMappings(NBT_Type::String &strIdVal, NBT_Type::Compound &cpdV6TagD
 	//处理船、筏映射
 	do
 	{
-		NBT_Type::String::View strvBoatType;
-		if (!ProcessBoatMappings(strIdVal, strIdVal, strvBoatType, MU8STRV("_boat"), MU8STRV("_chest_boat")) &&
-			!ProcessBoatMappings(strIdVal, strIdVal, strvBoatType, MU8STRV("_raft"), MU8STRV("_chest_raft")))
+		NBT_Type::String strBoatType;
+		if (!ProcessBoatMappings(strIdVal, strIdVal, strBoatType, MU8STRV("_boat"), MU8STRV("_chest_boat")) &&
+			!ProcessBoatMappings(strIdVal, strIdVal, strBoatType, MU8STRV("_raft"), MU8STRV("_chest_raft")))
 		{
 			break;
 		}
 
 		//至少有一个映射成功
 		//插入"Type":strvBoatType
-		cpdV6TagData.PutString(MU8STR("Type"), strvBoatType);
+		cpdV6TagData.PutString(MU8STR("Type"), std::move(strBoatType));
 
 		return;
 	} while (false);
@@ -257,9 +259,9 @@ NBT_Type::String MapEntityTypeIdForDisplay(NBT_Type::String &strId, const NBT_Ty
 		static constexpr auto strvChestBoatSuffix = MU8STRV("_chest_boat");
 		static constexpr auto strvChestRaftSuffix = MU8STRV("_chest_raft");
 
-		NBT_Type::String::View strvBoatType;
-		if (!ProcessBoatMappings(strId, strId, strvBoatType, strvBoatSuffix, strvChestBoatSuffix) &&
-			!ProcessBoatMappings(strId, strId, strvBoatType, strvRaftSuffix, strvChestRaftSuffix))
+		NBT_Type::String strBoatType;//drop
+		if (!ProcessBoatMappings(strId, strId, strBoatType, strvBoatSuffix, strvChestBoatSuffix) &&
+			!ProcessBoatMappings(strId, strId, strBoatType, strvRaftSuffix, strvChestRaftSuffix))
 		{
 			break;
 		}

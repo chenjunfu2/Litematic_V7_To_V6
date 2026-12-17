@@ -5,7 +5,7 @@
 #include <memory>
 #include "UUID_Tools.hpp"
 
-NBT_Type::String AttributeNameMap(const NBT_Type::String &strAttrName)
+const NBT_Type::String &AttributeNameMap(const NBT_Type::String &strAttrName)
 {
 	const static std::unordered_map<NBT_Type::String, NBT_Type::String> mapAttributeName =
 	{

@@ -204,7 +204,7 @@ bool ProcessWritableBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type:
 					nodeOut.SetString({});
 					return true;//未知页面保持页码
 				}
-				nodeOut.SetString(*pRaw);
+				nodeOut.SetString(std::move(*pRaw));
 
 				if (auto *pFiltered = cpdPage.HasString(MU8STR("filtered")); pFiltered != NULL)
 				{
@@ -280,7 +280,7 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 		//低版本使用书与笔处理过程的代理，平台格式，字符串处理
 		if (Invoker::Process<ProcessWritableBookContent>(cpdV7TagVal, strV7TagKey, cpdV6TagData, iV7McDataVersion) == ProcessResult::Fail)
 		{
-			cpdV6TagData.Put(strV7TagKey, cpdV7TagVal);
+			cpdV6TagData.Put(strV7TagKey, std::move(cpdV7TagVal));
 		}
 		return;
 	}
