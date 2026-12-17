@@ -74,26 +74,32 @@ void ProcessFireworkExplosion(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &
 
 void ProcessFireworks(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STR("flight_duration"), cpdV6Tag, MU8STR("Flight"), 1);
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STR("flight_duration"), cpdV6Tag, MU8STR("Flight"), 1);
 
-	auto *pExplosions = cpdV7Tag.HasList(MU8STR("explosions"));
-	if (pExplosions != NULL)
-	{
-		auto &listV7 = *pExplosions;
-		NBT_Type::List listV6;
-
-		for (auto &itV7Entry : listV7)
+	(void)TryRenameTransfer<NBT_TAG::List, NBT_TAG::List>(
+		cpdV7Tag, MU8STR("explosions"),
+		cpdV6Tag, MU8STR("Explosions"),
+		[&iV7McDataVersion](auto &listExpV7, auto &listExpV6)
 		{
-			(void)Invoker::TransferOrDrop<ProcessFireworkExplosion>(
-				[&listV6](NBT_Type::Compound &cpdV6Explosion)
+			TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+				listExpV7,
+				listExpV6,
+				[&iV7McDataVersion](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
 				{
-					listV6.AddBack(std::move(cpdV6Explosion));
-				}, itV7Entry, iV7McDataVersion
-			);
-		}
+					(void)Invoker::TransferOrDrop<ProcessFireworkExplosion>(
+						[&cpdV6Entry](NBT_Type::Compound &cpdV6Explosion)
+						{
+							cpdV6Entry = std::move(cpdV6Explosion);
+						}, cpdV7Entry, iV7McDataVersion
+					);
 
-		cpdV6Tag.PutList(MU8STR("Explosions"), std::move(listV6));
-	}
+					return true;
+				}
+			);
+
+			return true;
+		}
+	);
 
 	return;
 }
@@ -459,12 +465,15 @@ bool ProcessTropicalFishData(NBT_Type::String &strV7TagVal, const NBT_Type::Stri
 
 void ProcessItemComponentsAndMappingItemId(NBT_Type::Compound &cpdV7Item, NBT_Type::Compound &cpdV6Item, NBT_Type::String &strItemId, const NBT_Type::Int iV7McDataVersion)
 {
-	if (auto *pV7Tag = cpdV7Item.HasCompound(MU8STR("components")); pV7Tag != NULL)
-	{
-		NBT_Type::Compound cpdV6Tag;
-		ProcessComponentsTag(*pV7Tag,  cpdV6Tag, strItemId, iV7McDataVersion);
-		cpdV6Item.PutCompound(MU8STR("tag"), std::move(cpdV6Tag));
-	}
+	TryRenameTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(
+		cpdV7Item, MU8STR("components"),
+		cpdV6Item, MU8STR("tag"),
+		[&](auto &cpdV7Tag, auto &cpdV6Tag)
+		{
+			ProcessComponentsTag(cpdV7Tag, cpdV6Tag, strItemId, iV7McDataVersion);
+			return true;
+		}
+	);
 
 	//映射物品ID
 	(void)ItemIdMap(strItemId, strItemId, iV7McDataVersion);
@@ -624,14 +633,11 @@ bool ProcessSingleItemNested(NBT_Type::List &listV7Tag, NBT_Type::Compound &cpdV
 	return true;
 }
 
-void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
-	auto &cpdV7 = cpdV7Tag;
-	auto &cpdV6 = nodeV6Tag.SetCompound();
+	TryRenameMove<NBT_TAG::Double>(cpdV7Tag, MU8STRV("amount"), cpdV6Tag, MU8STRV("Amount"));
 
-	TryRenameMove<NBT_TAG::Double>(cpdV7, MU8STRV("amount"), cpdV6, MU8STRV("Amount"));
-
-	TryRenameTransfer<NBT_TAG::String>(cpdV7, MU8STRV("type"), cpdV6, MU8STRV("AttributeName"),
+	TryRenameTransfer<NBT_TAG::String>(cpdV7Tag, MU8STRV("type"), cpdV6Tag, MU8STRV("AttributeName"),
 		[iV7McDataVersion](NBT_Type::String &v7Val, NBT_Node &v6Val) -> bool
 		{
 			if (iV7McDataVersion >= MC_1_21_2_MINECRAFT_DATA_VERSION)
@@ -648,31 +654,31 @@ void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, con
 
 	if (iV7McDataVersion >= MC_1_21_0_MINECRAFT_DATA_VERSION)
 	{
-		if (auto *pId = cpdV7.HasString(MU8STRV("id")); pId != NULL)
+		if (auto *pId = cpdV7Tag.HasString(MU8STRV("id")); pId != NULL)
 		{
 			static const NBT_Type::String strEmpty = MU8STR("");//空str占位符，全局静态减少重复构建开销，复用Entity的转换
 			AttributeInfo info = AttributeInfoMap(*pId, strEmpty);
 
 			if (info.bIsRandomUuid)
 			{
-				cpdV6.PutString(MU8STRV("Name"), std::move(info.name));//name被映射，uuid随机生成
+				cpdV6Tag.PutString(MU8STRV("Name"), std::move(info.name));//name被映射，uuid随机生成
 				UUID uuid = NameUuidFromBytes(pId->data(), pId->size());//从原始id生成uuid，确定值
-				cpdV6.PutIntArray(MU8STRV("UUID"), UUID2IntArray(uuid));//放入uuid
+				cpdV6Tag.PutIntArray(MU8STRV("UUID"), UUID2IntArray(uuid));//放入uuid
 			}
 			else
 			{
-				cpdV6.PutString(MU8STRV("Name"), std::move(*pId));//uuid被映射，name直接消费
-				cpdV6.PutIntArray(MU8STRV("UUID"), UUID2IntArray(info.uuid));//放入映射uuid
+				cpdV6Tag.PutString(MU8STRV("Name"), std::move(*pId));//uuid被映射，name直接消费
+				cpdV6Tag.PutIntArray(MU8STRV("UUID"), UUID2IntArray(info.uuid));//放入映射uuid
 			}
 		}
 	}
 	else
 	{
-		TryRenameMove<NBT_TAG::String>(cpdV7, MU8STRV("name"), cpdV6, MU8STRV("Name"));
-		TryRenameMove<NBT_TAG::IntArray>(cpdV7, MU8STRV("uuid"), cpdV6, MU8STRV("UUID"));
+		TryRenameMove<NBT_TAG::String>(cpdV7Tag, MU8STRV("name"), cpdV6Tag, MU8STRV("Name"));
+		TryRenameMove<NBT_TAG::IntArray>(cpdV7Tag, MU8STRV("uuid"), cpdV6Tag, MU8STRV("UUID"));
 	}
 
-	TryRenameTransfer<NBT_TAG::String>(cpdV7, MU8STRV("operation"), cpdV6, MU8STRV("Operation"),
+	TryRenameTransfer<NBT_TAG::String>(cpdV7Tag, MU8STRV("operation"), cpdV6Tag, MU8STRV("Operation"),
 		[](NBT_Type::String &v7Val, NBT_Node &v6Val) -> bool
 		{
 			v6Val.SetInt(AttributeOperationMap(v7Val));
@@ -680,7 +686,7 @@ void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Node &nodeV6Tag, con
 		}
 	);
 
-	TryRenameTransfer<NBT_TAG::String>(cpdV7, MU8STRV("slot"), cpdV6, MU8STRV("Slot"),
+	TryRenameTransfer<NBT_TAG::String>(cpdV7Tag, MU8STRV("slot"), cpdV6Tag, MU8STRV("Slot"),
 		[](NBT_Type::String &v7Val, NBT_Node &v6Val) -> bool
 		{
 			//1.20.4-中省略等同于any
@@ -720,18 +726,15 @@ ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Type::List &lis
 		return ProcessResult::Fail;
 	}
 
-	for (auto &it : *pModifiers)
-	{
-		if (!it.IsCompound())
+	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+		*pModifiers,
+		listV6Tag,
+		[&](auto &cpdV7, auto &cpdV6, size_t i)
 		{
-			listV6Tag.AddBack(std::move(it));
-			continue;
+			ProcessItemModifiers(cpdV7, cpdV6, iV7McDataVersion);
+			return true;
 		}
-
-		NBT_Node tmpV6Node;
-		ProcessItemModifiers(it.GetCompound(), tmpV6Node, iV7McDataVersion);
-		listV6Tag.AddBack(std::move(tmpV6Node));
-	}
+	);
 
 	return listV6Tag.Empty() ? ProcessResult::Drop : ProcessResult::Done;
 }

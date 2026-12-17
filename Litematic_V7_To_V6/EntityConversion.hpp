@@ -277,45 +277,36 @@ NBT_Type::String MapEntityTypeIdForDisplay(NBT_Type::String &strId, const NBT_Ty
 	return std::move(strId);
 }
 
-void ProcessEntityModifiers(NBT_Node &V7Tag, NBT_Node &V6Tag, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion)
+void ProcessEntityModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion)
 {
-	if (!V7Tag.IsCompound())
-	{
-		V6Tag = std::move(V7Tag);
-		return;
-	}
-
-	auto &cpdV7 = V7Tag.GetCompound();
-	auto &cpdV6 = V6Tag.SetCompound();
-
 	if (iV7McDataVersion >= MC_1_21_0_MINECRAFT_DATA_VERSION)
 	{
-		if (auto *pId = cpdV7.HasString(MU8STRV("id")); pId != NULL)
+		if (auto *pId = cpdV7Tag.HasString(MU8STRV("id")); pId != NULL)
 		{
 			AttributeInfo info = AttributeInfoMap(*pId, strEntityId);//顺手的事
 
 			if (info.bIsRandomUuid)
 			{
-				cpdV6.PutString(MU8STRV("Name"), std::move(info.name));//name被映射，uuid随机生成
+				cpdV6Tag.PutString(MU8STRV("Name"), std::move(info.name));//name被映射，uuid随机生成
 				UUID uuid = NameUuidFromBytes(pId->data(), pId->size());//从原始id生成uuid，确定值
-				cpdV6.PutIntArray(MU8STRV("UUID"), UUID2IntArray(uuid));//放入uuid
+				cpdV6Tag.PutIntArray(MU8STRV("UUID"), UUID2IntArray(uuid));//放入uuid
 			}
 			else
 			{
-				cpdV6.PutString(MU8STRV("Name"), std::move(*pId));//uuid被映射，name直接消费
-				cpdV6.PutIntArray(MU8STRV("UUID"), UUID2IntArray(info.uuid));//放入映射uuid
+				cpdV6Tag.PutString(MU8STRV("Name"), std::move(*pId));//uuid被映射，name直接消费
+				cpdV6Tag.PutIntArray(MU8STRV("UUID"), UUID2IntArray(info.uuid));//放入映射uuid
 			}
 		}
 	}
 	else//实体侧Ojang忘记改名了，就物品侧改了，原始映射即可
 	{
-		TryRenameMove<NBT_TAG::String>(cpdV7, MU8STRV("Name"), cpdV6, MU8STRV("Name"));
-		TryRenameMove<NBT_TAG::IntArray>(cpdV7, MU8STRV("UUID"), cpdV6, MU8STRV("UUID"));
+		TryRenameMove<NBT_TAG::String>(cpdV7Tag, MU8STRV("Name"), cpdV6Tag, MU8STRV("Name"));
+		TryRenameMove<NBT_TAG::IntArray>(cpdV7Tag, MU8STRV("UUID"), cpdV6Tag, MU8STRV("UUID"));
 	}
 
-	TryRenameMove<NBT_TAG::Double>(cpdV7, MU8STRV("amount"), cpdV6, MU8STRV("Amount"));
+	TryRenameMove<NBT_TAG::Double>(cpdV7Tag, MU8STRV("amount"), cpdV6Tag, MU8STRV("Amount"));
 
-	TryRenameTransfer<NBT_TAG::String>(cpdV7, MU8STRV("operation"), cpdV6, MU8STRV("Operation"),
+	TryRenameTransfer<NBT_TAG::String>(cpdV7Tag, MU8STRV("operation"), cpdV6Tag, MU8STRV("Operation"),
 		[](NBT_Type::String &v7Val, NBT_Node &v6Val) -> bool
 		{
 			v6Val.SetInt(AttributeOperationMap(v7Val));
@@ -328,51 +319,53 @@ void ProcessEntityModifiers(NBT_Node &V7Tag, NBT_Node &V6Tag, const NBT_Type::St
 
 void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	for (auto &itV7Entry : listV7Tag)
-	{
-		if (!itV7Entry.IsCompound())
+	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+		listV7Tag,
+		listV6Tag,
+		[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
 		{
-			continue;
+			TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
+				cpdV7Entry, MU8STRV("id"),
+				cpdV6Entry, MU8STRV("Name"),
+				[iV7McDataVersion](auto &strV7Val, auto &strV6Val) -> bool
+				{
+					if (iV7McDataVersion >= MC_1_21_2_MINECRAFT_DATA_VERSION)
+					{
+						strV6Val = AttributeNameMap(strV7Val);
+					}
+					else
+					{
+						strV6Val = std::move(strV7Val);//老版本无需映射（1.21.2前无修改）
+					}
+					return true;
+				}
+			);
+
+			(void)TryRenameMove<NBT_TAG::Double>(cpdV7Entry, MU8STR("base"), cpdV6Entry, MU8STR("Base"), 0.0);
+
+			TryRenameTransfer<NBT_TAG::List, NBT_TAG::List>(
+				cpdV7Entry, MU8STRV("modifiers"),
+				cpdV6Entry, MU8STR("Modifiers"),
+				[&strEntityId, iV7McDataVersion](auto &listV7, auto &listV6) -> bool
+				{
+					TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+						listV7,
+						listV6,
+						[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
+						{
+							ProcessEntityModifiers(cpdV7Entry, cpdV6Entry, strEntityId, iV7McDataVersion);
+							return true;
+						},
+						KeepElement{}//fallback
+					);
+
+					return !listV6.Empty();//非空返回true被插入，否则丢弃
+				}
+			);
+
+			return true;
 		}
-
-		auto &cpdV7Entry = itV7Entry.GetCompound();
-		NBT_Type::Compound cpdV6Entry;
-
-		TryRenameTransfer<NBT_TAG::String>(cpdV7Entry, MU8STRV("id"), cpdV6Entry, MU8STRV("Name"),
-			[iV7McDataVersion](NBT_Type::String &v7Val, NBT_Node &v6Val) -> bool
-			{
-				if (iV7McDataVersion >= MC_1_21_2_MINECRAFT_DATA_VERSION)
-				{
-					v6Val.SetString(AttributeNameMap(v7Val));
-				}
-				else
-				{
-					v6Val.SetString(std::move(v7Val));//老版本无需映射（1.21.2前无修改）
-				}
-				return true;
-			}
-		);
-
-		TryRenameMove<NBT_TAG::Double>(cpdV7Entry, MU8STR("base"), cpdV6Entry, MU8STR("Base"), 0.0);
-
-		TryRenameTransfer<NBT_TAG::List>(cpdV7Entry, MU8STRV("modifiers"), cpdV6Entry, MU8STR("Modifiers"),
-			[&strEntityId, iV7McDataVersion](NBT_Type::List &v7Val, NBT_Node &v6Val) -> bool
-			{
-				NBT_Type::List &listV6Modifiers = v6Val.SetList();
-				for (auto &v7It : v7Val)
-				{
-					NBT_Node v6Tmp{};
-					ProcessEntityModifiers(v7It, v6Tmp, strEntityId, iV7McDataVersion);
-					listV6Modifiers.AddBack(std::move(v6Tmp));
-				}
-
-				return !listV6Modifiers.Empty();//非空返回true被插入，否则丢弃
-			}
-		);
-
-		listV6Tag.AddBackCompound(std::move(cpdV6Entry));
-	}
-
+	);
 	return;
 }
 

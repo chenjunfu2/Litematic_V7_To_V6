@@ -80,33 +80,30 @@ bool ProcessBlockPos(NBT_Type::IntArray &iarrV7Tag, NBT_Type::Compound &cpdV6Tag
 
 void ProcessBees(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	for (auto &itV7Entry : listV7Tag)
-	{
-		if (!itV7Entry.IsCompound())
+	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+		listV7Tag,
+		listV6Tag,
+		[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
 		{
-			continue;
+			(void)TryRenameMove<NBT_TAG::Int>(cpdV7Entry, MU8STR("ticks_in_hive"), cpdV6Entry, MU8STR("TicksInHive"), 0);
+			(void)TryRenameMove<NBT_TAG::Int>(cpdV7Entry, MU8STR("min_ticks_in_hive"), cpdV6Entry, MU8STR("MinOccupationTicks"), 0);
+
+			//处理实体数据转换
+			(void)TryRenameTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(
+				cpdV7Entry, MU8STR("entity_data"),
+				cpdV6Entry, MU8STR("EntityData"),
+				[&iV7McDataVersion](auto &cpdIn, auto &cpdOut)
+				{
+					//实体转换代理
+					ProcessEntity(cpdIn, cpdOut, iV7McDataVersion);
+					return true;
+				},
+				NBT_Type::Compound{}//fallback
+			);
+
+			return true;
 		}
-
-		//获取类型，并新建类型
-		auto &cpdV7Entry = itV7Entry.GetCompound();
-		auto &cpdV6Entry = listV6Tag.AddBackCompound({}).GetCompound();
-
-		(void)TryRenameMove<NBT_TAG::Int>(cpdV7Entry, MU8STR("ticks_in_hive"), cpdV6Entry, MU8STR("TicksInHive"), 0);
-		(void)TryRenameMove<NBT_TAG::Int>(cpdV7Entry, MU8STR("min_ticks_in_hive"), cpdV6Entry, MU8STR("MinOccupationTicks"), 0);
-
-		//处理实体数据转换
-		(void)TryRenameTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(
-			cpdV7Entry, MU8STR("entity_data"),
-			cpdV6Entry, MU8STR("EntityData"),
-			[&iV7McDataVersion](auto &cpdIn, auto &cpdOut)
-			{
-				//实体转换代理
-				ProcessEntity(cpdIn, cpdOut, iV7McDataVersion);
-				return true;
-			},
-			NBT_Type::Compound{}//fallback
-		);
-	}
+	);
 
 	return;
 }
@@ -171,17 +168,19 @@ bool ProcessTextComponentListTag(NBT_Type::List &listV7Tag, NBT_Type::List &list
 	}
 
 	//1.21.4后修改
-	for (auto &it : listV7Tag)
-	{
-		NBT_Type::String strJsonTemp{};
-		if (!ProcessTextComponent(it, strJsonTemp, iV7McDataVersion))//目标只能是字符串，不论是str、cpd、list都直接序列化为字符串
+	TryTransferList<NBT_TAG::ENUM_END, NBT_TAG::String>(
+		listV7Tag,
+		listV6Tag,
+		[&](auto &nodeText, auto &strText, size_t i)//node in，不会类型查找失败，fallback总是内部
 		{
-			listV6Tag.AddBackString({});//语义改动，字符串列表不能回退入其它类型，否则会被包装，只能为空string（单一类型列表）才能保持原始类型。
-			continue;
-		}
+			if (!ProcessTextComponent(nodeText, strText, iV7McDataVersion))//目标只能是字符串，不论是str、cpd、list都直接序列化为字符串
+			{
+				strText = NBT_Type::String{};//语义改动，字符串列表不能回退入其它类型，否则会被包装，只能为空string（单一类型列表）才能保持原始类型。
+			}
 
-		listV6Tag.AddBackString(std::move(strJsonTemp));
-	}
+			return true;//success always
+		}
+	);
 
 	return true;
 }

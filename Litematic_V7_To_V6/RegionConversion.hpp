@@ -40,18 +40,16 @@ bool ProcessRegion(NBT_Type::Compound &cpdV7RegionData, NBT_Type::Compound &cpdV
 		}
 
 		auto &listV6BlockStatePalette = cpdV6RegionData.PutList(MU8STR("BlockStatePalette"), {}).first->second.GetList();
-		for (auto &nodeBlockState : *pBlockStatePalette)
-		{
-			auto *pCpdBlockState = nodeBlockState.GetIfCompound();
-			if (pCpdBlockState == NULL)
+		TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+			*pBlockStatePalette,
+			listV6BlockStatePalette,
+			[&](auto &cpdV7BlockState, auto &cpdV6BlockState, size_t i)
 			{
-				listV6BlockStatePalette.AddBack(std::move(nodeBlockState));
-				continue;
-			}
-
-			auto &cpdNode = listV6BlockStatePalette.AddBackCompound({}).GetCompound();
-			ProcessBlock(*pCpdBlockState, cpdNode, iV7McDataVersion);
-		}
+				ProcessBlock(cpdV7BlockState, cpdV6BlockState, iV7McDataVersion);
+				return true;
+			},
+			KeepElement{}//fallback
+		);
 	} while (false);
 
 	//实体处理（包含物品处理，备注：实体内可能包含物品，物品实体本身就算一种内部包含物品的实体，根据NBT标签的形式来看可以这么分类）
@@ -64,18 +62,16 @@ bool ProcessRegion(NBT_Type::Compound &cpdV7RegionData, NBT_Type::Compound &cpdV
 		}
 
 		auto &listV6EntityList = cpdV6RegionData.PutList(MU8STR("Entities"), {}).first->second.GetList();
-		for (auto &nodeEntity : *pEntities)
-		{
-			auto *pCpdEntity = nodeEntity.GetIfCompound();
-			if (pCpdEntity == NULL)
+		TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+			*pEntities,
+			listV6EntityList,
+			[&](auto &cpdV7Entity, auto &cpdV6Entity, size_t i)
 			{
-				listV6EntityList.AddBack(std::move(nodeEntity));
-				continue;
-			}
-
-			auto &cpdNode = listV6EntityList.AddBackCompound({}).GetCompound();
-			ProcessEntity(*pCpdEntity, cpdNode, iV7McDataVersion);
-		}
+				ProcessEntity(cpdV7Entity, cpdV6Entity, iV7McDataVersion);
+				return true;
+			},
+			KeepElement{}//fallback
+		);
 	} while (false);
 
 	//方块实体处理（包含物品处理，备注：方块实体内可能包含物品）
@@ -88,18 +84,16 @@ bool ProcessRegion(NBT_Type::Compound &cpdV7RegionData, NBT_Type::Compound &cpdV
 		}
 
 		auto &listV6TileEntityList = cpdV6RegionData.PutList(MU8STR("TileEntities"), {}).first->second.GetList();
-		for (auto &nodeTileEntity : *pTileEntities)
-		{
-			auto *pCpdTileEntity = nodeTileEntity.GetIfCompound();
-			if (pCpdTileEntity == NULL)
+		TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+			*pTileEntities,
+			listV6TileEntityList,
+			[&](auto &cpdV7TileEntity, auto &cpdV6TileEntity, size_t i)
 			{
-				listV6TileEntityList.AddBack(std::move(nodeTileEntity));
-				continue;
-			}
-
-			auto &cpdNode = listV6TileEntityList.AddBackCompound({}).GetCompound();
-			ProcessTileEntity(*pCpdTileEntity, cpdNode, iV7McDataVersion);
-		}
+				ProcessTileEntity(cpdV7TileEntity, cpdV6TileEntity, iV7McDataVersion);
+				return true;
+			},
+			KeepElement{}//fallback
+		);
 	} while (false);
 
 
