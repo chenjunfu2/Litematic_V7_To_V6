@@ -314,7 +314,7 @@ NBT_Node *TryTransfer(NBT_Type::Compound &cpdSource, NBT_Type::Compound &cpdTarg
 }
 
 /*
-TryTransferBackListElements：把 listSource 按顺序投影到 listTarget。
+TryTransferList：把 listSource 按顺序投影到 listTarget。
 
 每个源元素最多产生一个目标元素，index 为源列表下标，从 0 开始，包含被跳过的元素。
 
@@ -338,7 +338,7 @@ TryTransferBackListElements：把 listSource 按顺序投影到 listTarget。
 - 函数没有整体返回值，每个元素独立处理。
 */
 
-struct KeepElement//标记类型，仅TryTransferBackListElements使用
+struct KeepElement//标记类型，仅TryTransferList使用
 {};
 
 template<NBT_TAG tagType = NBT_TAG::ENUM_END, NBT_TAG tagOutType = NBT_TAG::ENUM_END, typename DV = NoneValue, typename F>
@@ -358,7 +358,7 @@ requires
 		NBT_Type::IsValidType_V<Bare_T<DV>>
 	)
 )// use: [](NBT_Node/NBT_Type::xxx &v7Val, NBT_Node/NBT_Type::xxx &v6Val, size_t) -> bool {};
-void TryTransferBackListElements(NBT_Type::List &listSource, NBT_Type::List &listTarget, F &&funcTransfer, DV &&defaultVal = DV{})//列表转换后插版本
+void TryTransferList(NBT_Type::List &listSource, NBT_Type::List &listTarget, F &&funcTransfer, DV &&defaultVal = DV{})//列表转换后插版本
 {
 	for (size_t i = (size_t)-1; auto &itSource : listSource)//unsigned类型环绕良定义。
 	{

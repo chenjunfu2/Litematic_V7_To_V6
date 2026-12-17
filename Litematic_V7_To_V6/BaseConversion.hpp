@@ -113,7 +113,7 @@ void ProcessBees(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT
 
 void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	TryTransferBackListElements<NBT_TAG::Compound, NBT_TAG::Compound>(
+	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
 		listV7Tag, listV6Tag,
 		[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
 		{
@@ -189,15 +189,9 @@ bool ProcessTextComponentListTag(NBT_Type::List &listV7Tag, NBT_Type::List &list
 void ProcessSkullProfile(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	//UUID
-	if (auto *pId = cpdV7Tag.HasIntArray(MU8STR("id")); pId != NULL)
-	{
-		cpdV6Tag.PutIntArray(MU8STR("Id"), std::move(*pId));
-	}
+	(void)TryRenameMove<NBT_TAG::IntArray>(cpdV7Tag, MU8STR("id"), cpdV6Tag, MU8STR("Id"));
 	//Name
-	if (auto *pName = cpdV7Tag.HasString(MU8STR("name")); pName != NULL)
-	{
-		cpdV6Tag.PutString(MU8STR("Name"), std::move(*pName));
-	}
+	(void)TryRenameMove<NBT_TAG::String>(cpdV7Tag, MU8STR("name"), cpdV6Tag, MU8STR("Name"));
 
 	auto *pProperties = cpdV7Tag.Has(MU8STR("properties"));
 	if (pProperties == NULL)
@@ -208,39 +202,29 @@ void ProcessSkullProfile(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6
 	NBT_Type::List listTextures;
 	if (pProperties->IsList())
 	{
-		for (auto &itEntry : pProperties->GetList())
-		{
-			if (!itEntry.IsCompound())
+		TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+			pProperties->GetList(),
+			listTextures,
+			[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
 			{
-				continue;
+				//必须有名称且为纹理
+				auto *pName = cpdV7Entry.HasString(MU8STR("name"));
+				if (pName == NULL || *pName != MU8STRV("textures"))
+				{
+					return false;
+				}
+
+				//必须有纹理数据
+				if (!TryRenameMove(cpdV7Entry, MU8STR("value"), cpdV6Entry, MU8STR("Value")))
+				{
+					return false;
+				}
+
+				//可选签名
+				(void)TryRenameMove(cpdV7Entry, MU8STR("signature"), cpdV6Entry, MU8STR("Signature"));
+				return true;
 			}
-
-			auto &cpdV7Entry = itEntry.GetCompound();
-			NBT_Type::Compound cpdV6Entry;
-
-			//必须有名称且为纹理
-			auto *pName = cpdV7Entry.HasString(MU8STR("name"));
-			if (pName == NULL || *pName != MU8STRV("textures"))
-			{
-				continue;
-			}
-
-			//必须有纹理数据
-			auto *pValue = cpdV7Entry.HasString(MU8STR("value"));
-			if (pValue == NULL)
-			{
-				continue;
-			}
-			cpdV6Entry.PutString(MU8STR("Value"), *pValue);
-
-			//可选签名
-			if (auto *pSignature = cpdV7Entry.HasString(MU8STR("signature")); pSignature != NULL)
-			{
-				cpdV6Entry.PutString(MU8STR("Signature"), *pSignature);
-			}
-
-			listTextures.AddBackCompound(std::move(cpdV6Entry));
-		}
+		);
 	}
 	else if (pProperties->IsCompound())
 	{
@@ -250,19 +234,15 @@ void ProcessSkullProfile(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6
 			return;//不存在样式
 		}
 
-		for (auto &itTexture : *pTextures)
-		{
-			if (!itTexture.IsString())
+		TryTransferList<NBT_TAG::String, NBT_TAG::Compound>(
+			*pTextures,
+			listTextures,
+			[&](auto &strTexture, auto &cpdV6Entry, size_t i)
 			{
-				continue;
+				cpdV6Entry.PutString(MU8STR("Value"), std::move(strTexture));
+				return true;
 			}
-
-			auto &strTexture = itTexture.GetString();
-			NBT_Type::Compound cpdV6Entry;
-
-			cpdV6Entry.PutString(MU8STR("Value"), std::move(strTexture));
-			listTextures.AddBackCompound(std::move(cpdV6Entry));
-		}
+		);
 	}
 	else//无法解析的类型
 	{
@@ -271,7 +251,11 @@ void ProcessSkullProfile(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6
 
 	if (!listTextures.Empty())
 	{
-		cpdV6Tag.PutCompound(MU8STR("Properties"), NBT_Type::Compound{ {MU8STR("textures"), NBT_Node{ std::move(listTextures) }} });
+		cpdV6Tag.PutCompound(MU8STR("Properties"),
+			NBT_Type::Compound{ 
+				{ MU8STR("textures"), NBT_Node{ std::move(listTextures) } },
+			}
+		);
 	}
 
 	return;
