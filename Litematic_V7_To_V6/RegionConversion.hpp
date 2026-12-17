@@ -10,22 +10,6 @@
 bool ProcessRegion(NBT_Type::Compound &cpdV7RegionData, NBT_Type::Compound &cpdV6RegionData, const NBT_Type::Int iV7McDataVersion)
 {
 	//先转移不变数据，然后处理实体与方块实体
-
-	//简易处理函数
-	auto TransferDirectOptionalField = [&](const NBT_Type::String &strKey, NBT_TAG tag) -> bool
-	{
-		auto *pField = cpdV7RegionData.Has(strKey);
-		if (pField != NULL &&
-			(tag == NBT_TAG::ENUM_END || pField->GetTag() == tag))//ENUM_END表示接受任意类型，否则强匹配指定类型
-		{
-			cpdV6RegionData.Put(strKey, std::move(*pField));
-			return true;
-		}
-
-		return false;
-	};
-
-
 	//这两个必须有，否则失败
 	if (!TryMove<NBT_TAG::Compound>(cpdV7RegionData, cpdV6RegionData, MU8STR("Position")))
 	{

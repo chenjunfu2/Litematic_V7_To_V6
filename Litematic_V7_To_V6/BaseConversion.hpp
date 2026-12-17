@@ -95,17 +95,17 @@ void ProcessBees(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT
 		TryRenameMove<NBT_TAG::Int>(cpdV7Entry, MU8STR("min_ticks_in_hive"), cpdV6Entry, MU8STR("MinOccupationTicks"), 0);
 
 		//处理实体数据转换
-		auto *pFind = cpdV7Entry.HasCompound(MU8STR("entity_data"));
-		if (pFind == NULL)
-		{
-			cpdV6Entry.PutCompound(MU8STR("EntityData"), {});//没有则插入空值返回
-			continue;
-		}
-
-		//实体转换代理
-		NBT_Type::Compound cpdV6EntityData;
-		ProcessEntity(*pFind, cpdV6EntityData, iV7McDataVersion);
-		cpdV6Entry.PutCompound(MU8STR("EntityData"), std::move(cpdV6EntityData));
+		TryRenameTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(
+			cpdV7Entry, MU8STR("entity_data"),
+			cpdV6Entry, MU8STR("EntityData"),
+			[&iV7McDataVersion](NBT_Type::Compound &cpdIn, NBT_Type::Compound &cpdOut)
+			{
+				//实体转换代理
+				ProcessEntity(cpdIn, cpdOut, iV7McDataVersion);
+				return true;
+			},
+			NBT_Type::Compound{}//fallback
+		);
 	}
 
 	return;

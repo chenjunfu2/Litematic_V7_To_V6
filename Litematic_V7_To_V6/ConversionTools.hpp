@@ -152,8 +152,12 @@ NBT_Node *TryRenameMove(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type:
 template<NBT_TAG tagType = NBT_TAG::ENUM_END, typename DV = NoneValue, IsNBTKeyString SK>
 requires
 (
-	IsNoneValue<DV> ||
-	std::is_constructible_v<TagToTypeSafe_T<tagType>, DV>
+	requires(NBT_Type::Compound &cpdSource, NBT_Type::Compound &cpdTarget, SK &&strKey, DV &&defaultVal)
+	{
+		{
+			TryRenameMove<tagType>(cpdSource, strKey, cpdTarget, std::forward<SK>(strKey), std::forward<DV>(defaultVal))
+		} -> std::same_as<NBT_Node *>;
+	}
 )
 [[nodiscard]]
 NBT_Node *TryMove(NBT_Type::Compound &cpdSource, NBT_Type::Compound &cpdTarget, SK &&strKey, DV &&defaultVal = DV{})
@@ -213,30 +217,39 @@ NBT_Node *TryRenameCast(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type:
 	{
 		return NULL;
 	}
-	
 }
 
-template<NBT_TAG tagType = NBT_TAG::ENUM_END, typename DV = NoneValue, IsNBTKeyString SS, IsNBTKeyString ST, typename F>
+template<NBT_TAG tagSourceType, NBT_TAG tagTargetType, typename DV = NoneValue, IsNBTKeyString SK>
 requires
 (
-	((
-		tagType == NBT_TAG::ENUM_END &&
-		std::same_as<std::invoke_result_t<F, NBT_Node &, NBT_Node &>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
-	) ||
-	(
-		tagType < NBT_TAG::ENUM_END &&//短路求值保护NBT_Type::TagToType_T<tagType>中的requires，否则硬错误
-		std::same_as<std::invoke_result_t<F, NBT_Type::TagToType_T<tagType> &, NBT_Node &>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
-	)) &&
+	requires(NBT_Type::Compound &cpdSource, NBT_Type::Compound &cpdTarget, SK &&strKey, DV &&defaultVal)
+	{
+		{
+			TryRenameCast<tagSourceType, tagTargetType>(cpdSource, strKey, cpdTarget, std::forward<SK>(strKey), std::forward<DV>(defaultVal))
+		} -> std::same_as<NBT_Node *>;
+	}
+)
+[[nodiscard]]
+NBT_Node *TryCast(NBT_Type::Compound &cpdSource, NBT_Type::Compound &cpdTarget, SK &&strKey, DV &&defaultVal = DV{})
+{
+	return TryRenameCast<tagSourceType, tagTargetType>(cpdSource, strKey, cpdTarget, std::forward<SK>(strKey), std::forward<DV>(defaultVal));//第一个str引用，第二个str走forward，因为总是先查询，然后才插入，不会导致访问已移动对象。
+}
+
+template<NBT_TAG tagType = NBT_TAG::ENUM_END, NBT_TAG tagOutType = NBT_TAG::ENUM_END, typename DV = NoneValue, IsNBTKeyString SS, IsNBTKeyString ST, typename F>
+requires
+(
+	tagType <= NBT_TAG::ENUM_END &&
+	tagOutType <= NBT_TAG::ENUM_END &&
+	std::same_as<std::invoke_result_t<F, TagToTypeSafe_T<tagType> &, TagToTypeSafe_T<tagOutType> &>, bool> &&//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
 	(
 		IsNoneValue<DV> ||
 		std::same_as<Bare_T<DV>, NBT_Node> ||
 		NBT_Type::IsValidType_V<Bare_T<DV>>
 	)
-)// use: [](NBT_Node/NBT_Type::xxx &v7Val, NBT_Node &v6Val) -> bool {};
+)// use: [](NBT_Node/NBT_Type::xxx &v7Val, NBT_Node/NBT_Type::xxx &v6Val) -> bool {};
 [[nodiscard]]
 NBT_Node *TryRenameTransfer(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_Type::Compound &cpdTarget, ST &&strTarget, F &&funcTransfer, DV &&defaultVal = DV{})
 {
-	using Type_T = TagToTypeSafe_T<tagType>;//NBT_TAG::ENUM_END -> NBT_NODE
 	do
 	{
 		NBT_Node *pSources = cpdSource.Has(std::forward<SS>(strSource));
@@ -245,8 +258,7 @@ NBT_Node *TryRenameTransfer(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_T
 			break;
 		}
 
-		NBT_Node tmpTarget{};
-
+		TagToTypeSafe_T<tagOutType> tmpTarget{};//根据要求准备类型
 		if constexpr (tagType == NBT_TAG::ENUM_END)//不解包
 		{
 			if (!std::invoke(std::forward<F>(funcTransfer), *pSources, tmpTarget))
@@ -256,9 +268,8 @@ NBT_Node *TryRenameTransfer(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_T
 		}
 		else//constexpr
 		{
-			//Type_T这里必不可能为NBT_TAG::ENUM_END
-			//短路求值保护指针
-			auto *pGet = pSources->GetIf<Type_T>();
+			//这里必不可能为NBT_TAG::ENUM_END
+			auto *pGet = pSources->GetIf<TagToTypeSafe_T<tagType>>();
 			if (pGet == NULL)
 			{
 				break;//错误处理
@@ -284,6 +295,22 @@ NBT_Node *TryRenameTransfer(NBT_Type::Compound &cpdSource, SS &&strSource, NBT_T
 	{
 		return NULL;
 	}
+}
+
+template<NBT_TAG tagType = NBT_TAG::ENUM_END, NBT_TAG tagOutType = NBT_TAG::ENUM_END, typename DV = NoneValue, IsNBTKeyString SK, typename F>
+requires
+(
+	requires(NBT_Type::Compound &cpdSource, NBT_Type::Compound &cpdTarget, SK &&strKey, F &&funcTransfer, DV &&defaultVal)
+	{
+		{
+			TryRenameTransfer<tagType, tagOutType>(cpdSource, strKey, cpdTarget, std::forward<SK>(strKey), std::forward<F>(funcTransfer), std::forward<DV>(defaultVal))
+		} -> std::same_as<NBT_Node *>;
+	}
+)// use: [](NBT_Node/NBT_Type::xxx &v7Val, NBT_Node/NBT_Type::xxx &v6Val) -> bool {};
+[[nodiscard]]
+NBT_Node *TryTransfer(NBT_Type::Compound &cpdSource, NBT_Type::Compound &cpdTarget, SK &&strKey, F &&funcTransfer, DV &&defaultVal = DV{})
+{
+	return TryRenameTransfer<tagType, tagOutType>(cpdSource, strKey, cpdTarget, std::forward<SK>(strKey), std::forward<F>(funcTransfer), std::forward<DV>(defaultVal));//第一个str引用，第二个str走forward，因为总是先查询，然后才插入，不会导致访问已移动对象。
 }
 
 /*
@@ -314,22 +341,15 @@ TryTransferBackListElements：把 listSource 按顺序投影到 listTarget。
 struct KeepElement//标记类型，仅TryTransferBackListElements使用
 {};
 
-template<NBT_TAG tagType = NBT_TAG::ENUM_END, typename DV = NoneValue, typename F>
+template<NBT_TAG tagType = NBT_TAG::ENUM_END, NBT_TAG tagOutType = NBT_TAG::ENUM_END, typename DV = NoneValue, typename F>
 requires
 (
-	((
-		IsNoneValue<DV> &&//函数是形式1则DV必须是NoneValue，因为回退值永无作用
-		tagType == NBT_TAG::ENUM_END &&
-		std::same_as<std::invoke_result_t<F, NBT_Node &, NBT_Node &, size_t>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
-	) ||
+	tagType <= NBT_TAG::ENUM_END &&
+	tagOutType <= NBT_TAG::ENUM_END &&
+	std::same_as<std::invoke_result_t<F, TagToTypeSafe_T<tagType> &, TagToTypeSafe_T<tagOutType> &>, bool> &&//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
 	(
-		//形式2则DV不做特别约束
-		tagType < NBT_TAG::ENUM_END &&//短路求值保护NBT_Type::TagToType_T<tagType>中的requires，否则硬错误
-		std::same_as<std::invoke_result_t<F, NBT_Type::TagToType_T<tagType> &, NBT_Node &, size_t>, bool>//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
-	)) &&
-	(
-		IsNoneValue<DV> ||
-		std::same_as<Bare_T<DV>, KeepElement> ||
+		(IsNoneValue<DV> && tagType == NBT_TAG::ENUM_END)||//函数是形式1则DV必须是NoneValue，因为回退值永无作用
+		std::same_as<Bare_T<DV>, KeepElement> ||//形式2则DV不做特别约束
 		std::same_as<Bare_T<DV>, NBT_Node> ||
 		NBT_Type::IsValidType_V<Bare_T<DV>>
 	)
@@ -340,7 +360,7 @@ void TryTransferBackListElements(NBT_Type::List &listSource, NBT_Type::List &lis
 	{
 		++i;//计数
 
-		NBT_Node tmpTarget{};
+		TagToTypeSafe_T<tagOutType> tmpTarget{};//根据要求准备类型
 		if constexpr (tagType == NBT_TAG::ENUM_END)//不解包
 		{
 			if (!std::invoke(std::forward<F>(funcTransfer), itSource, tmpTarget, i))
@@ -351,8 +371,7 @@ void TryTransferBackListElements(NBT_Type::List &listSource, NBT_Type::List &lis
 		else//constexpr
 		{
 			//必不可能为NBT_TAG::ENUM_END
-			using Type_T = NBT_Type::TagToType_T<tagType>;
-			if (auto *pGet = itSource.GetIf<Type_T>(); pGet != NULL)
+			if (auto *pGet = itSource.GetIf<NBT_Type::TagToType_T<tagType>>(); pGet != NULL)
 			{
 				if (!std::invoke(std::forward<F>(funcTransfer), *pGet, tmpTarget, i))
 				{
