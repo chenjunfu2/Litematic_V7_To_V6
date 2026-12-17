@@ -86,14 +86,7 @@ void ProcessFireworks(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag
 				listExpV6,
 				[&iV7McDataVersion](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
 				{
-					(void)Invoker::TransferOrDrop<ProcessFireworkExplosion>(
-						[&cpdV6Entry](NBT_Type::Compound &cpdV6Explosion)
-						{
-							cpdV6Entry = std::move(cpdV6Explosion);
-						}, cpdV7Entry, iV7McDataVersion
-					);
-
-					return true;
+					return Invoker::Process<ProcessFireworkExplosion>(cpdV7Entry, cpdV6Entry, iV7McDataVersion) == ProcessResult::Done;
 				}
 			);
 
@@ -167,14 +160,7 @@ void ProcessLodestoneTracker(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::St
 			cpdV6TagData, MU8STR("LodestonePos"),
 			[&](auto &iarrPos, auto &cpdPos)
 			{
-				Invoker::TransferOrDrop<ProcessBlockPos>(
-					[&cpdPos](auto &cpdV6Pos)
-					{
-						cpdPos = std::move(cpdV6Pos);
-					},
-					iarrPos, iV7McDataVersion
-				);
-				return true;
+				return Invoker::Process<ProcessBlockPos>(iarrPos, cpdPos, iV7McDataVersion) == ProcessResult::Done;
 			}
 		);
 	}
@@ -637,16 +623,18 @@ void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 {
 	TryRenameMove<NBT_TAG::Double>(cpdV7Tag, MU8STRV("amount"), cpdV6Tag, MU8STRV("Amount"));
 
-	TryRenameTransfer<NBT_TAG::String>(cpdV7Tag, MU8STRV("type"), cpdV6Tag, MU8STRV("AttributeName"),
-		[iV7McDataVersion](NBT_Type::String &v7Val, NBT_Node &v6Val) -> bool
+	TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
+		cpdV7Tag, MU8STRV("type"),
+		cpdV6Tag, MU8STRV("AttributeName"),
+		[iV7McDataVersion](auto &strV7Val, auto &strV6Val)
 		{
 			if (iV7McDataVersion >= MC_1_21_2_MINECRAFT_DATA_VERSION)
 			{
-				v6Val.SetString(AttributeNameMap(v7Val));
+				strV6Val = AttributeNameMap(strV7Val);
 			}
 			else
 			{
-				v6Val.SetString(std::move(v7Val));//老版本无需映射（1.21.2前无修改）
+				strV6Val = std::move(strV7Val);//老版本无需映射（1.21.2前无修改）
 			}
 			return true;
 		}
@@ -678,24 +666,28 @@ void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		TryRenameMove<NBT_TAG::IntArray>(cpdV7Tag, MU8STRV("uuid"), cpdV6Tag, MU8STRV("UUID"));
 	}
 
-	TryRenameTransfer<NBT_TAG::String>(cpdV7Tag, MU8STRV("operation"), cpdV6Tag, MU8STRV("Operation"),
-		[](NBT_Type::String &v7Val, NBT_Node &v6Val) -> bool
+	TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
+		cpdV7Tag, MU8STRV("operation"),
+		cpdV6Tag, MU8STRV("Operation"),
+		[](auto &strV7Val, auto &iV6Val)
 		{
-			v6Val.SetInt(AttributeOperationMap(v7Val));
+			iV6Val = AttributeOperationMap(strV7Val);
 			return true;
 		}
 	);
 
-	TryRenameTransfer<NBT_TAG::String>(cpdV7Tag, MU8STRV("slot"), cpdV6Tag, MU8STRV("Slot"),
-		[](NBT_Type::String &v7Val, NBT_Node &v6Val) -> bool
+	TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
+		cpdV7Tag, MU8STRV("slot"),
+		cpdV6Tag, MU8STRV("Slot"),
+		[](auto &strV7Val, auto &strV6Val)
 		{
 			//1.20.4-中省略等同于any
-			if (v7Val == MU8STRV("any"))
+			if (strV7Val == MU8STRV("any"))
 			{
 				return false;//故意返回false让它不要插入，并非失败
 			}
 
-			v6Val.SetString(std::move(v7Val));
+			strV6Val = std::move(strV7Val);
 			return true;
 		}
 	);

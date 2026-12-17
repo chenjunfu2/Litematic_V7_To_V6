@@ -51,15 +51,15 @@ void TrySetHideFlags(NBT_Type::Compound &cpdV7, NBT_Type::Int &iHideFlags, HideF
 	}
 }
 
-//TODO:大量重构复杂重复逻辑为TryRenameMove等辅助函数，减少代码
-//TODO:尽量重构那些ProcessCanBreak、ProcessAttributeModifiers之类的函数内部处理值的方式，除非多个值，否则改成编译期绑定比如ProcessAttributeModifiers<MU8RAW("AttributeModifiers")>
-//TODO:MUSTR尽量全改MU8STRV，NBT库全线支持透明查找
+//需要对照mc源代码，重构完后开始
 //TODO:HideFlags完善（物品相关）
 //TODO:CanPlace、CanBreak等物品其它属性转换，方块状态谓词转换
 //TODO:其它组件转换
+
+//下面无线延期
+//TODO:MUSTR尽量全改MU8STRV，NBT库全线支持透明查找
 //TODO:方块替换功能（配置文件与LUA脚本支持）
 //TODO:方块实体替换功能（仅LUA脚本支持）
-//TODO:全面重构注册表，用模板自动匹配+注册式编译期绑定API替代原始普通绑定，并处理类型回退
 
 bool ProcessBlockPos(NBT_Type::IntArray &iarrV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {

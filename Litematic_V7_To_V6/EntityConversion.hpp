@@ -48,22 +48,16 @@ void ProcessBlockPosExternal(NBT_Type::IntArray &iarrV7TagVal, const NBT_Type::S
 template<size_t SlotSize>
 void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	for (auto &itV7Entry : listV7Tag)
-	{
-		(void)Invoker::Transfer<ProcessSingleItem>(
-			[&listV6Tag](NBT_Type::Compound &cpdV6Entry)
-			{
-				listV6Tag.AddBack(std::move(cpdV6Entry));
-			},
-			[&listV6Tag](NBT_Node &nodeV7Entry, ProcessResult)
-			{
-				if (nodeV7Entry.IsCompound())
-				{
-					listV6Tag.AddBack(std::move(nodeV7Entry));
-				}
-			}, itV7Entry, iV7McDataVersion
-		);
-	}
+	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+		listV7Tag,
+		listV6Tag,
+		[&](auto &cpdV7Entry, auto &cpdV6Entry)
+		{
+			(void)Invoker::Process<ProcessSingleItem>(itV7Entry, cpdV6Entry, iV7McDataVersion);//此处失败外部cpdV6Entry是默认初始化的，直接true插入即可
+			return true;
+		},
+		NBT_Type::Compound{}
+	);
 
 	size_t szSlotSize = SlotSize;
 	if (listV6Tag.Size() < szSlotSize)
@@ -306,10 +300,12 @@ void ProcessEntityModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cp
 
 	TryRenameMove<NBT_TAG::Double>(cpdV7Tag, MU8STRV("amount"), cpdV6Tag, MU8STRV("Amount"));
 
-	TryRenameTransfer<NBT_TAG::String>(cpdV7Tag, MU8STRV("operation"), cpdV6Tag, MU8STRV("Operation"),
-		[](NBT_Type::String &v7Val, NBT_Node &v6Val) -> bool
+	TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
+		cpdV7Tag, MU8STRV("operation"),
+		cpdV6Tag, MU8STRV("Operation"),
+		[](auto &strV7Val, auto &iV6Val) -> bool
 		{
-			v6Val.SetInt(AttributeOperationMap(v7Val));
+			iV6Val = AttributeOperationMap(strV7Val);
 			return true;
 		}
 	);
