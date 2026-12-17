@@ -91,14 +91,14 @@ void ProcessBees(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT
 		auto &cpdV7Entry = itV7Entry.GetCompound();
 		auto &cpdV6Entry = listV6Tag.AddBackCompound({}).GetCompound();
 
-		TryRenameMove<NBT_TAG::Int>(cpdV7Entry, MU8STR("ticks_in_hive"), cpdV6Entry, MU8STR("TicksInHive"), 0);
-		TryRenameMove<NBT_TAG::Int>(cpdV7Entry, MU8STR("min_ticks_in_hive"), cpdV6Entry, MU8STR("MinOccupationTicks"), 0);
+		(void)TryRenameMove<NBT_TAG::Int>(cpdV7Entry, MU8STR("ticks_in_hive"), cpdV6Entry, MU8STR("TicksInHive"), 0);
+		(void)TryRenameMove<NBT_TAG::Int>(cpdV7Entry, MU8STR("min_ticks_in_hive"), cpdV6Entry, MU8STR("MinOccupationTicks"), 0);
 
 		//处理实体数据转换
-		TryRenameTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(
+		(void)TryRenameTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(
 			cpdV7Entry, MU8STR("entity_data"),
 			cpdV6Entry, MU8STR("EntityData"),
-			[&iV7McDataVersion](NBT_Type::Compound &cpdIn, NBT_Type::Compound &cpdOut)
+			[&iV7McDataVersion](auto &cpdIn, auto &cpdOut)
 			{
 				//实体转换代理
 				ProcessEntity(cpdIn, cpdOut, iV7McDataVersion);
@@ -113,6 +113,17 @@ void ProcessBees(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT
 
 void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
+
+	TryTransferBackListElements<NBT_TAG::Compound, NBT_TAG::Compound>(
+		listV7Tag, listV6Tag,
+		[&](auto &cpdV7, auto &cpdV6, size_t)
+		{
+
+
+			return true;
+		}
+	);
+
 	for (auto &itEntry : listV7Tag)
 	{
 		if (!itEntry.IsCompound())
@@ -124,22 +135,28 @@ void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const
 		auto &cpdV6Entry = listV6Tag.AddBackCompound({}).GetCompound();
 
 		//查找并映射颜色
-		NBT_Type::Int iColor = 0;
-		auto *pstrColor = cpdV7Entry.HasString(MU8STR("color"));
-		if (pstrColor != NULL)
-		{
-			iColor = DyeColorMap(*pstrColor);
-		}
-		cpdV6Entry.PutInt(MU8STR("Color"), iColor);//插入
+		(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
+			cpdV7Entry, MU8STR("color"),
+			cpdV6Entry, MU8STR("Color"),
+			[&](auto &strIn, auto &iOut)
+			{
+				iOut = DyeColorMap(strIn);
+				return true;
+			},
+			NBT_Type::Int{ 0 }//fallback
+		);
 
 		//查找并映射图样
-		NBT_Type::String strPattern = MU8STR("b");
-		auto *pstrPattern = cpdV7Entry.HasString(MU8STR("pattern"));
-		if (pstrPattern != NULL)
-		{
-			strPattern = BannerPatternMap(*pstrPattern);
-		}
-		cpdV6Entry.PutString(MU8STR("Pattern"), strPattern);//插入
+		(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
+			cpdV7Entry, MU8STR("pattern"),
+			cpdV6Entry, MU8STR("Pattern"),
+			[&](auto &strIn, auto &strOut)
+			{
+				strOut = BannerPatternMap(strIn);
+				return true;
+			},
+			MU8STR("b")//fallback
+		);
 	}
 
 	return;

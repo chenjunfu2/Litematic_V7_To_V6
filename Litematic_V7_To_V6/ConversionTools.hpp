@@ -346,14 +346,15 @@ requires
 (
 	tagType <= NBT_TAG::ENUM_END &&
 	tagOutType <= NBT_TAG::ENUM_END &&
-	std::same_as<std::invoke_result_t<F, TagToTypeSafe_T<tagType> &, TagToTypeSafe_T<tagOutType> &>, bool> &&//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
-	(
-		(IsNoneValue<DV> && tagType == NBT_TAG::ENUM_END)||//函数是形式1则DV必须是NoneValue，因为回退值永无作用
-		std::same_as<Bare_T<DV>, KeepElement> ||//形式2则DV不做特别约束
+	std::same_as<std::invoke_result_t<F, TagToTypeSafe_T<tagType> &, TagToTypeSafe_T<tagOutType> &, size_t>, bool> &&//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
+	(tagType == NBT_TAG::ENUM_END && IsNoneValue<DV>) &&//函数是形式1则DV必须是NoneValue，因为回退值永无作用
+	(//其余形式2则DV不做特别约束
+		IsNoneValue<DV> ||
+		std::same_as<Bare_T<DV>, KeepElement> ||
 		std::same_as<Bare_T<DV>, NBT_Node> ||
 		NBT_Type::IsValidType_V<Bare_T<DV>>
 	)
-)// use: [](NBT_Node/NBT_Type::xxx &v7Val, NBT_Node &v6Val, size_t) -> bool {};
+)// use: [](NBT_Node/NBT_Type::xxx &v7Val, NBT_Node/NBT_Type::xxx &v6Val, size_t) -> bool {};
 void TryTransferBackListElements(NBT_Type::List &listSource, NBT_Type::List &listTarget, F &&funcTransfer, DV &&defaultVal = DV{})//列表转换后插版本
 {
 	for (size_t i = (size_t)-1; auto &itSource : listSource)//unsigned类型环绕良定义。
