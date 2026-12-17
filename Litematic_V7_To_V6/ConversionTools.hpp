@@ -1612,4 +1612,3 @@ Rules 用户函数形式
 
 //TODO:本文件注释同步
 //TODO:RenameTransfer外部系列函数用起来
-//TODO:BaseConversion文件的Text处理部分单开.hpp
