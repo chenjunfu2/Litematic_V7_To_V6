@@ -113,51 +113,36 @@ void ProcessBees(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT
 
 void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-
 	TryTransferBackListElements<NBT_TAG::Compound, NBT_TAG::Compound>(
 		listV7Tag, listV6Tag,
-		[&](auto &cpdV7, auto &cpdV6, size_t)
+		[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
 		{
+			//查找并映射颜色
+			(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
+				cpdV7Entry, MU8STR("color"),
+				cpdV6Entry, MU8STR("Color"),
+				[&](auto &strIn, auto &iOut)
+				{
+					iOut = DyeColorMap(strIn);
+					return true;
+				},
+				NBT_Type::Int{ 0 }//fallback
+			);
 
-
+			//查找并映射图样
+			(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
+				cpdV7Entry, MU8STR("pattern"),
+				cpdV6Entry, MU8STR("Pattern"),
+				[&](auto &strIn, auto &strOut)
+				{
+					strOut = BannerPatternMap(strIn);
+					return true;
+				},
+				MU8STR("b")//fallback
+			);
 			return true;
 		}
 	);
-
-	for (auto &itEntry : listV7Tag)
-	{
-		if (!itEntry.IsCompound())
-		{
-			continue;
-		}
-
-		auto &cpdV7Entry = itEntry.GetCompound();
-		auto &cpdV6Entry = listV6Tag.AddBackCompound({}).GetCompound();
-
-		//查找并映射颜色
-		(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
-			cpdV7Entry, MU8STR("color"),
-			cpdV6Entry, MU8STR("Color"),
-			[&](auto &strIn, auto &iOut)
-			{
-				iOut = DyeColorMap(strIn);
-				return true;
-			},
-			NBT_Type::Int{ 0 }//fallback
-		);
-
-		//查找并映射图样
-		(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
-			cpdV7Entry, MU8STR("pattern"),
-			cpdV6Entry, MU8STR("Pattern"),
-			[&](auto &strIn, auto &strOut)
-			{
-				strOut = BannerPatternMap(strIn);
-				return true;
-			},
-			MU8STR("b")//fallback
-		);
-	}
 
 	return;
 }

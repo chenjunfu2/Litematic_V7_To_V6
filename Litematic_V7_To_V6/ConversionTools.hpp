@@ -347,8 +347,11 @@ requires
 	tagType <= NBT_TAG::ENUM_END &&
 	tagOutType <= NBT_TAG::ENUM_END &&
 	std::same_as<std::invoke_result_t<F, TagToTypeSafe_T<tagType> &, TagToTypeSafe_T<tagOutType> &, size_t>, bool> &&//invoke_result_t失败良定义：原子约束满足性检查时，如果替换导致立即上下文中的类型或表达式无效，则约束不满足。
-	(tagType == NBT_TAG::ENUM_END && IsNoneValue<DV>) &&//函数是形式1则DV必须是NoneValue，因为回退值永无作用
-	(//其余形式2则DV不做特别约束
+	(
+		(tagType == NBT_TAG::ENUM_END && IsNoneValue<DV>) || //函数是形式1则DV必须是NoneValue，因为回退值永无作用
+		(tagType < NBT_TAG::ENUM_END)//其余形式2则DV不做特别约束
+	) &&
+	(
 		IsNoneValue<DV> ||
 		std::same_as<Bare_T<DV>, KeepElement> ||
 		std::same_as<Bare_T<DV>, NBT_Node> ||
