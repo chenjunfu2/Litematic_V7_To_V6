@@ -422,9 +422,9 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 
 	//首先处理id：先移入V6，业务函数需要时通过 RV6Parent 读取
 	NBT_Type::String *pEntityId = NULL;
-	if (auto *tmp = cpdV7EntityData.HasString(MU8STR("id")); tmp != NULL)
+	if (auto *tmp = TryMove<NBT_TAG::String>(cpdV7EntityData, cpdV6EntityData, MU8STR("id")); tmp != NULL)
 	{
-		pEntityId = &cpdV6EntityData.Put(MU8STR("id"), std::move(*tmp)).first->second.GetString();//更新指针
+		pEntityId = &tmp->GetString();
 		cpdV7EntityData.Remove(MU8STR("id"));//务必删除，防止重复使用
 	}
 	

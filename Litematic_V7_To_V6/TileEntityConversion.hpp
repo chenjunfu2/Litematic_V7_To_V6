@@ -6,13 +6,13 @@ void FixTileEntityId(NBT_Type::Compound &cpdTileEntity, const NBT_Type::Int iV7M
 {
 	if (cpdTileEntity.ContainsString(MU8STR("id")))
 	{
-		return;
+		return;//已有，退出
 	}
 
-	auto *pId = cpdTileEntity.HasString(MU8STR("Id"));
-	if (pId != NULL)
+	//转化为小写id
+	if (auto *pId = TryRenameMove<NBT_TAG::String>(cpdTileEntity, MU8STR("Id"), cpdTileEntity, MU8STR("id")); 
+		pId != NULL)
 	{
-		cpdTileEntity.PutString(MU8STR("id"), std::move(*pId));//转化为小写id
 		cpdTileEntity.Remove(MU8STR("Id"));//删除
 		return;
 	}
