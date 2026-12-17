@@ -47,15 +47,11 @@ bool ConvertLitematicData_V7_To_V6(NBT_Type::Compound &cpdV7Input, NBT_Type::Com
 	}
 
 	//基础数据
-	auto *pMetadata = cpdV7DataRoot.HasCompound(MU8STR("Metadata"));
-	if (pMetadata == NULL)
+	if (!TryMove(cpdV7DataRoot, cpdV6DataRoot, MU8STR("Metadata")))//直接转移所有权，消除拷贝
 	{
 		strErrorMessage = "Metadata not found!";
 		return false;
 	}
-
-	//直接转移所有权，消除拷贝
-	cpdV6DataRoot.PutCompound(MU8STR("Metadata"), std::move(*pMetadata));
 
 	//设置基础版本信息
 	cpdV6DataRoot.PutInt(MU8STR("MinecraftDataVersion"), V6_MINECRAFT_DATA_VERSION_SAFE);
