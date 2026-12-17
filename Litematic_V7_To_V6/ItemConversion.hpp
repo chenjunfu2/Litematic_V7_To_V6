@@ -108,21 +108,22 @@ void ProcessMapDecorations(NBT_Type::Compound &cpdV7Tag, NBT_Type::List &listV6T
 		}
 
 		auto &cpdV7Entry = nodeV7Val.GetCompound();
-		NBT_Type::Compound cpdV6Entry;
+		auto &cpdV6Entry = listV6Tag.AddBackCompound({}).GetCompound();
 
 		cpdV6Entry.PutString(MU8STR("id"), strV7Key);
-		TryRenameMove<NBT_TAG::Double>(cpdV7Entry, MU8STR("x"), cpdV6Entry, MU8STR("x"), 0.0);
-		TryRenameMove<NBT_TAG::Double>(cpdV7Entry, MU8STR("z"), cpdV6Entry, MU8STR("z"), 0.0);
-		TryRenameCast<NBT_TAG::Float, NBT_TAG::Double>(cpdV7Entry, MU8STR("rotation"), cpdV6Entry, MU8STR("rot"), 0.0);
-
-		NBT_Type::Byte bType = 0;//default
-		if (auto *pType = cpdV7Entry.HasString(MU8STR("type")); pType != NULL)
-		{
-			bType = DecorationTypeMap(*pType);
-		}
-		cpdV6Entry.PutByte(MU8STR("type"), bType);
-
-		listV6Tag.AddBackCompound(std::move(cpdV6Entry));
+		(void)TryRenameMove<NBT_TAG::Double>(cpdV7Entry, MU8STR("x"), cpdV6Entry, MU8STR("x"), 0.0);
+		(void)TryRenameMove<NBT_TAG::Double>(cpdV7Entry, MU8STR("z"), cpdV6Entry, MU8STR("z"), 0.0);
+		(void)TryRenameCast<NBT_TAG::Float, NBT_TAG::Double>(cpdV7Entry, MU8STR("rotation"), cpdV6Entry, MU8STR("rot"), 0.0);
+		(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::Byte>(
+			cpdV7Entry,MU8STR("type"),
+			cpdV6Entry,MU8STR("type"),
+			[&](auto &strType, auto &byteType)
+			{
+				byteType = DecorationTypeMap(strType);
+				return true;
+			},
+			NBT_Type::Byte{ 0 }//fallback
+		);
 	}
 
 	return;
@@ -150,27 +151,26 @@ void ProcessCustomData(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &
 void ProcessLodestoneTracker(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	//与CustomData一致，数据存储在外面，但是名称有变化
-	if (auto *pTracked = cpdV7TagVal.HasByte(MU8STR("tracked")); pTracked != NULL)
-	{
-		cpdV6TagData.PutByte(MU8STR("LodestoneTracked"), std::move(*pTracked));
-	}
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7TagVal, MU8STR("tracked"), cpdV6TagData, MU8STR("LodestoneTracked"));
 
 	if (auto *pTarget = cpdV7TagVal.HasCompound(MU8STR("target")); pTarget != NULL)
 	{
-		if (auto *pDimension = pTarget->HasString(MU8STR("dimension")); pDimension != NULL)
-		{
-			cpdV6TagData.PutString(MU8STR("LodestoneDimension"), std::move(*pDimension));
-		}
-
-		if (auto *pPos = pTarget->HasIntArray(MU8STR("pos")); pPos != NULL)
-		{
-			(void)Invoker::TransferOrDrop<ProcessBlockPos>(
-				[&cpdV6TagData](NBT_Type::Compound &cpdV6Pos)
-				{
-					cpdV6TagData.Put(MU8STR("LodestonePos"), std::move(cpdV6Pos));
-				}, *pPos, iV7McDataVersion
-			);
-		}
+		(void)TryRenameMove<NBT_TAG::String>(*pTarget, MU8STR("dimension"), cpdV6TagData, MU8STR("LodestoneDimension"));
+		(void)TryRenameTransfer<NBT_TAG::IntArray, NBT_TAG::Compound>(
+			*pTarget, MU8STR("pos"),
+			cpdV6TagData, MU8STR("LodestonePos"),
+			[&](auto &iarrPos, auto &cpdPos)
+			{
+				Invoker::TransferOrDrop<ProcessBlockPos>(
+					[&cpdPos](auto &cpdV6Pos)
+					{
+						cpdPos = std::move(cpdV6Pos);
+					},
+					iarrPos, iV7McDataVersion
+				);
+				return true;
+			}
+		);
 	}
 
 	return;
@@ -178,18 +178,9 @@ void ProcessLodestoneTracker(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::St
 
 void ProcessPotionContents(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	if (auto *pPotion = cpdV7TagVal.HasString(MU8STR("potion")); pPotion != NULL)
-	{
-		cpdV6TagData.PutString(MU8STR("Potion"), std::move(*pPotion));
-	}
-	if (auto *pCustomColor = cpdV7TagVal.HasInt(MU8STR("custom_color")); pCustomColor != NULL)
-	{
-		cpdV6TagData.PutInt(MU8STR("CustomPotionColor"), std::move(*pCustomColor));
-	}
-	if (auto *pCustomEffects = cpdV7TagVal.HasList(MU8STR("custom_effects")); pCustomEffects != NULL)
-	{
-		cpdV6TagData.PutList(MU8STR("custom_potion_effects"), std::move(*pCustomEffects));
-	}
+	(void)TryRenameMove<NBT_TAG::String>(cpdV7TagVal, MU8STR("potion"), cpdV6TagData, MU8STR("Potion"));
+	(void)TryRenameMove<NBT_TAG::Int>(cpdV7TagVal, MU8STR("custom_color"), cpdV6TagData, MU8STR("CustomPotionColor"));
+	(void)TryRenameMove<NBT_TAG::List>(cpdV7TagVal, MU8STR("custom_effects"), cpdV6TagData, MU8STR("custom_potion_effects"));
 
 	return;
 }
@@ -204,41 +195,45 @@ bool ProcessWritableBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type:
 
 	NBT_Type::Compound cpdFilteredPages;
 	NBT_Type::List listPages;
-	NBT_Type::Int iPageNum = -1;
-	for (auto &itPage : *pPages)
-	{
-		++iPageNum;//每次递增
 
-		if (itPage.IsCompound())
+	TryTransferList(
+		*pPages,
+		listPages,
+		[&](auto &nodePage, auto &nodeOut, size_t i)
 		{
-			//获取filtered与raw，filtered设置为页面号插入cpdFilteredPages，raw直接插入listPages尾部
-			auto &cpdPage = itPage.GetCompound();
-			auto *pRaw = cpdPage.HasString(MU8STR("raw"));
-			if (pRaw == NULL)//页面不可用
+			if (nodePage.IsCompound())
 			{
-				listPages.AddBackString({});
-				continue;//未知页面保持页码
-			}
-			listPages.AddBackString(*pRaw);
+				//获取filtered与raw，filtered设置为页面号插入cpdFilteredPages，raw直接插入listPages尾部
+				auto &cpdPage = nodePage.GetCompound();
 
-			auto *pFiltered = cpdPage.HasString(MU8STR("filtered"));
-			if (pFiltered != NULL)
+				auto *pRaw = cpdPage.HasString(MU8STR("raw"));
+				if (pRaw == NULL)//页面不可用
+				{
+					nodeOut.SetString({});
+					return true;//未知页面保持页码
+				}
+				nodeOut.SetString(*pRaw);
+
+				if (auto *pFiltered = cpdPage.HasString(MU8STR("filtered")); pFiltered != NULL)
+				{
+					auto strPageNum = MUTF8_Tool<uint8_t, char16_t, char>::U8ToMU8(std::to_string(i));
+					cpdFilteredPages.PutString(strPageNum, std::move(*pFiltered));//页面号作为Key
+				}
+
+				return true;
+			}
+			else if (nodePage.IsString())
 			{
-				auto strPageNum = MUTF8_Tool<uint8_t, char16_t, char>::U8ToMU8(std::to_string(iPageNum));
-				cpdFilteredPages.PutString(strPageNum, std::move(*pFiltered));//页面号作为Key
+				nodeOut = std::move(nodePage);//不解包为string然后再次封装成nbt_node，直接插入以减少开销
+				return true;
+			}
+			else
+			{
+				nodeOut.SetString({});
+				return true;//未知页面保持页码
 			}
 		}
-		else if (itPage.IsString())
-		{
-			listPages.AddBack(std::move(itPage));//不解包为string然后再次封装成nbt_node，直接插入以减少开销
-		}
-		else
-		{
-			listPages.AddBackString({});
-			continue;//未知页面保持页码
-		}
-	}
-
+	);
 
 	if (!cpdFilteredPages.Empty())
 	{
@@ -256,20 +251,15 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 {
 	//处理书的信息
 	auto &cpdBook = cpdV7TagVal;
-	if (auto *pAuthor = cpdBook.HasString(MU8STR("author")); pAuthor != NULL)
-	{
-		cpdV6TagData.PutString(MU8STR("author"), std::move(*pAuthor));
-	}
+	(void)TryMove<NBT_TAG::String>(cpdBook, cpdV6TagData, MU8STR("author"));
+
 	if (auto *pTitle = cpdBook.Has(MU8STR("title")); pTitle != NULL)
 	{
 		if (pTitle->IsCompound())
 		{
 			auto &cpdTitle = pTitle->GetCompound();
-			TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("raw"), cpdV6TagData, MU8STR("title"), MU8STR(""));//必选段
-			if (auto *pFilteredTitle = cpdTitle.HasString(MU8STR("filtered")); pFilteredTitle != NULL)//可选段
-			{
-				cpdV6TagData.PutString(MU8STR("filtered_title"), *pFilteredTitle);
-			}
+			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("raw"), cpdV6TagData, MU8STR("title"), MU8STR(""));//必选段
+			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("filtered"), cpdV6TagData, MU8STR("filtered_title"));//可选段
 		}
 		else if (pTitle->IsString())
 		{
@@ -281,14 +271,9 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 			//ignore
 		}
 	}
-	if (auto *pResolved = cpdBook.HasByte(MU8STR("resolved")); pResolved != NULL)
-	{
-		cpdV6TagData.PutByte(MU8STR("resolved"), *pResolved);
-	}
-	if (auto *pGeneration = cpdBook.HasInt(MU8STR("generation")); pGeneration != NULL)
-	{
-		cpdV6TagData.PutInt(MU8STR("generation"), *pGeneration);
-	}
+
+	(void)TryMove<NBT_TAG::Byte>(cpdBook, cpdV6TagData, MU8STR("resolved"));
+	(void)TryMove<NBT_TAG::Int>(cpdBook, cpdV6TagData, MU8STR("generation"));
 
 	//不存在无需处理 
 	auto *pPages = cpdBook.HasList(MU8STRV("pages"));
@@ -312,7 +297,7 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 	NBT_Type::List listV6Pages{};
 	NBT_Type::Compound cpdV6Filtered{};
 	NBT_Type::Int iPageIndex = -1;
-	for (auto &page : *pPages)
+	for (auto &page : *pPages)//此循环较为复杂，不做修改
 	{
 		++iPageIndex;
 	
@@ -356,7 +341,6 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 	{
 		cpdV6TagData.PutCompound(MU8STR("filtered_pages"), std::move(cpdV6Filtered));
 	}
-	
 
 	return;
 }
@@ -489,29 +473,24 @@ void ProcessItemComponentsAndMappingItemId(NBT_Type::Compound &cpdV7Item, NBT_Ty
 
 void ProcessChargedProjectile(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	for (auto &itV7Entry : listV7Tag)
-	{
-		if (!itV7Entry.IsCompound())
+	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+		listV7Tag,
+		listV6Tag,
+		[&](auto &cpdV7Entry, auto &cpdV6Item, size_t i)
 		{
-			continue;
+			auto *pItemId = TryMove<NBT_TAG::String>(cpdV7Entry, cpdV6Item, MU8STR("id"));
+			if (pItemId == NULL)
+			{
+				return false;
+			}
+
+			TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Entry, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);
+
+			ProcessItemComponentsAndMappingItemId(cpdV7Entry, cpdV6Item, pItemId->GetString(), iV7McDataVersion);
+
+			return true;
 		}
-
-		auto &cpdV7Entry = itV7Entry.GetCompound();
-		NBT_Type::Compound cpdV6Item;
-
-		auto *pId = cpdV7Entry.HasString(MU8STR("id"));
-		if (pId == NULL)
-		{
-			continue;
-		}
-
-		auto &strItemId = cpdV6Item.PutString(MU8STR("id"), std::move(*pId)).first->second.GetString();
-		TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Entry, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);
-
-		ProcessItemComponentsAndMappingItemId(cpdV7Entry, cpdV6Item, strItemId, iV7McDataVersion);
-
-		listV6Tag.AddBackCompound(std::move(cpdV6Item));
-	}
+	);
 
 	return;
 }
@@ -525,52 +504,35 @@ const NBT_Type::String &ShulkerBoxIdFix(const NBT_Type::String &strItemId)
 
 void ProcessLootTable(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strItemId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	//TE id
-	cpdV6TagData.PutString(MU8STR("id"), ShulkerBoxIdFix(strItemId));
-
-	if (auto *pLootTable = cpdV7TagVal.HasString(MU8STR("loot_table")); pLootTable != NULL)
-	{
-		cpdV6TagData.PutString(MU8STR("LootTable"), std::move(*pLootTable));
-	}
-
-	if (auto *pSeed = cpdV7TagVal.HasLong(MU8STR("seed")); pSeed != NULL)
-	{
-		cpdV6TagData.PutLong(MU8STR("LootTableSeed"), *pSeed);
-	}
+	cpdV6TagData.PutString(MU8STR("id"), ShulkerBoxIdFix(strItemId));//TE id
+	(void)TryRenameMove<NBT_TAG::String>(cpdV7TagVal, MU8STR("loot_table"), cpdV6TagData, MU8STR("LootTable"));
+	(void)TryRenameMove<NBT_TAG::Long>(cpdV7TagVal, MU8STR("seed"), cpdV6TagData, MU8STR("LootTableSeed"));
 
 	return;
 }
 
 void ProcessItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	NBT_Type::Byte bSlot = -1;
-	for (auto &itV7Entry : listV7Tag)
-	{
-		++bSlot;//槽位计数，用于默认值修复
-
-		if (!itV7Entry.IsCompound())
+	NBT_Type::Byte bSlot = -1;//槽位计数，用于默认值修复
+	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+		listV7Tag,
+		listV6Tag,
+		[&](auto &cpdV7Entry, auto &cpdV6Item, size_t i)
 		{
-			continue;
+			auto *pItemId = TryMove<NBT_TAG::String>(cpdV7Entry, cpdV6Item, MU8STR("id"));
+			if (pItemId == NULL)
+			{
+				return false;
+			}
+
+			(void)TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Entry, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);
+			(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Entry, MU8STR("Slot"), cpdV6Item, MU8STR("Slot"), ++bSlot);
+
+			ProcessItemComponentsAndMappingItemId(cpdV7Entry, cpdV6Item, pItemId->GetString(), iV7McDataVersion);
+
+			return true;
 		}
-
-		auto &cpdV7Entry = itV7Entry.GetCompound();
-		NBT_Type::Compound cpdV6Item;
-
-		auto *pId = cpdV7Entry.HasString(MU8STR("id"));
-		if (pId == NULL)
-		{
-			--bSlot;//空物品不递增计数
-			continue;
-		}
-
-		auto &strItemId = cpdV6Item.PutString(MU8STR("id"), std::move(*pId)).first->second.GetString();
-		TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Entry, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);
-		TryRenameMove<NBT_TAG::Byte>(cpdV7Entry, MU8STR("Slot"), cpdV6Item, MU8STR("Slot"), bSlot);
-
-		ProcessItemComponentsAndMappingItemId(cpdV7Entry, cpdV6Item, strItemId, iV7McDataVersion);
-
-		listV6Tag.AddBackCompound(std::move(cpdV6Item));
-	}
+	);
 
 	return;
 }
@@ -601,20 +563,19 @@ void ProcessItemsNested(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, co
 		auto &cpdV7Item = *pV7Item;
 
 		//无id视为空物品
-		auto *pId = cpdV7Item.HasString(MU8STR("id"));
-		if (pId == NULL)
+		auto *pItemId = TryMove<NBT_TAG::String>(cpdV7Item, cpdV6Item, MU8STR("id"));
+		if (pItemId == NULL)
 		{
 			--bSlot;//空物品，不要递增修复计数
 			continue;
 		}
 
-		//依次插入Id，Count和Slot
-		auto &strItemId = cpdV6Item.PutString(MU8STR("id"), std::move(*pId)).first->second.GetString();
+		//依次插入Count和Slot
 		TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Item, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);//至少要有1个
 		TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Entry, MU8STR("slot"), cpdV6Item, MU8STR("Slot"), bSlot);//获取外层槽位，如果不存在则使用修复值
 
 		//递归转换tag
-		ProcessItemComponentsAndMappingItemId(cpdV7Item, cpdV6Item, strItemId, iV7McDataVersion);
+		ProcessItemComponentsAndMappingItemId(cpdV7Item, cpdV6Item, pItemId->GetString(), iV7McDataVersion);
 
 		listV6Tag.AddBackCompound(std::move(cpdV6Item));
 	}
@@ -624,16 +585,15 @@ void ProcessItemsNested(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, co
 
 bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	auto *pId = cpdV7Tag.HasString(MU8STR("id"));
-	if (pId == NULL)
+	auto *pItemId = TryMove<NBT_TAG::String>(cpdV7Tag, cpdV6Tag, MU8STR("id"));
+	if (pItemId == NULL)
 	{
 		return false;
 	}
 
-	auto &strItemId = cpdV6Tag.PutString(MU8STR("id"), std::move(*pId)).first->second.GetString();
 	TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Tag, MU8STR("count"), cpdV6Tag, MU8STR("Count"), 1);
 
-	ProcessItemComponentsAndMappingItemId(cpdV7Tag, cpdV6Tag, strItemId, iV7McDataVersion);
+	ProcessItemComponentsAndMappingItemId(cpdV7Tag, cpdV6Tag, pItemId->GetString(), iV7McDataVersion);
 
 	return true;
 }
