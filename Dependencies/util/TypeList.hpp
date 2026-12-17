@@ -191,7 +191,7 @@ struct TypeListApply<F, TypeList<Ts...>>
 
 
 template<typename T, size_t... I>
-auto TypeListRepeat(std::index_sequence<I...>) -> decltype(TypeList<std::conditional_t<I == I, T, T>...>{});
+auto TypeListRepeat(std::index_sequence<I...>) -> decltype(TypeList<std::conditional_t<(I, true), T, T>...>{});
 
 template<template<typename> typename P, typename... Ts>
 auto TypeListFilter(TypeList<Ts...>)
