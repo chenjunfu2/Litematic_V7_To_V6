@@ -1,8 +1,17 @@
 # Litematic_V7_To_V6
-[![GitHub Releases](https://shields.io/github/v/release/chenjunfu2/Litematic_V7_To_V6)](https://github.com/chenjunfu2/Litematic_V7_To_V6/releases)
+![C++](https://img.shields.io/badge/C%2B%2B-00599C?logo=cplusplus)
+![Minecraft](https://img.shields.io/badge/Minecraft-000000?&color=555555&logo=data:image%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iIzdEQkUzQyIgZD0iTTIgNi41IDEyIDFsMTAgNS41LTEwIDUuNkwyIDYuNVoiLz48cGF0aCBmaWxsPSIjNUI5RTMyIiBkPSJtMiA2LjUgMy4xLTEuNyAyLjIgMS4yIDIuMS0xLjJMMTIgNi41IDguOSA4LjIgNi44IDcgNC41IDguMiAyIDd2LS41WiIvPjxwYXRoIGZpbGw9IiM2QjQzMjgiIGQ9Ik0yIDcgMTIgMTIuMVYyM0wyIDE3LjVWN1oiLz48cGF0aCBmaWxsPSIjOEI1QTM1IiBkPSJtMiA3IDEwIDUuMXYyLjFMMiA5LjFWN1oiLz48cGF0aCBmaWxsPSIjQTY2QTNCIiBkPSJNMTIgMTIuMSAyMiA2LjV2MTFMMTIgMjNWMTIuMVoiLz48cGF0aCBmaWxsPSIjNkI0MzI4IiBkPSJtMTIgMTIuMSAxMC01LjZ2Mi4xbC0xMCA1LjZ2LTIuMVoiLz48cGF0aCBmaWxsPSIjNEQ4QzJGIiBkPSJtMiA2LjUgMy4xLTEuNyAyLjIgMS4yIDIuMS0xLjJMMTIgNi41IDguOSA4LjIgNi44IDcgNC41IDguMiAyIDd2LS41WiIvPjxwYXRoIGZpbGw9IiM1QjNBMjUiIGQ9Ik00IDExLjEgNiAxMi4ydjJMNCAxMy4xdi0yWm00IDIuMSAyIDEuMXYybC0yLTEuMXYtMlptLTQgMi4xIDIgMS4xdjJsLTItMS4xdi0yWiIvPjxwYXRoIGZpbGw9IiM4MDUxMkQiIGQ9Im0xNCAxMy4yIDItMS4xdjJsLTIgMS4xdi0yWm00LTIuMiAyLTEuMXYybC0yIDEuMXYtMlptLTQgNi40IDItMS4xdjJsLTIgMS4xdi0yWiIvPjwvc3ZnPg==)
+[![GitHub Releases](https://shields.io/github/v/release/chenjunfu2/Litematic_V7_To_V6)](https://github.com/chenjunfu2/Litematic_V7_To_V6/releases/latest)
 [![GitHub Releases downloads](https://shields.io/github/downloads/chenjunfu2/Litematic_V7_To_V6/total)](https://github.com/chenjunfu2/Litematic_V7_To_V6/releases)
-[![GitHub Repo stars](https://shields.io/github/stars/chenjunfu2/Litematic_V7_To_V6)](https://github.com/chenjunfu2/Litematic_V7_To_V6/)  
-
+[![Last Commit](https://img.shields.io/github/last-commit/chenjunfu2/Litematic_V7_To_V6)](https://github.com/chenjunfu2/Litematic_V7_To_V6/commits/)
+[![License](https://img.shields.io/github/license/chenjunfu2/Litematic_V7_To_V6)](https://github.com/chenjunfu2/Litematic_V7_To_V6/blob/master/LICENSE)
+[![GitHub Repo stars](https://shields.io/github/stars/chenjunfu2/Litematic_V7_To_V6)](https://github.com/chenjunfu2/Litematic_V7_To_V6/)
+  
+![Windows](https://img.shields.io/badge/Windows-000000?&color=555555&logo=data:image%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0iIzAwNzhENiIgZD0iTTEgMy4yIDEwLjggMS45VjExSDFWMy4yWm0xMS0xLjVMMjMgMHYxMUgxMlYxLjdaTTEgMTNoOS44djkuMUwxIDIwLjhWMTNabTExIDBoMTF2MTFsLTExLTEuNVYxM1oiLz48L3N2Zz4%3D)
+![Linux](https://img.shields.io/badge/Linux-000000?&color=555555&logo=linux)
+![macOS](https://img.shields.io/badge/macOS-000000?&color=555555&logo=apple)
+![Android](https://img.shields.io/badge/Android-000000?&color=555555&logo=android)
+  
 \[简体中文 🇨🇳\] &nbsp;|&nbsp; [\[English 🇬🇧\]](README_EN.md)
 
 本工具在尽可能 **保留方块、方块实体、实体等数据** 的情况下，以**映射数据**的方式降低投影原理图的数据版本(或称之为投影降级)，  
