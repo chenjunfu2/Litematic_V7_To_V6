@@ -34,8 +34,7 @@ void TrySetHideFlags(NBT_Type::Compound &cpdV7, NBT_Type::Int &iHideFlags, HideF
 }
 
 //需要对照mc源代码，重构完后开始
-//TODO:HideFlags完善（物品相关）
-//TODO:CanPlace、CanBreak等物品其它属性转换，方块状态谓词转换
+//TODO:源码对照与校验：Item、Text、Entity、TileEntity
 //TODO:其它组件转换
 
 //下面无线延期
