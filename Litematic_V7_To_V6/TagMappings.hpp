@@ -432,6 +432,7 @@ HandArmorSlot GetHandArmorSlot(const NBT_Type::String &strSlot)
 
 enum class HideFlag : NBT_Type::Int
 {
+	NONE			= 0,		//无
 	ENCHANTMENTS	= 1 << 0,	//附魔名
 	MODIFIERS		= 1 << 1,	//属性修饰符
 	UNBREAKABLE		= 1 << 2,	//无法破坏
@@ -440,7 +441,43 @@ enum class HideFlag : NBT_Type::Int
 	ADDITIONAL		= 1 << 5,	//物品自身附加提示
 	DYED_COLOR		= 1 << 6,	//染色
 	UPGRADES		= 1 << 7,	//盔甲纹饰
+	ALL				= 255,		//所有
 };
 
 
+HideFlag HideFlagsMapping(const NBT_Type::String &strFlag)
+{
+	const static std::unordered_map<NBT_Type::String, HideFlag> mapFlag =
+	{
+		{ MU8STRV("minecraft:enchantments"),			HideFlag::ENCHANTMENTS },//附魔是这个，但是附魔书不是
+		{ MU8STRV("minecraft:attribute_modifiers"),		HideFlag::MODIFIERS },
+		{ MU8STRV("minecraft:unbreakable"),				HideFlag::UNBREAKABLE },
+		{ MU8STRV("minecraft:can_break"),				HideFlag::CAN_DESTROY },
+		{ MU8STRV("minecraft:can_place_on"),			HideFlag::CAN_PLACE },
+		{ MU8STRV("minecraft:dyed_color"),				HideFlag::DYED_COLOR },
+		{ MU8STRV("minecraft:trim"),					HideFlag::UPGRADES },
+
+		{ MU8STRV("minecraft:stored_enchantments"),		HideFlag::ADDITIONAL },//附魔书的是例外，这东西属于工具提示，Mojang很神奇吧？
+		{ MU8STRV("minecraft:banner_patterns"),			HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:block_state"),				HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:block_entity_data"),		HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:bundle_contents"),			HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:charged_projectiles"),		HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:container"),				HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:firework_explosion"),		HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:fireworks"),				HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:instrument"),				HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:map_id"),					HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:painting/variant"),		HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:pot_decorations"),			HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:potion_contents"),			HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:suspicious_stew_effects"),	HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:tropical_fish/pattern"),	HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:written_book_content"),	HideFlag::ADDITIONAL },
+		{ MU8STRV("minecraft:jukebox_playable"),		HideFlag::ADDITIONAL },
+	};
+
+	auto it = mapFlag.find(strFlag);
+	return it != mapFlag.end() ? it->second : HideFlag::NONE;
+}
 

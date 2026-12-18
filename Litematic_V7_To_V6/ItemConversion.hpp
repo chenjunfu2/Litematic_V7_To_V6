@@ -473,9 +473,8 @@ ProcessResult ProcessTooltipDisplay(NBT_Type::Compound &cpdV7TagVal, NBT_Type::I
 			continue;//ignore skip
 		}
 
-		//TODO:mapped hidden str to hide flags
-
-
+		//mapped hidden str to hide flags
+		iHideFlags |= (std::underlying_type_t<HideFlag>)HideFlagsMapping(itHidden.GetString());
 	}
 
 	return ProcessResult::Done;
@@ -1047,7 +1046,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:written_book_content"),		R::Inject<ProcessWrittenBookContent, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:bucket_entity_data"),		R::Inject<ProcessBucketEntityData, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:hide_additional_tooltip"),	R::Inject<ProcessHideFlagsSet<HideFlag::ADDITIONAL>, WHideFlags> },
-		{ MU8STR("minecraft:hide_tooltip"),				R::Inject<ProcessHideFlagsSet<(HideFlag)255>, WHideFlags> },//255 -> set all bits
+		{ MU8STR("minecraft:hide_tooltip"),				R::Inject<ProcessHideFlagsSet<HideFlag::ALL>, WHideFlags> },//set all bits
 		{ MU8STR("minecraft:tooltip_display"),			R::Inject<ProcessTooltipDisplay, WHideFlags> },
 
 
