@@ -12,13 +12,9 @@ bool ProcessEnchantments(NBT_Type::Compound &cpdV7Tag, NBT_Type::List &listV6Tag
 	{
 		TrySetHideFlags(cpdV7Tag, iHideFlags, flag);//尝试设置HideFlag
 
+		//尝试找一下，没有可能就在根部
 		auto *pLevels = cpdV7Tag.HasCompound(MU8STR("levels"));
-		if (pLevels == NULL)
-		{
-			return false;
-		}
-
-		pEnchantments = pLevels;
+		pEnchantments = pLevels != NULL ? pLevels : &cpdV7Tag;
 	}
 	else//1.21.4之后，附魔在当前一级Compound中
 	{
@@ -92,7 +88,7 @@ void ProcessFireworkExplosion(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &
 
 void ProcessFireworks(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STR("flight_duration"), cpdV6Tag, MU8STR("Flight"), 1);
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STR("flight_duration"), cpdV6Tag, MU8STR("Flight"), 0);
 
 	(void)TryRenameTransfer<NBT_TAG::List, NBT_TAG::List>(
 		cpdV7Tag, MU8STR("explosions"),
@@ -268,8 +264,8 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 		if (pTitle->IsCompound())
 		{
 			auto &cpdTitle = pTitle->GetCompound();
-			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("raw"), cpdV6TagData, MU8STR("title"), MU8STR(""));//必选段
-			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("filtered"), cpdV6TagData, MU8STR("filtered_title"));//可选段
+			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("raw"), cpdV6TagData, MU8STR("title"), MU8STR(""));//必选段//TODO:需要NBT树验证
+			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("filtered"), cpdV6TagData, MU8STR("filtered_title"));//可选段//TODO:需要NBT树验证
 		}
 		else if (pTitle->IsString())
 		{
@@ -438,15 +434,16 @@ void ProcessAxolotlVariant(NBT_Type::String &strV7Tag, NBT_Type::Int &iV6Tag, co
 	return;
 }
 
-void ProcessCustomModelData(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+ProcessResult ProcessCustomModelData(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	if (nodeV7Tag.IsInt())//高版本也可以是Int，如果不是低版本无法识别，置0即可
+	if (nodeV7Tag.IsInt())//高版本也可以是Int，如果不是低版本无法识别，丢弃即可
 	{
 		iV6Tag = nodeV7Tag.GetInt();
+		return ProcessResult::Done;
 	}
 	else
 	{
-		iV6Tag = 0;//default
+		return ProcessResult::Drop;
 	}
 }
 
@@ -1093,7 +1090,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:note_block_sound"),			R::Inject<Into<WBlockEntity>,
 			[](NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
-				cpdV6TagData.PutString(MU8STR("id"),MU8STR("minecraft:skull"));
+				cpdV6TagData.PutString(MU8STR("id"), MU8STR("minecraft:skull"));
 				cpdV6TagData.Put(MU8STR("note_block_sound"), std::move(nodeV7TagVal));
 			}, WV6Parent>
 		},
@@ -1126,14 +1123,14 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 				}
 			}, RRunner, RItemId, WV6Parent>
 		},
-		{ MU8STR("minecraft:lock"),						R::Inject<Into<WBlockEntity>,
+		{ MU8STR("minecraft:lock"),						R::Inject<Into<WBlockEntity>,//TODO:需要NBT树确认
 			[](NBT_Node &nodeV7TagVal, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), strItemId);
 				cpdV6TagData.Put(MU8STR("Lock"), std::move(nodeV7TagVal));
 			}, RItemId, WV6Parent>
 		},
-		{ MU8STR("minecraft:pot_decorations"),			R::Inject<Into<WBlockEntity>,
+		{ MU8STR("minecraft:pot_decorations"),			R::Inject<Into<WBlockEntity>,//TODO:需要NBT树确认(1.20.3~4与26.3+)
 			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
 				cpdV6TagData.PutString(MU8STR("id"), strItemId);
@@ -1147,3 +1144,4 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 
 	return;
 }
+//TODO:ItemStackTemplate相关

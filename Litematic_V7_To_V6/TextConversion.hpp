@@ -162,7 +162,7 @@ bool ProcessHoverEvent(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Ta
 			{
 				NBT_Type::Compound cpdV6Tag;
 				ProcessComponentsTag(*pComponents, cpdV6Tag, *pId, iV7McDataVersion);
-				cpdV6Contents.PutCompound(MU8STR("tag"), std::move(cpdV6Tag));
+				cpdV6Contents.PutString(MU8STR("tag"), NBT_Helper::Serialize<NBT_Helper::DefaultCompoundSort<true>, false, true>(cpdV6Tag));//tag为SNBT字符串，序列化后写入
 			}
 
 			//最后映射物品ID并插入，因为前面ProcessComponentsTag用到id，不能提前移动，同时id映射必须在处理之后，又因为要消拷贝，所以放最后
