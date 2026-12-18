@@ -4,11 +4,7 @@
 
 #include <string>
 
-#define V6_MINECRAFT_DATA_VERSION_END 3700//1.20.4->3700 检测值，至少大于此版本识别为v7
-#define V6_MINECRAFT_DATA_VERSION_SAFE 3463//1.20->3463 写一个安全的值，以确保不要导致无法触发投影映射
 #define NUM_TO_STR(x) #x
-#define V6_LITEMATIC_VERSION 6
-#define V6_LITEMATIC_SUBVERSION 1
 
 bool ConvertLitematicData_V7_To_V6(NBT_Type::Compound &cpdV7Input, NBT_Type::Compound &cpdV6Output, std::string &strErrorMessage)
 {

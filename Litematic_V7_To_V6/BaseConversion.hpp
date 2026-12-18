@@ -2,6 +2,7 @@
 
 #include <nbt_cpp/NBT_All.hpp>
 
+#include "McVersions.hpp"
 #include "TagMappings.hpp"
 #include "ItemMappings.hpp"
 
@@ -11,13 +12,6 @@
 
 #include <utility>
 #include <unordered_map>
-
-//定义
-//#define MC_1_21_5_MINECRAFT_DATA_VERSION 4325//物品组件二次修改关键版本
-#define MC_1_21_4_MINECRAFT_DATA_VERSION 4189//文本组件修改关键版本
-#define MC_1_21_2_MINECRAFT_DATA_VERSION 4080//属性ID修改关键版本
-#define MC_1_21_0_MINECRAFT_DATA_VERSION 3953//属性uuid+name → id关键版本
-//转换器仅接受1.20.5+之后的版本
 
 //前向声明
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion);
@@ -29,18 +23,6 @@ NBT_Type::String MapEntityTypeIdForDisplay(NBT_Type::String &strId, const NBT_Ty
 
 void ProcessItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag);
 bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag);
-
-enum class HideFlag : NBT_Type::Int
-{
-	ENCHANTMENTS	= 1 << 0,	//附魔名
-	MODIFIERS		= 1 << 1,	//属性修饰符
-	UNBREAKABLE		= 1 << 2,	//无法破坏
-	CAN_DESTROY		= 1 << 3,	//可破坏
-	CAN_PLACE		= 1 << 4,	//可放置
-	ADDITIONAL		= 1 << 5,	//物品自身附加提示
-	DYED_COLOR		= 1 << 6,	//染色
-	UPGRADES		= 1 << 7,	//盔甲纹饰
-};
 
 //use <= MC_1_21_4_MINECRAFT_DATA_VERSION
 void TrySetHideFlags(NBT_Type::Compound &cpdV7, NBT_Type::Int &iHideFlags, HideFlag tag)

@@ -323,6 +323,7 @@
     <ClInclude Include="JsonSerialize.hpp" />
     <ClInclude Include="LitematicConversion.hpp" />
     <ClInclude Include="LitematicFileConversion.h" />
+    <ClInclude Include="McVersions.hpp" />
     <ClInclude Include="TagMappings.hpp" />
     <ClInclude Include="RegionConversion.hpp" />
     <ClInclude Include="resource.h" />

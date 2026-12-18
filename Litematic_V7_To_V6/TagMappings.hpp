@@ -429,3 +429,18 @@ HandArmorSlot GetHandArmorSlot(const NBT_Type::String &strSlot)
 	auto it = mapSlot.find(strSlot);
 	return it != mapSlot.end() ? it->second : HandArmorSlot::unknown;
 }
+
+enum class HideFlag : NBT_Type::Int
+{
+	ENCHANTMENTS	= 1 << 0,	//附魔名
+	MODIFIERS		= 1 << 1,	//属性修饰符
+	UNBREAKABLE		= 1 << 2,	//无法破坏
+	CAN_DESTROY		= 1 << 3,	//可破坏
+	CAN_PLACE		= 1 << 4,	//可放置
+	ADDITIONAL		= 1 << 5,	//物品自身附加提示
+	DYED_COLOR		= 1 << 6,	//染色
+	UPGRADES		= 1 << 7,	//盔甲纹饰
+};
+
+
+

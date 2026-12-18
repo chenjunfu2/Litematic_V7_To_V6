@@ -74,6 +74,9 @@
     <ClInclude Include="TextConversion.hpp">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="McVersions.hpp">
+      <Filter>头文件</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Text Include="CMakeLists.txt">
