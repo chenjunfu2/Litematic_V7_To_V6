@@ -337,14 +337,28 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 	return;
 }
 
-void ProcessDyedColor(NBT_Type::Compound &cpdV7Tag, NBT_Type::Int &iV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+void ProcessDyedColor(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
+	NBT_Node *pRGB = NULL;
+
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
 	{
-		TrySetHideFlags(cpdV7Tag, iHideFlags, HideFlag::DYED_COLOR);//可能隐藏，尝试设置flag
-	}
+		if (nodeV7Tag.IsCompound())//1.21.4前必须是compound
+		{
+			iV6Tag = (16777215);//default
+			return;
+		}
 
-	auto *pRGB = cpdV7Tag.Has(MU8STR("rgb"));
+		auto &cpdDyedColor = nodeV7Tag.GetCompound();
+
+		pRGB = cpdDyedColor.Has(MU8STR("rgb"));//找到rgb字段
+		TrySetHideFlags(cpdDyedColor, iHideFlags, HideFlag::DYED_COLOR);//可能隐藏，尝试设置flag
+	}
+	else
+	{
+		pRGB = &nodeV7Tag;//1.21.5起直接在根部
+	}
+	
 	if (pRGB == NULL)
 	{
 		iV6Tag = (16777215);//default
