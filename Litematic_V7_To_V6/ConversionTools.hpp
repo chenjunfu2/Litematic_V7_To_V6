@@ -1698,4 +1698,3 @@ RenameTransfer、Inject 的用户函数末尾都以访问标记结束：
 */
 
 //TODO:本文件注释同步
-//TODO:RenameTransfer外部系列函数用起来
