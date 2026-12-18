@@ -406,10 +406,79 @@ void ProcessAxolotlVariant(NBT_Type::String &strV7Tag, NBT_Type::Int &iV6Tag, co
 	return;
 }
 
+void ProcessCustomModelData(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	if (iV7McDataVersion < MC_1_21_4_MINECRAFT_DATA_VERSION)//1.21.4起修改
+	{
+		if (nodeV7Tag.IsInt())
+		{
+			iV6Tag = nodeV7Tag.GetInt();
+		}
+		else
+		{
+			iV6Tag = 0;//default
+		}
+	}
+	else
+	{
+		//没有任何对应，Drop
+		iV6Tag = 0;//default
+	}
+}
+
 void ProcessBucketEntityData(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	ProcessEntity(cpdV7TagVal, cpdV6TagData, iV7McDataVersion);//直接转换到根
 	return;
+}
+
+template<HideFlag flag>
+void ProcessHideFlagsSet(NBT_Type::Compound &cpdV7TagVal, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+{
+	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)//设置flag（1.21.5起修改）
+	{
+		iHideFlags |= (std::underlying_type_t<HideFlag>)flag;
+	}
+	//别跟我说大于这个版本还能有这个东西，正常情况下都不应该被调用，字段更高版本不存在，不写 assert 了，this is 软错误 ignore 即可
+	return;//无字段，仅用于设置hideflag
+}
+
+ProcessResult ProcessTooltipDisplay(NBT_Type::Compound &cpdV7TagVal, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+{
+	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
+	{
+		//???WTF???
+		return ProcessResult::Drop;//Drop
+	}
+
+	if (auto *pHideAll = cpdV7TagVal.HasByte(MU8STRV("hide_tooltip")); pHideAll != NULL)
+	{
+		if (*pHideAll != 0)//bool
+		{
+			iHideFlags = 255;//set all bits
+			return ProcessResult::Done;
+		}
+	}
+
+	auto *pHiddenComponents = cpdV7TagVal.HasList(MU8STRV("hidden_components"));
+	if (pHiddenComponents == NULL)
+	{
+		return ProcessResult::Done;
+	}
+
+	for (auto &itHidden : *pHiddenComponents)
+	{
+		if (!itHidden.IsString())
+		{
+			continue;//ignore skip
+		}
+
+		//TODO:mapped hidden str to hide flags
+
+
+	}
+
+	return ProcessResult::Done;
 }
 
 bool ProcessTropicalFishData(NBT_Type::String &strV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
@@ -948,7 +1017,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:map_id"),					R::RenameMove<MU8RAW("map")> },
 		{ MU8STR("minecraft:recipes"),					R::RenameMove<MU8RAW("Recipes")> },
 		{ MU8STR("minecraft:suspicious_stew_effects"),	R::RenameMove<MU8RAW("effects")> },
-		{ MU8STR("minecraft:custom_model_data"),		R::RenameMove<MU8RAW("CustomModelData")> },
+
 		{ MU8STR("minecraft:damage"),					R::RenameMove<MU8RAW("Damage")> },
 		{ MU8STR("minecraft:debug_stick_state"),		R::RenameMove<MU8RAW("DebugProperty")> },
 		{ MU8STR("minecraft:note_block_sound"),			R::RenameMove<MU8RAW("note_block_sound")> },
@@ -962,6 +1031,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:map_decorations"),			R::RenameTransfer<MU8RAW("Decorations"),	ProcessMapDecorations> },
 		{ MU8STR("minecraft:profile"),					R::RenameTransfer<MU8RAW("SkullOwner"),		ProcessSkullProfile> },
 		{ MU8STR("minecraft:axolotl/variant"),			R::RenameTransfer<MU8RAW("Variant"),		ProcessAxolotlVariant> },
+		{ MU8STR("minecraft:custom_model_data"),		R::RenameTransfer<MU8RAW("CustomModelData"),ProcessCustomModelData> },
 
 		{ MU8STR("minecraft:enchantments"),				R::RenameTransfer<MU8RAW("Enchantments"),		ProcessEnchantments, WHideFlags> },
 		{ MU8STR("minecraft:stored_enchantments"),		R::RenameTransfer<MU8RAW("StoredEnchantments"),	ProcessEnchantments, WHideFlags> },
@@ -976,7 +1046,9 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:writable_book_content"),	R::Inject<ProcessWritableBookContent, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:written_book_content"),		R::Inject<ProcessWrittenBookContent, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:bucket_entity_data"),		R::Inject<ProcessBucketEntityData, RV7Key, WV6Parent> },
-		//{ MU8STR("minecraft:tooltip_display"),		//TODO },
+		{ MU8STR("minecraft:hide_additional_tooltip"),	R::Inject<ProcessHideFlagsSet<HideFlag::ADDITIONAL>, WHideFlags> },
+		{ MU8STR("minecraft:hide_tooltip"),				R::Inject<ProcessHideFlagsSet<(HideFlag)255>, WHideFlags> },//255 -> set all bits
+		{ MU8STR("minecraft:tooltip_display"),			R::Inject<ProcessTooltipDisplay, WHideFlags> },
 
 
 		{ MU8STR("minecraft:tropical_fish/pattern"),		R::Inject<ProcessTropicalFishData, RV7Key, WV6Parent> },
@@ -988,7 +1060,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:dyed_color"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("color"),	ProcessDyedColor, WHideFlags> },
 		{ MU8STR("minecraft:lore"),						R::RenameTransfer<Into<WDisplay>, MU8RAW("Lore"),	ProcessTextComponentListTag> },
 		{ MU8STR("minecraft:custom_name"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("Name"),	ProcessTextComponentTag> },
-		//{ MU8STR("minecraft:item_name"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("Name"),	ProcessTextComponentTag> },//功能重复，如果作为custom_name的回退很麻烦（其实也不麻烦），反正就丢了吧嘻嘻
+		//{ MU8STR("minecraft:item_name"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("Name"),	ProcessTextComponentTag> },//功能重复，如果作为custom_name的回退很麻烦（其实也不麻烦，新增Slot，最终合并写入即可），但是，懒得做，反正就丢了吧嘻嘻
 
 
 		{ MU8STR("minecraft:block_entity_data"),		R::Inject<Into<WBlockEntity>, ProcessBlockEntityData, RV7Key, WV6Parent> },

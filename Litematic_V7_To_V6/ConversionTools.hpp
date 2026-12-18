@@ -938,9 +938,10 @@ namespace Impl
 {
 template<typename Arg, typename Cap, typename Site>
 concept CapArgMatch =
-IsRW<Cap, Site> && IsLvalueRef<Arg> &&
-std::same_as<Bare_T<Arg>, Bare_T<RWRetType<Cap, Site>>> &&
-std::is_convertible_v<RWRetType<Cap, Site>, Arg>;
+IsRW<Cap, Site> &&//首先约束RW访问包装器
+IsLvalueRef<Arg> &&//必须是引用（防止写入失败和意外的拷贝）
+std::same_as<Bare_T<Arg>, Bare_T<RWRetType<Cap, Site>>> &&//基础类型相同
+std::is_convertible_v<RWRetType<Cap, Site>, Arg>;//必须要能转换
 
 template<typename ArgsList, typename CapsList, typename Site>
 struct CapsArgListMatch : public std::false_type
