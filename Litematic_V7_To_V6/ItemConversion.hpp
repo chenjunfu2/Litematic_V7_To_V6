@@ -408,20 +408,12 @@ void ProcessAxolotlVariant(NBT_Type::String &strV7Tag, NBT_Type::Int &iV6Tag, co
 
 void ProcessCustomModelData(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	if (iV7McDataVersion < MC_1_21_4_MINECRAFT_DATA_VERSION)//1.21.4起修改
+	if (nodeV7Tag.IsInt())//高版本也可以是Int，如果不是低版本无法识别，置0即可
 	{
-		if (nodeV7Tag.IsInt())
-		{
-			iV6Tag = nodeV7Tag.GetInt();
-		}
-		else
-		{
-			iV6Tag = 0;//default
-		}
+		iV6Tag = nodeV7Tag.GetInt();
 	}
 	else
 	{
-		//没有任何对应，Drop
 		iV6Tag = 0;//default
 	}
 }
@@ -1037,8 +1029,8 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:unbreakable"),				R::RenameTransfer<MU8RAW("Unbreakable"),		ProcessUnbreakable, WHideFlags> },
 		{ MU8STR("minecraft:can_break"),				R::RenameTransfer<MU8RAW("CanDestroy"),			ProcessCanDo<false>, WHideFlags> },
 		{ MU8STR("minecraft:can_place_on"),				R::RenameTransfer<MU8RAW("CanPlaceOn"),			ProcessCanDo<true>, WHideFlags> },
-
 		{ MU8STR("minecraft:attribute_modifiers"),		R::RenameTransfer<MU8RAW("AttributeModifiers"), ProcessAttributeModifiers, WHideFlags> },
+
 		{ MU8STR("minecraft:custom_data"),				R::Inject<ProcessCustomData, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:lodestone_tracker"),		R::Inject<ProcessLodestoneTracker, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:potion_contents"),			R::Inject<ProcessPotionContents, RV7Key, WV6Parent> },
