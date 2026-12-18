@@ -915,7 +915,7 @@ NBT_Type::List BlockPredicateComponent2StringList(NBT_Type::Compound &cpdBlockPr
 }
 
 template<bool IsPlace>
-bool ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+ProcessResult ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	if (iV7McDataVersion > MC_1_21_4_MINECRAFT_DATA_VERSION)//1.21.5+
 	{
@@ -924,7 +924,7 @@ bool ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int 
 		{
 			auto &cpdPredicate = nodeV7Tag.GetCompound();
 			listV6Tag = BlockPredicateComponent2StringList(cpdPredicate);
-			return true;
+			return ProcessResult::Done;
 		}
 		else if (nodeV7Tag.IsList())//或者list
 		{
@@ -937,11 +937,11 @@ bool ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int 
 				auto &cpdPredicate = it.GetCompound();
 				listV6Tag.Merge(BlockPredicateComponent2StringList(cpdPredicate));
 			}
-			return true;
+			return ProcessResult::Done;
 		}
 		else
 		{
-			return false;
+			return ProcessResult::Fail;
 		}
 	}
 	else//1.20.5 – 1.21.4
@@ -949,7 +949,7 @@ bool ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int 
 		//只能是Compound
 		if (!nodeV7Tag.IsCompound())
 		{
-			return false;
+			return ProcessResult::Fail;
 		}
 
 		auto &cpdV7 = nodeV7Tag.GetCompound();
@@ -961,7 +961,7 @@ bool ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int 
 		auto *pPredicates = cpdV7.HasList(MU8STRV("predicates"));
 		if (pPredicates == NULL)
 		{
-			return false;
+			return ProcessResult::Drop;//空，丢弃忽略即可
 		}
 
 		for (auto &it : *pPredicates)
@@ -974,7 +974,7 @@ bool ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int 
 			listV6Tag.Merge(BlockPredicateComponent2StringList(cpdPredicate));
 		}
 
-		return true;//总是存在
+		return ProcessResult::Done;
 	}
 }
 
