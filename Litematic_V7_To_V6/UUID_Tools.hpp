@@ -84,7 +84,7 @@ NBT_Type::String Uuid2String(const UUID &uuid)
 
 
 template<typename C>
-constexpr bool String2UuidImpl(UUID &uuid, const C *pStrUuid, size_t szStringLen)
+constexpr bool String2Uuid(UUID &uuid, const C *pStrUuid, size_t szStringLen)
 {
 	if (szStringLen != (8 + 1 + (4 + 1) * 3 + 12))
 	{
@@ -173,22 +173,9 @@ constexpr bool String2UuidImpl(UUID &uuid, const C *pStrUuid, size_t szStringLen
 	return true;
 }
 
-bool String2Uuid(NBT_Type::String &strUuid, NBT_Type::IntArray &iaUuidList)
+bool String2Uuid(NBT_Type::String::View &strUuid, UUID &uuid)
 {
-	if (strUuid.size() != (8 + 1 + (4 + 1) * 3 + 12))
-	{
-		return false;
-	}
-
-	UUID uuid{};
-	if (!String2UuidImpl(uuid, strUuid.data(), strUuid.size()))
-	{
-		return false;
-	}
-	
-	//转换到nbt数组
-	iaUuidList = UUID2IntArray(uuid);
-	return true;
+	return String2Uuid(uuid, strUuid.data(), strUuid.size());
 }
 
 template<MUTF8_Tool_Internal::StringLiteral strUUID>
@@ -196,7 +183,7 @@ consteval UUID String2Uuid(void)//编译期生成使用
 {
 	UUID uuid{};
 	bool bIsZeroEnd = strUUID[strUUID.size() - 1] == '\0';
-	if (!String2UuidImpl(uuid, strUUID.data(), strUUID.size() - (size_t)bIsZeroEnd))
+	if (!String2Uuid(uuid, strUUID.data(), strUUID.size() - (size_t)bIsZeroEnd))
 	{
 		throw std::invalid_argument("Invalid UUID string format");
 	}

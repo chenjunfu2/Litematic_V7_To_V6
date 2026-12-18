@@ -2,10 +2,13 @@
 
 #include <nbt_cpp/NBT_All.hpp>
 #include <unordered_map>
+#include <type_traits>
 #include <memory>
 #include "UUID_Tools.hpp"
 
-const NBT_Type::String &AttributeNameMap(const NBT_Type::String &strAttrName)
+template<typename ST>
+requires(std::same_as<std::remove_cvref_t<ST>, NBT_Type::String>)
+NBT_Type::String AttributeNameMap(ST &&strAttrName)
 {
 	const static std::unordered_map<NBT_Type::String, NBT_Type::String> mapAttributeName =
 	{
@@ -17,6 +20,7 @@ const NBT_Type::String &AttributeNameMap(const NBT_Type::String &strAttrName)
 		{ MU8STR("minecraft:flying_speed"),						MU8STR("minecraft:generic.flying_speed") },
 		{ MU8STR("minecraft:follow_range"),						MU8STR("minecraft:generic.follow_range") },
 		{ MU8STR("minecraft:jump_strength"),					MU8STR("minecraft:horse.jump_strength") },
+		{ MU8STR("minecraft:generic.jump_strength"),			MU8STR("minecraft:horse.jump_strength") },
 		{ MU8STR("minecraft:knockback_resistance"),				MU8STR("minecraft:generic.knockback_resistance") },
 		{ MU8STR("minecraft:luck"),								MU8STR("minecraft:generic.luck") },
 		{ MU8STR("minecraft:max_absorption"),					MU8STR("minecraft:generic.max_absorption") },
@@ -43,7 +47,7 @@ const NBT_Type::String &AttributeNameMap(const NBT_Type::String &strAttrName)
 	};
 
 	auto itFind = mapAttributeName.find(strAttrName);
-	return itFind != mapAttributeName.end() ? itFind->second : strAttrName;
+	return itFind != mapAttributeName.end() ? itFind->second : std::forward<ST>(strAttrName);
 }
 
 
@@ -196,7 +200,19 @@ AttributeInfo AttributeInfoMap(const NBT_Type::String &strAttrId, const NBT_Type
 	}
 	else
 	{
-		return UUID{};//zero uuid
+		if (strEntityId.starts_with(MU8STRV("minecraft:")))//try:minecraft:<UUID>
+		{
+			auto strv = NBT_Type::String::View{ strEntityId };
+			strv.remove_prefix(MU8STRV("minecraft:").size());
+
+			UUID uuid;
+			if (String2Uuid(strv, uuid))
+			{
+				return uuid;
+			}
+		}
+		
+		return NameUuidFromBytes(strEntityId.data(), strEntityId.size());//fallback
 	}
 }
 
@@ -479,5 +495,18 @@ HideFlag HideFlagsMapping(const NBT_Type::String &strFlag)
 
 	auto it = mapFlag.find(strFlag);
 	return it != mapFlag.end() ? it->second : HideFlag::NONE;
+}
+
+template<typename ST>
+requires(std::same_as<std::remove_cvref_t<ST>, NBT_Type::String>)
+NBT_Type::String EnchantmentsIdMapping(ST &&strId)
+{
+	const static std::unordered_map<NBT_Type::String, NBT_Type::String> mapId =
+	{
+		{ MU8STRV("minecraft:sweeping_edge"), MU8STRV("minecraft:sweeping")},
+	};
+
+	auto it = mapId.find(strId);
+	return it != mapId.end() ? it->second : std::forward<ST>(strId);
 }
 

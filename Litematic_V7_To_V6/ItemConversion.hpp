@@ -30,7 +30,7 @@ bool ProcessEnchantments(NBT_Type::Compound &cpdV7Tag, NBT_Type::List &listV6Tag
 		NBT_Type::Compound cpdV6Entry;
 
 		//插入名称
-		cpdV6Entry.PutString(MU8STR("id"), strV7Key);
+		cpdV6Entry.PutString(MU8STR("id"), EnchantmentsIdMapping(strV7Key));
 
 		//插入等级
 		//新版本为Int，检查范围
@@ -64,8 +64,26 @@ void ProcessFireworkExplosion(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &
 		}
 	);
 
-	(void)TryRenameMove<NBT_TAG::IntArray>(cpdV7Tag, MU8STR("colors"), cpdV6Tag,MU8STR("Colors") );
-	(void)TryRenameMove<NBT_TAG::IntArray>(cpdV7Tag, MU8STR("fade_colors"), cpdV6Tag, MU8STR("FadeColors"));
+	auto IntListToIntArray =
+	[](auto &list, auto &iarr)
+	{
+		for (auto &it : list)
+		{
+			auto *pInt = it.GetIfInt();
+			if (pInt == NULL)
+			{
+				iarr.push_back({ 0 });//fallback
+				continue;
+			}
+
+			iarr.push_back(*pInt);
+		}
+
+		return true;
+	};
+
+	(void)TryRenameTransfer<NBT_TAG::IntArray>(cpdV7Tag, MU8STR("colors"), cpdV6Tag, MU8STR("Colors"), IntListToIntArray);
+	(void)TryRenameTransfer<NBT_TAG::IntArray>(cpdV7Tag, MU8STR("fade_colors"), cpdV6Tag, MU8STR("FadeColors"), IntListToIntArray);
 	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STR("has_trail"), cpdV6Tag, MU8STR("Trail"));
 	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STR("has_twinkle"), cpdV6Tag, MU8STR("Flicker"));
 
@@ -343,7 +361,7 @@ void ProcessDyedColor(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag, NBT_Type::Int 
 
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
 	{
-		if (nodeV7Tag.IsCompound())//1.21.4前必须是compound
+		if (!nodeV7Tag.IsCompound())//1.21.4前必须是compound
 		{
 			iV6Tag = (16777215);//default
 			return;
@@ -708,14 +726,7 @@ void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		cpdV6Tag, MU8STRV("AttributeName"),
 		[iV7McDataVersion](auto &strV7Val, auto &strV6Val)
 		{
-			if (iV7McDataVersion >= MC_1_21_2_MINECRAFT_DATA_VERSION)
-			{
-				strV6Val = AttributeNameMap(strV7Val);
-			}
-			else
-			{
-				strV6Val = std::move(strV7Val);//老版本无需映射（1.21.2前无修改）
-			}
+			strV6Val = AttributeNameMap(std::move(strV7Val));//老版本也需映射（1.21.2前有修改minecraft:generic.jump_strength，剩下查找失败自动透传）
 			return true;
 		}
 	);
@@ -762,7 +773,7 @@ void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		[](auto &strV7Val, auto &strV6Val)
 		{
 			//1.20.4-中省略等同于any
-			if (strV7Val == MU8STRV("any"))
+			if (strV7Val == MU8STRV("any"))//TODO:其它slot修饰应该展开为多个槽位
 			{
 				return false;//故意返回false让它不要插入，并非失败
 			}
@@ -1021,11 +1032,10 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:instrument"),				R::RenameMove<MU8RAW("instrument")> },
 		{ MU8STR("minecraft:map_id"),					R::RenameMove<MU8RAW("map")> },
 		{ MU8STR("minecraft:recipes"),					R::RenameMove<MU8RAW("Recipes")> },
-		{ MU8STR("minecraft:suspicious_stew_effects"),	R::RenameMove<MU8RAW("effects")> },
+		{ MU8STR("minecraft:suspicious_stew_effects"),	R::RenameMove<MU8RAW("effects")> },//TODO:需要验证NBT树
 
 		{ MU8STR("minecraft:damage"),					R::RenameMove<MU8RAW("Damage")> },
 		{ MU8STR("minecraft:debug_stick_state"),		R::RenameMove<MU8RAW("DebugProperty")> },
-		{ MU8STR("minecraft:note_block_sound"),			R::RenameMove<MU8RAW("note_block_sound")> },
 		{ MU8STR("minecraft:repair_cost"),				R::RenameMove<MU8RAW("RepairCost")> },
 
 		{ MU8STR("minecraft:trim"),						R::RenameTransfer<MU8RAW("Trim"),			ProcessTrim> },
@@ -1044,10 +1054,11 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:can_break"),				R::RenameTransfer<MU8RAW("CanDestroy"),			ProcessCanDo<false>, WHideFlags> },
 		{ MU8STR("minecraft:can_place_on"),				R::RenameTransfer<MU8RAW("CanPlaceOn"),			ProcessCanDo<true>, WHideFlags> },
 		{ MU8STR("minecraft:attribute_modifiers"),		R::RenameTransfer<MU8RAW("AttributeModifiers"), ProcessAttributeModifiers, WHideFlags> },
+		//{ MU8STR("minecraft:base_color"),		R::RenameTransfer<Into<WBlockEntity>, MU8RAW("Base"), > },//TODO:盾牌样式，需要验证NBT树
 
 		{ MU8STR("minecraft:custom_data"),				R::Inject<ProcessCustomData, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:lodestone_tracker"),		R::Inject<ProcessLodestoneTracker, RV7Key, WV6Parent> },
-		{ MU8STR("minecraft:potion_contents"),			R::Inject<ProcessPotionContents, RV7Key, WV6Parent> },
+		{ MU8STR("minecraft:potion_contents"),			R::Inject<ProcessPotionContents, RV7Key, WV6Parent> },//TODO:需要验证NBT树
 		{ MU8STR("minecraft:writable_book_content"),	R::Inject<ProcessWritableBookContent, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:written_book_content"),		R::Inject<ProcessWrittenBookContent, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:bucket_entity_data"),		R::Inject<ProcessBucketEntityData, RV7Key, WV6Parent> },
@@ -1079,6 +1090,13 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 			}>
 		},
 
+		{ MU8STR("minecraft:note_block_sound"),			R::Inject<Into<WBlockEntity>,
+			[](NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
+			{
+				cpdV6TagData.PutString(MU8STR("id"),MU8STR("minecraft:skull"));
+				cpdV6TagData.Put(MU8STR("note_block_sound"), std::move(nodeV7TagVal));
+			}, WV6Parent>
+		},
 
 		{ MU8STR("minecraft:banner_patterns"),			R::Inject<Into<WBlockEntity>,
 			[](NBT_Node &nodeV7TagVal, const R::Runner &run, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
