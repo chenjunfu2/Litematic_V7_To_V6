@@ -200,9 +200,9 @@ AttributeInfo AttributeInfoMap(const NBT_Type::String &strAttrId, const NBT_Type
 	}
 	else
 	{
-		if (strEntityId.starts_with(MU8STRV("minecraft:")))//try:minecraft:<UUID>
+		if (strAttrId.starts_with(MU8STRV("minecraft:")))//try:minecraft:<UUID>
 		{
-			auto strv = NBT_Type::String::View{ strEntityId };
+			auto strv = NBT_Type::String::View{ strAttrId };
 			strv.remove_prefix(MU8STRV("minecraft:").size());
 
 			UUID uuid;
@@ -212,7 +212,7 @@ AttributeInfo AttributeInfoMap(const NBT_Type::String &strAttrId, const NBT_Type
 			}
 		}
 		
-		return NameUuidFromBytes(strEntityId.data(), strEntityId.size());//fallback
+		return NameUuidFromBytes(strAttrId.data(), strAttrId.size());//fallback
 	}
 }
 

@@ -12,9 +12,13 @@ bool ProcessEnchantments(NBT_Type::Compound &cpdV7Tag, NBT_Type::List &listV6Tag
 	{
 		TrySetHideFlags(cpdV7Tag, iHideFlags, flag);//尝试设置HideFlag
 
-		//尝试找一下，没有可能就在根部
-		auto *pLevels = cpdV7Tag.HasCompound(MU8STR("levels"));
-		pEnchantments = pLevels != NULL ? pLevels : &cpdV7Tag;
+		auto *pLevels = cpdV7Tag.HasCompound(MU8STR("levels"));//只会在这
+		if (pLevels == NULL)
+		{
+			return false;
+		}
+
+		pEnchantments = pLevels;
 	}
 	else//1.21.4之后，附魔在当前一级Compound中
 	{
@@ -78,8 +82,8 @@ void ProcessFireworkExplosion(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &
 		return true;
 	};
 
-	(void)TryRenameTransfer<NBT_TAG::IntArray>(cpdV7Tag, MU8STR("colors"), cpdV6Tag, MU8STR("Colors"), IntListToIntArray);
-	(void)TryRenameTransfer<NBT_TAG::IntArray>(cpdV7Tag, MU8STR("fade_colors"), cpdV6Tag, MU8STR("FadeColors"), IntListToIntArray);
+	(void)TryRenameTransfer<NBT_TAG::List, NBT_TAG::IntArray>(cpdV7Tag, MU8STR("colors"), cpdV6Tag, MU8STR("Colors"), IntListToIntArray);
+	(void)TryRenameTransfer<NBT_TAG::List, NBT_TAG::IntArray>(cpdV7Tag, MU8STR("fade_colors"), cpdV6Tag, MU8STR("FadeColors"), IntListToIntArray);
 	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STR("has_trail"), cpdV6Tag, MU8STR("Trail"));
 	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STR("has_twinkle"), cpdV6Tag, MU8STR("Flicker"));
 
@@ -464,12 +468,12 @@ void ProcessHideFlagsSet(NBT_Type::Compound &cpdV7TagVal, NBT_Type::Int &iHideFl
 	return;//无字段，仅用于设置hideflag
 }
 
-ProcessResult ProcessTooltipDisplay(NBT_Type::Compound &cpdV7TagVal, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessTooltipDisplay(NBT_Type::Compound &cpdV7TagVal, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
 	{
 		//???WTF???
-		return ProcessResult::Drop;//Drop
+		return;//ignore
 	}
 
 	if (auto *pHideAll = cpdV7TagVal.HasByte(MU8STRV("hide_tooltip")); pHideAll != NULL)
@@ -477,14 +481,14 @@ ProcessResult ProcessTooltipDisplay(NBT_Type::Compound &cpdV7TagVal, NBT_Type::I
 		if (*pHideAll != 0)//bool
 		{
 			iHideFlags = 255;//set all bits
-			return ProcessResult::Done;
+			return;
 		}
 	}
 
 	auto *pHiddenComponents = cpdV7TagVal.HasList(MU8STRV("hidden_components"));
 	if (pHiddenComponents == NULL)
 	{
-		return ProcessResult::Done;
+		return;
 	}
 
 	for (auto &itHidden : *pHiddenComponents)
@@ -498,7 +502,7 @@ ProcessResult ProcessTooltipDisplay(NBT_Type::Compound &cpdV7TagVal, NBT_Type::I
 		iHideFlags |= (std::underlying_type_t<HideFlag>)HideFlagsMapping(itHidden.GetString());
 	}
 
-	return ProcessResult::Done;
+	return;
 }
 
 bool ProcessTropicalFishData(NBT_Type::String &strV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
