@@ -209,7 +209,7 @@ void ProcessSkullProfile(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6
 	}
 	else if (pProperties->IsCompound())
 	{
-		auto *pTextures = GetCompound(*pProperties).HasList(MU8STR("textures"));
+		auto *pTextures = GetCompound(*pProperties).HasList(MU8STR("textures"));//TODO:需要NBT树验证
 		if (pTextures == NULL)
 		{
 			return;//不存在样式
@@ -240,4 +240,23 @@ void ProcessSkullProfile(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6
 	}
 
 	return;
+}
+
+void MergeMissing(NBT_Type::Compound &cpdDst, NBT_Type::Compound &&cpdSrc)
+{
+	//仅针对主键不存在的部分合并，如果已存在尝试遍历递归合并，否则跳过，只合并Compound
+	for (auto &[key, val] : cpdSrc)
+	{
+		auto *pDst = cpdDst.Has(key);
+		if (pDst == NULL)
+		{
+			cpdDst.Put(key, std::move(val));//不存在，并入
+			continue;
+		}
+		
+		if (val.IsCompound() && pDst->IsCompound())//存在并且双方都是compound，递归
+		{
+			MergeMissing(pDst->GetCompound(), std::move(val.GetCompound()));
+		}
+	}
 }

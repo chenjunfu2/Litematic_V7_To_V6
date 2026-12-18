@@ -158,13 +158,6 @@ void ProcessUnbreakable(NBT_Type::Compound &cpdV7Tag, NBT_Type::Byte &byteV6Tag,
 	byteV6Tag = 1;
 }
 
-void ProcessCustomData(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
-{
-	//事实上，CustomData内部存储的key val在低版本是直接放在外面的，所以，解包出来的值直接合并即可
-	cpdV6TagData.Merge(std::move(cpdV7TagVal));
-	return;
-}
-
 void ProcessLodestoneTracker(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	//与CustomData一致，数据存储在外面，但是名称有变化
@@ -586,13 +579,6 @@ void ProcessChargedProjectile(NBT_Type::List &listV7Tag, NBT_Type::List &listV6T
 	);
 
 	return;
-}
-
-const NBT_Type::String &ShulkerBoxIdFix(const NBT_Type::String &strItemId)
-{
-	static const auto strShulkerBoxId = MU8STR("minecraft:shulker_box");
-	bool bShulker = strItemId.find(MU8STR("shulker_box")) != strItemId.npos;
-	return bShulker ? strShulkerBoxId : strItemId;
 }
 
 void ProcessLootTable(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strItemId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
@@ -1057,7 +1043,6 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:attribute_modifiers"),		R::RenameTransfer<MU8RAW("AttributeModifiers"), ProcessAttributeModifiers, WHideFlags> },
 		//{ MU8STR("minecraft:base_color"),		R::RenameTransfer<Into<WBlockEntity>, MU8RAW("Base"), > },//TODO:盾牌样式，需要验证NBT树
 
-		{ MU8STR("minecraft:custom_data"),				R::Inject<ProcessCustomData, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:lodestone_tracker"),		R::Inject<ProcessLodestoneTracker, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:potion_contents"),			R::Inject<ProcessPotionContents, RV7Key, WV6Parent> },//TODO:需要验证NBT树
 		{ MU8STR("minecraft:writable_book_content"),	R::Inject<ProcessWritableBookContent, RV7Key, WV6Parent> },
@@ -1087,36 +1072,23 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 			[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, CompCtx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
 			{
 				cpdV6TagData.PutByte(MU8STR("Charged"), 1);//boolean=true
-				R::RenameTransfer<MU8RAW("ChargedProjectiles"), ProcessChargedProjectile>(strV7TagKey, nodeV7TagVal, cpdV6TagData, ctx, iV7McDataVersion);
-			}>
+			},
+			R::RenameTransfer<MU8RAW("ChargedProjectiles"), ProcessChargedProjectile>
+			>
 		},
 
 		{ MU8STR("minecraft:note_block_sound"),			R::Inject<Into<WBlockEntity>,
 			[](NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
-				cpdV6TagData.PutString(MU8STR("id"), MU8STR("minecraft:skull"));
 				cpdV6TagData.Put(MU8STR("note_block_sound"), std::move(nodeV7TagVal));
 			}, WV6Parent>
 		},
 
-		{ MU8STR("minecraft:banner_patterns"),			R::Inject<Into<WBlockEntity>,
-			[](NBT_Node &nodeV7TagVal, const R::Runner &run, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
-			{
-				cpdV6TagData.PutString(MU8STR("id"), MU8STR("minecraft:banner"));
-				run.Call<R::RenameTransfer<MU8RAW("Patterns"), ProcessPatterns>>();
-			}, RRunner, WV6Parent>
-		},
-		{ MU8STR("minecraft:bees"),						R::Inject<Into<WBlockEntity>,
-			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
-			{
-				cpdV6TagData.PutString(MU8STR("id"), strItemId);
-				run.Call<R::RenameTransfer<MU8RAW("Bees"), ProcessBees>>();
-			}, RRunner, RItemId, WV6Parent>
-		},
+		{ MU8STR("minecraft:banner_patterns"),			R::RenameTransfer<Into<WBlockEntity>, MU8RAW("Patterns"), ProcessPatterns> },
+		{ MU8STR("minecraft:bees"),						R::RenameTransfer<Into<WBlockEntity>,MU8RAW("Bees"), ProcessBees> },
 		{ MU8STR("minecraft:container"),				R::Inject<Into<WBlockEntity>,
 			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
-				cpdV6TagData.PutString(MU8STR("id"), ShulkerBoxIdFix(strItemId));
 				if (strItemId.find(MU8STR("decorated_pot")) != strItemId.npos)
 				{
 					run.Call<R::RenameTransfer<MU8RAW("item"), ProcessSingleItemNested>>();
@@ -1130,21 +1102,29 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:lock"),						R::Inject<Into<WBlockEntity>,//TODO:需要NBT树确认
 			[](NBT_Node &nodeV7TagVal, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
-				cpdV6TagData.PutString(MU8STR("id"), strItemId);
 				cpdV6TagData.Put(MU8STR("Lock"), std::move(nodeV7TagVal));
 			}, RItemId, WV6Parent>
 		},
-		{ MU8STR("minecraft:pot_decorations"),			R::Inject<Into<WBlockEntity>,//TODO:需要NBT树确认(1.20.3~4与26.3+)
-			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
-			{
-				cpdV6TagData.PutString(MU8STR("id"), strItemId);
-				run.Call<R::RenameMove<MU8RAW("sherds")>>();
-			}, RRunner, RItemId, WV6Parent>
-		},
+		{ MU8STR("minecraft:pot_decorations"),			R::RenameMove<Into<WBlockEntity>,MU8RAW("sherds")> },//TODO:需要NBT树确认(1.20.3~4与26.3+)
 	};
 
+	//首先摘除这东西
+	NBT_Node nodeCustomData{ NBT_Type::End{} };
+	if (auto *p = cpdV7Tag.HasCompound(MU8STRV("minecraft:custom_data")); p != NULL)
+	{
+		nodeCustomData = std::move(*p);
+		cpdV7Tag.Remove(MU8STR("minecraft:custom_data"));
+	}
+
+	//映射
 	CompCtx ctx{ strItemId, {}, {}, { 0 } };//绑定值
 	mapProcess.DoMapping(cpdV7Tag, cpdV6Tag, ctx, iV7McDataVersion);
+
+	//最终合并
+	if (nodeCustomData.IsCompound())
+	{
+		MergeMissing(cpdV6Tag, std::move(nodeCustomData.GetCompound()));//递归合并不存在的部分
+	}
 
 	return;
 }

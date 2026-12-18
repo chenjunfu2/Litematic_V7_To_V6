@@ -1699,3 +1699,6 @@ RenameTransfer、Inject 的用户函数末尾都以访问标记结束：
 */
 
 //TODO:本文件注释同步
+//TODO:版本号（从构建脚本传入，程序从宏定义获取）
+//TODO:命令行增加两指令（win是3）（--version，--help，--no-pause（仅win））
+//TODO:报错接口，从接口输出，这样无缝衔接JNI
