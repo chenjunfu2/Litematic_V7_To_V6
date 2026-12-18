@@ -1065,7 +1065,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:dyed_color"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("color"),	ProcessDyedColor, WHideFlags> },
 		{ MU8STR("minecraft:lore"),						R::RenameTransfer<Into<WDisplay>, MU8RAW("Lore"),	ProcessTextComponentListTag> },
 		{ MU8STR("minecraft:custom_name"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("Name"),	ProcessTextComponentTag> },
-		//{ MU8STR("minecraft:item_name"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("Name"),	ProcessTextComponentTag> },//功能重复，如果作为custom_name的回退很麻烦（其实也不麻烦，新增Slot，最终合并写入即可），但是，懒得做，反正就丢了吧嘻嘻
+		//{ MU8STR("minecraft:item_name"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("Name"),	ProcessTextComponentTag> },//优先级低于custom_name，并且是数据包or命令orMod方式获得，如果作为custom_name的回退很麻烦（其实也不麻烦，新增Slot，最终合并写入即可），但是，懒得做，反正就丢了吧嘻嘻
 
 
 		{ MU8STR("minecraft:block_entity_data"),		R::Inject<Into<WBlockEntity>, ProcessBlockEntityData, RV7Key, WV6Parent> },
