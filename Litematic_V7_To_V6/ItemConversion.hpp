@@ -3,14 +3,14 @@
 #include "BaseConversion.hpp"
 #include "ItemMappings.hpp"
 
-
+template<HideFlag flag>
 bool ProcessEnchantments(NBT_Type::Compound &cpdV7Tag, NBT_Type::List &listV6Tag, NBT_Type::Int& iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	NBT_Type::Compound *pEnchantments = NULL;
 
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)//1.21.4及之前，附魔在二级Compound："levels"中
 	{
-		TrySetHideFlags(cpdV7Tag, iHideFlags, HideFlag::ENCHANTMENTS);//尝试设置HideFlag
+		TrySetHideFlags(cpdV7Tag, iHideFlags, flag);//尝试设置HideFlag
 
 		auto *pLevels = cpdV7Tag.HasCompound(MU8STR("levels"));
 		if (pLevels == NULL)
@@ -1024,8 +1024,8 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:axolotl/variant"),			R::RenameTransfer<MU8RAW("Variant"),		ProcessAxolotlVariant> },
 		{ MU8STR("minecraft:custom_model_data"),		R::RenameTransfer<MU8RAW("CustomModelData"),ProcessCustomModelData> },
 
-		{ MU8STR("minecraft:enchantments"),				R::RenameTransfer<MU8RAW("Enchantments"),		ProcessEnchantments, WHideFlags> },
-		{ MU8STR("minecraft:stored_enchantments"),		R::RenameTransfer<MU8RAW("StoredEnchantments"),	ProcessEnchantments, WHideFlags> },
+		{ MU8STR("minecraft:enchantments"),				R::RenameTransfer<MU8RAW("Enchantments"),		ProcessEnchantments<HideFlag::ENCHANTMENTS>, WHideFlags> },
+		{ MU8STR("minecraft:stored_enchantments"),		R::RenameTransfer<MU8RAW("StoredEnchantments"),	ProcessEnchantments<HideFlag::ADDITIONAL>, WHideFlags> },
 		{ MU8STR("minecraft:unbreakable"),				R::RenameTransfer<MU8RAW("Unbreakable"),		ProcessUnbreakable, WHideFlags> },
 		{ MU8STR("minecraft:can_break"),				R::RenameTransfer<MU8RAW("CanDestroy"),			ProcessCanDo<false>, WHideFlags> },
 		{ MU8STR("minecraft:can_place_on"),				R::RenameTransfer<MU8RAW("CanPlaceOn"),			ProcessCanDo<true>, WHideFlags> },
