@@ -38,7 +38,7 @@ enum class HideFlag : NBT_Type::Int
 	CAN_DESTROY		= 1 << 3,	//可破坏
 	CAN_PLACE		= 1 << 4,	//可放置
 	ADDITIONAL		= 1 << 5,	//物品自身附加提示
-	DYE				= 1 << 6,	//染色
+	DYED_COLOR		= 1 << 6,	//染色
 	UPGRADES		= 1 << 7,	//盔甲纹饰
 };
 
@@ -47,7 +47,7 @@ void TrySetHideFlags(NBT_Type::Compound &cpdV7, NBT_Type::Int &iHideFlags, HideF
 {
 	if (auto *pShow = cpdV7.HasByte(MU8STRV("show_in_tooltip")); pShow != NULL && *pShow == 0)
 	{
-		iHideFlags |= std::underlying_type_t<HideFlag>(tag);
+		iHideFlags |= std::underlying_type_t<HideFlag>(tag);//bit set
 	}
 }
 

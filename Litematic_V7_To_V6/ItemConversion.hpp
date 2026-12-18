@@ -337,8 +337,13 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 	return;
 }
 
-void ProcessDyedColor(NBT_Type::Compound &cpdV7Tag, NBT_Type::Int &iV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+void ProcessDyedColor(NBT_Type::Compound &cpdV7Tag, NBT_Type::Int &iV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
+	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
+	{
+		TrySetHideFlags(cpdV7Tag, iHideFlags, HideFlag::DYED_COLOR);//可能隐藏，尝试设置flag
+	}
+
 	auto *pRGB = cpdV7Tag.Has(MU8STR("rgb"));
 	if (pRGB == NULL)
 	{
@@ -504,6 +509,16 @@ void ProcessLootTable(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &s
 	(void)TryRenameMove<NBT_TAG::Long>(cpdV7TagVal, MU8STR("seed"), cpdV6TagData, MU8STR("LootTableSeed"));
 
 	return;
+}
+
+void ProcessTrim(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
+	{
+		TrySetHideFlags(cpdV7Tag, iHideFlags, HideFlag::UPGRADES);//可能隐藏，尝试设置flag
+	}
+
+	cpdV6Tag = std::move(cpdV7Tag);//直接转移即可，只是为了设置一下flag，多余的show_in_tooltip如果存在也会被忽略，无影响
 }
 
 void ProcessItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
@@ -933,13 +948,13 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:map_id"),					R::RenameMove<MU8RAW("map")> },
 		{ MU8STR("minecraft:recipes"),					R::RenameMove<MU8RAW("Recipes")> },
 		{ MU8STR("minecraft:suspicious_stew_effects"),	R::RenameMove<MU8RAW("effects")> },
-		{ MU8STR("minecraft:trim"),						R::RenameMove<MU8RAW("Trim")> },
 		{ MU8STR("minecraft:custom_model_data"),		R::RenameMove<MU8RAW("CustomModelData")> },
 		{ MU8STR("minecraft:damage"),					R::RenameMove<MU8RAW("Damage")> },
 		{ MU8STR("minecraft:debug_stick_state"),		R::RenameMove<MU8RAW("DebugProperty")> },
 		{ MU8STR("minecraft:note_block_sound"),			R::RenameMove<MU8RAW("note_block_sound")> },
 		{ MU8STR("minecraft:repair_cost"),				R::RenameMove<MU8RAW("RepairCost")> },
 
+		{ MU8STR("minecraft:trim"),						R::RenameTransfer<MU8RAW("Trim"),			ProcessTrim> },
 		{ MU8STR("minecraft:bundle_contents"),			R::RenameTransfer<MU8RAW("Items"),			ProcessItems> },
 		{ MU8STR("minecraft:entity_data"),				R::RenameTransfer<MU8RAW("EntityTag"),		ProcessEntityTag> },
 		{ MU8STR("minecraft:firework_explosion"),		R::RenameTransfer<MU8RAW("Explosion"),		ProcessFireworkExplosion> },
@@ -970,7 +985,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 
 
 		{ MU8STR("minecraft:map_color"),				R::RenameMove<Into<WDisplay>, MU8RAW("MapColor")> },
-		{ MU8STR("minecraft:dyed_color"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("color"),	ProcessDyedColor> },
+		{ MU8STR("minecraft:dyed_color"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("color"),	ProcessDyedColor, WHideFlags> },
 		{ MU8STR("minecraft:lore"),						R::RenameTransfer<Into<WDisplay>, MU8RAW("Lore"),	ProcessTextComponentListTag> },
 		{ MU8STR("minecraft:custom_name"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("Name"),	ProcessTextComponentTag> },
 		//{ MU8STR("minecraft:item_name"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("Name"),	ProcessTextComponentTag> },//功能重复，如果作为custom_name的回退很麻烦（其实也不麻烦），反正就丢了吧嘻嘻
