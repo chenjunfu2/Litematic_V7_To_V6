@@ -1156,7 +1156,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 				}
 			}, RRunner, RItemId, WV6Parent>
 		},
-		{ MU8STR("minecraft:lock"),						R::Inject<Into<WBlockEntity>,//TODO:需要NBT树确认
+		{ MU8STR("minecraft:lock"),						R::Inject<Into<WBlockEntity>,
 			[](NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
 				cpdV6TagData.Put(MU8STR("Lock"), std::move(nodeV7TagVal));
