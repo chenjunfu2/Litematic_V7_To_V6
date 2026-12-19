@@ -173,69 +173,43 @@ void ProcessSkullProfile(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6
 	//Name
 	(void)TryRenameMove<NBT_TAG::String>(cpdV7Tag, MU8STR("name"), cpdV6Tag, MU8STR("Name"));
 
-	auto *pProperties = cpdV7Tag.Has(MU8STR("properties"));
+	auto *pProperties = cpdV7Tag.HasList(MU8STR("properties"));
 	if (pProperties == NULL)
 	{
 		return;//提前返回（后面几个都是，不丢弃数据fallback，总是保留）
 	}
 
-	NBT_Type::List listTextures;
-	if (pProperties->IsList())
+	NBT_Type::Compound cpdProperties{};
+	for (auto &itV7Entry : *pProperties)
 	{
-		TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
-			pProperties->GetList(),
-			listTextures,
-			[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
-			{
-				//必须有名称且为纹理
-				auto *pName = cpdV7Entry.HasString(MU8STR("name"));
-				if (pName == NULL || *pName != MU8STRV("textures"))
-				{
-					return false;
-				}
-
-				//必须有纹理数据
-				if (!TryRenameMove(cpdV7Entry, MU8STR("value"), cpdV6Entry, MU8STR("Value")))
-				{
-					return false;
-				}
-
-				//可选签名
-				(void)TryRenameMove(cpdV7Entry, MU8STR("signature"), cpdV6Entry, MU8STR("Signature"));
-				return true;
-			}
-		);
-	}
-	else if (pProperties->IsCompound())
-	{
-		auto *pTextures = GetCompound(*pProperties).HasList(MU8STR("textures"));//TODO:需要NBT树验证
-		if (pTextures == NULL)
+		if (!itV7Entry.IsCompound())
 		{
-			return;//不存在样式
+			continue;//drop
 		}
 
-		TryTransferList<NBT_TAG::String, NBT_TAG::Compound>(
-			*pTextures,
-			listTextures,
-			[&](auto &strTexture, auto &cpdV6Entry, size_t i)
-			{
-				cpdV6Entry.PutString(MU8STR("Value"), std::move(strTexture));
-				return true;
-			}
-		);
-	}
-	else//无法解析的类型
-	{
-		return;
+		auto &cpdV7Entry = itV7Entry.GetCompound();
+
+		auto *pName = cpdV7Entry.HasString(MU8STR("name"));
+		if (pName == NULL)
+		{
+			continue;//drop
+		}
+
+		//name作为key，合并多个到列表中，同名的多个则合并进同一个compound的列表尾部
+		auto &listTextures = cpdProperties.TryPutList(*pName, {}).first->second.GetList();
+
+		NBT_Type::Compound cpdV6Entry{};
+		(void)TryRenameMove(cpdV7Entry, MU8STR("value"), cpdV6Entry, MU8STR("Value"));
+		(void)TryRenameMove(cpdV7Entry, MU8STR("signature"), cpdV6Entry, MU8STR("Signature"));
+		if (!cpdV6Entry.Empty())
+		{
+			listTextures.AddBackCompound(std::move(cpdV6Entry));
+		}
 	}
 
-	if (!listTextures.Empty())
+	if (!cpdProperties.Empty())
 	{
-		cpdV6Tag.PutCompound(MU8STR("Properties"),
-			NBT_Type::Compound{ 
-				{ MU8STR("textures"), NBT_Node{ std::move(listTextures) } },
-			}
-		);
+		cpdV6Tag.PutCompound(MU8STR("Properties"), std::move(cpdProperties));
 	}
 
 	return;
