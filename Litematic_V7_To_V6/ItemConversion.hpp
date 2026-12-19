@@ -171,6 +171,27 @@ void ProcessLodestoneTracker(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::St
 	return;
 }
 
+void CustomPotionEffects(const NBT_Type::Int iId, NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag)
+{
+	cpdV6Tag.PutInt(MU8STRV("Id"), iId);//低版本每一层都复用相同id
+
+	TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("amplifier"), cpdV6Tag, MU8STRV("Amplifier"));
+	TryRenameMove<NBT_TAG::Int>(cpdV7Tag, MU8STRV("duration"), cpdV6Tag, MU8STRV("Duration"));
+	TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("ambient"), cpdV6Tag, MU8STRV("Ambient"));//T/F
+	TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("show_particles"), cpdV6Tag, MU8STRV("ShowParticles"));//T/F
+	TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("show_icon"), cpdV6Tag, MU8STRV("ShowIcon"));//T/F
+
+	TryRenameTransfer<NBT_TAG::Compound,NBT_TAG::Compound>(//递归自身
+		cpdV7Tag, MU8STRV("hidden_effect"),
+		cpdV6Tag, MU8STRV("HiddenEffect"),
+		[iId](auto &cpdV7Inner, auto &cpdV6Inner)
+		{
+			CustomPotionEffects(iId, cpdV7Inner, cpdV6Inner);
+			return true;
+		}
+	);
+}
+
 void ProcessPotionContents(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	(void)TryRenameMove<NBT_TAG::String>(cpdV7TagVal, MU8STR("potion"), cpdV6TagData, MU8STR("Potion"));
@@ -185,30 +206,19 @@ void ProcessPotionContents(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::Stri
 				listV6,
 				[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
 				{
-					TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
-						cpdV7Entry, MU8STRV("id"),
-						cpdV6Entry, MU8STRV("Id"),
-						TransferMapper<PotionEffectsIdMap>
-					);
+					NBT_Type::Int iId{ 0 };//default
+					auto *pId = cpdV7Entry.HasString(MU8STRV("id"));
+					if (pId != NULL)
+					{
+						iId = PotionEffectsIdMap(*pId);
+					}
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+					CustomPotionEffects(iId, cpdV7Entry, cpdV6Entry);
 
 					return true;
 				}
 			);
+
 			return true;
 		}
 	);
