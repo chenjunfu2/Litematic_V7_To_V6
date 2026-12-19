@@ -795,7 +795,8 @@ bool ProcessSingleItemNested(NBT_Type::List &listV7Tag, NBT_Type::Compound &cpdV
 	return true;
 }
 
-void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion)
+[[nodiscard]]
+NBT_Node *ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
 	(void)TryRenameMove<NBT_TAG::Double>(cpdV7Tag, MU8STRV("amount"), cpdV6Tag, MU8STRV("Amount"));
 
@@ -837,21 +838,7 @@ void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		TransferMapper<AttributeOperationMap>
 	);
 
-	(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
-		cpdV7Tag, MU8STRV("slot"),
-		cpdV6Tag, MU8STRV("Slot"),
-		[](auto &strV7Val, auto &strV6Val)
-		{
-			//1.20.4-中省略等同于any
-			if (strV7Val == MU8STRV("any"))//TODO:其它slot修饰应该展开为多个槽位
-			{
-				return false;//故意返回false让它不要插入，并非失败
-			}
-
-			strV6Val = std::move(strV7Val);
-			return true;
-		}
-	);
+	return TryRenameMove<NBT_TAG::String>(cpdV7Tag, MU8STRV("slot"), cpdV6Tag, MU8STRV("Slot"));
 }
 
 //MU8RAW("AttributeModifiers")
@@ -884,10 +871,45 @@ ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Type::List &lis
 		listV6Tag,
 		[&](auto &cpdV7, auto &cpdV6, size_t i)
 		{
-			ProcessItemModifiers(cpdV7, cpdV6, iV7McDataVersion);
-			return true;
-		},
-		NBT_Type::Compound{}
+			auto *pstrSlot = ProcessItemModifiers(cpdV7, cpdV6, iV7McDataVersion);
+			if (pstrSlot == NULL)
+			{
+				return true;//没有，直接caru
+			}
+
+			auto &strSlot = pstrSlot->GetString();
+			if (strSlot == MU8STRV("any"))
+			{
+				cpdV6.Remove(MU8STRV("Slot"));//删除等效于any
+				return true;//删除，过
+			}
+			else if (strSlot == MU8STRV("hand"))//转换为两个
+			{
+				strSlot = MU8STR("mainhand");
+				listV6Tag.AddBackCompound(cpdV6);//拷贝插入第一个
+				strSlot = MU8STR("offhand");
+				listV6Tag.AddBackCompound(std::move(cpdV6));//移动插入第二个
+
+				return false;//直接插入目标列表，要求框架丢弃即可
+			}
+			else if (strSlot == MU8STRV("armor"))//转换为4个
+			{
+				strSlot = MU8STR("feet");
+				listV6Tag.AddBackCompound(cpdV6);//拷贝插入第一个
+				strSlot = MU8STR("legs");
+				listV6Tag.AddBackCompound(cpdV6);//拷贝插入第二个
+				strSlot = MU8STR("chest");
+				listV6Tag.AddBackCompound(cpdV6);//拷贝插入第三个
+				strSlot = MU8STR("head");
+				listV6Tag.AddBackCompound(std::move(cpdV6));//移动插入第四个
+
+				return false;//直接插入目标列表，要求框架丢弃即可
+			}
+			else//其它，直接插入，非法值保留让mc自行回退
+			{
+				return true;
+			}
+		}
 	);
 
 	return listV6Tag.Empty() ? ProcessResult::Drop : ProcessResult::Done;
