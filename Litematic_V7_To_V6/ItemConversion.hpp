@@ -175,13 +175,13 @@ void CustomPotionEffects(const NBT_Type::Int iId, NBT_Type::Compound &cpdV7Tag, 
 {
 	cpdV6Tag.PutInt(MU8STRV("Id"), iId);//低版本每一层都复用相同id
 
-	TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("amplifier"), cpdV6Tag, MU8STRV("Amplifier"));
-	TryRenameMove<NBT_TAG::Int>(cpdV7Tag, MU8STRV("duration"), cpdV6Tag, MU8STRV("Duration"));
-	TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("ambient"), cpdV6Tag, MU8STRV("Ambient"));//T/F
-	TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("show_particles"), cpdV6Tag, MU8STRV("ShowParticles"));//T/F
-	TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("show_icon"), cpdV6Tag, MU8STRV("ShowIcon"));//T/F
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("amplifier"), cpdV6Tag, MU8STRV("Amplifier"));
+	(void)TryRenameMove<NBT_TAG::Int>(cpdV7Tag, MU8STRV("duration"), cpdV6Tag, MU8STRV("Duration"));
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("ambient"), cpdV6Tag, MU8STRV("Ambient"));//T/F
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("show_particles"), cpdV6Tag, MU8STRV("ShowParticles"));//T/F
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("show_icon"), cpdV6Tag, MU8STRV("ShowIcon"));//T/F
 
-	TryRenameTransfer<NBT_TAG::Compound,NBT_TAG::Compound>(//递归自身
+	(void)TryRenameTransfer<NBT_TAG::Compound,NBT_TAG::Compound>(//递归自身
 		cpdV7Tag, MU8STRV("hidden_effect"),
 		cpdV6Tag, MU8STRV("HiddenEffect"),
 		[iId](auto &cpdV7Inner, auto &cpdV6Inner)
@@ -1217,17 +1217,17 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:debug_stick_state"),		R::RenameMove<MU8RAW("DebugProperty")> },
 		{ MU8STR("minecraft:repair_cost"),				R::RenameMove<MU8RAW("RepairCost")> },
 
-		{ MU8STR("minecraft:trim"),						R::RenameTransfer<MU8RAW("Trim"),			ProcessTrim> },
-		{ MU8STR("minecraft:bundle_contents"),			R::RenameTransfer<MU8RAW("Items"),			ProcessItems> },
-		{ MU8STR("minecraft:entity_data"),				R::RenameTransfer<MU8RAW("EntityTag"),		ProcessEntityTag> },
-		{ MU8STR("minecraft:firework_explosion"),		R::RenameTransfer<MU8RAW("Explosion"),		ProcessFireworkExplosion> },
-		{ MU8STR("minecraft:fireworks"),				R::RenameTransfer<MU8RAW("Fireworks"),		ProcessFireworks> },
-		{ MU8STR("minecraft:map_decorations"),			R::RenameTransfer<MU8RAW("Decorations"),	ProcessMapDecorations> },
-		{ MU8STR("minecraft:profile"),					R::RenameTransfer<MU8RAW("SkullOwner"),		ProcessSkullProfile> },
-		{ MU8STR("minecraft:axolotl/variant"),			R::RenameTransfer<MU8RAW("Variant"),		ProcessAxolotlVariant> },
-		{ MU8STR("minecraft:custom_model_data"),		R::RenameTransfer<MU8RAW("CustomModelData"),ProcessCustomModelData> },
-		{ MU8STR("minecraft:suspicious_stew_effects"),	R::RenameTransfer<MU8RAW("Effects"),		ProcessEffects> },
+		{ MU8STR("minecraft:bundle_contents"),			R::RenameTransfer<MU8RAW("Items"),				ProcessItems> },
+		{ MU8STR("minecraft:entity_data"),				R::RenameTransfer<MU8RAW("EntityTag"),			ProcessEntityTag> },
+		{ MU8STR("minecraft:firework_explosion"),		R::RenameTransfer<MU8RAW("Explosion"),			ProcessFireworkExplosion> },
+		{ MU8STR("minecraft:fireworks"),				R::RenameTransfer<MU8RAW("Fireworks"),			ProcessFireworks> },
+		{ MU8STR("minecraft:map_decorations"),			R::RenameTransfer<MU8RAW("Decorations"),		ProcessMapDecorations> },
+		{ MU8STR("minecraft:profile"),					R::RenameTransfer<MU8RAW("SkullOwner"),			ProcessSkullProfile> },
+		{ MU8STR("minecraft:axolotl/variant"),			R::RenameTransfer<MU8RAW("Variant"),			ProcessAxolotlVariant> },
+		{ MU8STR("minecraft:custom_model_data"),		R::RenameTransfer<MU8RAW("CustomModelData"),	ProcessCustomModelData> },
+		{ MU8STR("minecraft:suspicious_stew_effects"),	R::RenameTransfer<MU8RAW("Effects"),			ProcessEffects> },
 
+		{ MU8STR("minecraft:trim"),						R::RenameTransfer<MU8RAW("Trim"),				ProcessTrim, WHideFlags> },
 		{ MU8STR("minecraft:enchantments"),				R::RenameTransfer<MU8RAW("Enchantments"),		ProcessEnchantments<HideFlag::ENCHANTMENTS>, WHideFlags> },
 		{ MU8STR("minecraft:stored_enchantments"),		R::RenameTransfer<MU8RAW("StoredEnchantments"),	ProcessEnchantments<HideFlag::ADDITIONAL>, WHideFlags> },
 		{ MU8STR("minecraft:unbreakable"),				R::RenameTransfer<MU8RAW("Unbreakable"),		ProcessUnbreakable, WHideFlags> },
