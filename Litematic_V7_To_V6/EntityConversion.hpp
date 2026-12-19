@@ -352,6 +352,7 @@ void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, con
 	return;
 }
 
+//TODO:实体部分修正
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion)
 {
 	//槽位
