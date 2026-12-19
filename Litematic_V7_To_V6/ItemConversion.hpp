@@ -57,11 +57,7 @@ void ProcessFireworkExplosion(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &
 	(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::Byte>(
 		cpdV7Tag, MU8STR("shape"),
 		cpdV6Tag, MU8STR("Type"),
-		[&](auto &strShape, auto &bShape)
-		{
-			bShape = FireworkShapeMap(strShape);
-			return true;
-		}
+		TransferMapper<FireworkShapeMap>
 	);
 
 	auto IntListToIntArray =
@@ -134,11 +130,7 @@ void ProcessMapDecorations(NBT_Type::Compound &cpdV7Tag, NBT_Type::List &listV6T
 		(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::Byte>(
 			cpdV7Entry,MU8STR("type"),
 			cpdV6Entry,MU8STR("type"),
-			[&](auto &strType, auto &byteType)
-			{
-				byteType = DecorationTypeMap(strType);
-				return true;
-			},
+			TransferMapper<DecorationTypeMap>,
 			NBT_Type::Byte{ 0 }//fallback
 		);
 	}
@@ -183,7 +175,43 @@ void ProcessPotionContents(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::Stri
 {
 	(void)TryRenameMove<NBT_TAG::String>(cpdV7TagVal, MU8STR("potion"), cpdV6TagData, MU8STR("Potion"));
 	(void)TryRenameMove<NBT_TAG::Int>(cpdV7TagVal, MU8STR("custom_color"), cpdV6TagData, MU8STR("CustomPotionColor"));
-	(void)TryRenameMove<NBT_TAG::List>(cpdV7TagVal, MU8STR("custom_effects"), cpdV6TagData, MU8STR("custom_potion_effects"));
+	(void)TryRenameTransfer<NBT_TAG::List, NBT_TAG::List>(
+		cpdV7TagVal, MU8STR("custom_effects"),
+		cpdV6TagData, MU8STR("CustomPotionEffects"),
+		[&](auto &listV7, auto &listV6)
+		{
+			TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(//没有list长度相等要求（不是长度相关），错误的直接丢弃即可
+				listV7,
+				listV6,
+				[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
+				{
+					TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
+						cpdV7Entry, MU8STRV("id"),
+						cpdV6Entry, MU8STRV("Id"),
+						TransferMapper<PotionEffectsIdMap>
+					);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+					return true;
+				}
+			);
+			return true;
+		}
+	);
 
 	return;
 }
@@ -444,6 +472,32 @@ ProcessResult ProcessCustomModelData(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag,
 	}
 }
 
+void ProcessEffects(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+		listV7Tag,
+		listV6Tag,
+		[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
+		{
+			(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
+				cpdV7Entry, MU8STRV("id"),
+				cpdV6Entry, MU8STRV("EffectId"),
+				TransferMapper<EffectIdMap>
+			);
+
+			(void)TryRenameMove<NBT_TAG::Int>(
+				cpdV7Entry, MU8STRV("duration"),
+				cpdV6Entry, MU8STRV("EffectDuration"),
+				NBT_Type::Int{ 160 }//default
+			);
+
+			return true;
+		}
+	);
+
+	return;
+}
+
 void ProcessBucketEntityData(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	ProcessEntity(cpdV7TagVal, cpdV6TagData, iV7McDataVersion);//直接转换到根
@@ -581,9 +635,8 @@ void ProcessChargedProjectile(NBT_Type::List &listV7Tag, NBT_Type::List &listV6T
 	return;
 }
 
-void ProcessLootTable(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strItemId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessLootTable(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	cpdV6TagData.PutString(MU8STR("id"), ShulkerBoxIdFix(strItemId));//TE id
 	(void)TryRenameMove<NBT_TAG::String>(cpdV7TagVal, MU8STR("loot_table"), cpdV6TagData, MU8STR("LootTable"));
 	(void)TryRenameMove<NBT_TAG::Long>(cpdV7TagVal, MU8STR("seed"), cpdV6TagData, MU8STR("LootTableSeed"));
 
@@ -711,11 +764,7 @@ void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 	(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
 		cpdV7Tag, MU8STRV("type"),
 		cpdV6Tag, MU8STRV("AttributeName"),
-		[iV7McDataVersion](auto &strV7Val, auto &strV6Val)
-		{
-			strV6Val = AttributeNameMap(std::move(strV7Val));//老版本也需映射（1.21.2前有修改minecraft:generic.jump_strength，剩下查找失败自动透传）
-			return true;
-		}
+		TransferMapper<AttributeNameMap<NBT_Type::String>, true>//老版本也需映射（1.21.2前有修改minecraft:generic.jump_strength，剩下查找失败自动透传）
 	);
 
 	if (iV7McDataVersion >= MC_1_21_0_MINECRAFT_DATA_VERSION)
@@ -747,11 +796,7 @@ void ProcessItemModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 	(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
 		cpdV7Tag, MU8STRV("operation"),
 		cpdV6Tag, MU8STRV("Operation"),
-		[](auto &strV7Val, auto &iV6Val)
-		{
-			iV6Val = AttributeOperationMap(strV7Val);
-			return true;
-		}
+		TransferMapper<AttributeOperationMap>
 	);
 
 	(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
@@ -1019,7 +1064,6 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:instrument"),				R::RenameMove<MU8RAW("instrument")> },
 		{ MU8STR("minecraft:map_id"),					R::RenameMove<MU8RAW("map")> },
 		{ MU8STR("minecraft:recipes"),					R::RenameMove<MU8RAW("Recipes")> },
-		{ MU8STR("minecraft:suspicious_stew_effects"),	R::RenameMove<MU8RAW("effects")> },//TODO:需要验证NBT树
 
 		{ MU8STR("minecraft:damage"),					R::RenameMove<MU8RAW("Damage")> },
 		{ MU8STR("minecraft:debug_stick_state"),		R::RenameMove<MU8RAW("DebugProperty")> },
@@ -1034,6 +1078,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:profile"),					R::RenameTransfer<MU8RAW("SkullOwner"),		ProcessSkullProfile> },
 		{ MU8STR("minecraft:axolotl/variant"),			R::RenameTransfer<MU8RAW("Variant"),		ProcessAxolotlVariant> },
 		{ MU8STR("minecraft:custom_model_data"),		R::RenameTransfer<MU8RAW("CustomModelData"),ProcessCustomModelData> },
+		{ MU8STR("minecraft:suspicious_stew_effects"),	R::RenameTransfer<MU8RAW("effects"),		ProcessEffects> },//TODO:需要验证NBT树
 
 		{ MU8STR("minecraft:enchantments"),				R::RenameTransfer<MU8RAW("Enchantments"),		ProcessEnchantments<HideFlag::ENCHANTMENTS>, WHideFlags> },
 		{ MU8STR("minecraft:stored_enchantments"),		R::RenameTransfer<MU8RAW("StoredEnchantments"),	ProcessEnchantments<HideFlag::ADDITIONAL>, WHideFlags> },
@@ -1041,7 +1086,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:can_break"),				R::RenameTransfer<MU8RAW("CanDestroy"),			ProcessCanDo<false>, WHideFlags> },
 		{ MU8STR("minecraft:can_place_on"),				R::RenameTransfer<MU8RAW("CanPlaceOn"),			ProcessCanDo<true>, WHideFlags> },
 		{ MU8STR("minecraft:attribute_modifiers"),		R::RenameTransfer<MU8RAW("AttributeModifiers"), ProcessAttributeModifiers, WHideFlags> },
-		//{ MU8STR("minecraft:base_color"),		R::RenameTransfer<Into<WBlockEntity>, MU8RAW("Base"), > },//TODO:盾牌样式，需要验证NBT树
+		
 
 		{ MU8STR("minecraft:lodestone_tracker"),		R::Inject<ProcessLodestoneTracker, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:potion_contents"),			R::Inject<ProcessPotionContents, RV7Key, WV6Parent> },//TODO:需要验证NBT树
@@ -1059,6 +1104,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 
 
 		{ MU8STR("minecraft:map_color"),				R::RenameMove<Into<WDisplay>, MU8RAW("MapColor")> },
+
 		{ MU8STR("minecraft:dyed_color"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("color"),	ProcessDyedColor, WHideFlags> },
 		{ MU8STR("minecraft:lore"),						R::RenameTransfer<Into<WDisplay>, MU8RAW("Lore"),	ProcessTextComponentListTag> },
 		{ MU8STR("minecraft:custom_name"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("Name"),	ProcessTextComponentTag> },
@@ -1066,7 +1112,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 
 
 		{ MU8STR("minecraft:block_entity_data"),		R::Inject<Into<WBlockEntity>, ProcessBlockEntityData, RV7Key, WV6Parent> },
-		{ MU8STR("minecraft:container_loot"),			R::Inject<Into<WBlockEntity>, ProcessLootTable, RV7Key, WV6Parent, RItemId> },
+		{ MU8STR("minecraft:container_loot"),			R::Inject<Into<WBlockEntity>, ProcessLootTable, RV7Key, WV6Parent> },
 
 		{ MU8STR("minecraft:charged_projectiles"),		R::Sequence<
 			[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, CompCtx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
@@ -1084,8 +1130,9 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 			}, WV6Parent>
 		},
 
-		{ MU8STR("minecraft:banner_patterns"),			R::RenameTransfer<Into<WBlockEntity>, MU8RAW("Patterns"), ProcessPatterns> },
-		{ MU8STR("minecraft:bees"),						R::RenameTransfer<Into<WBlockEntity>,MU8RAW("Bees"), ProcessBees> },
+		{ MU8STR("minecraft:base_color"),				R::RenameTransfer<Into<WBlockEntity>,	MU8RAW("Base"),		ProcessBaseColor> },
+		{ MU8STR("minecraft:banner_patterns"),			R::RenameTransfer<Into<WBlockEntity>,	MU8RAW("Patterns"),	ProcessPatterns> },
+		{ MU8STR("minecraft:bees"),						R::RenameTransfer<Into<WBlockEntity>,	MU8RAW("Bees"),		ProcessBees> },
 		{ MU8STR("minecraft:container"),				R::Inject<Into<WBlockEntity>,
 			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{

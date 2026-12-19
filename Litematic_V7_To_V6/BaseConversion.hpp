@@ -89,6 +89,12 @@ void ProcessBees(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT
 	return;
 }
 
+void ProcessBaseColor(NBT_Type::String &strV7Tag, NBT_Type::Int &iV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	iV6Tag = DyeColorMap(strV7Tag);
+	return;
+}
+
 void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
@@ -99,11 +105,7 @@ void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const
 			(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
 				cpdV7Entry, MU8STR("color"),
 				cpdV6Entry, MU8STR("Color"),
-				[&](auto &strIn, auto &iOut)
-				{
-					iOut = DyeColorMap(strIn);
-					return true;
-				},
+				TransferMapper<DyeColorMap>,
 				NBT_Type::Int{ 0 }//fallback
 			);
 
@@ -111,11 +113,7 @@ void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const
 			(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
 				cpdV7Entry, MU8STR("pattern"),
 				cpdV6Entry, MU8STR("Pattern"),
-				[&](auto &strIn, auto &strOut)
-				{
-					strOut = BannerPatternMap(strIn);
-					return true;
-				},
+				TransferMapper<BannerPatternMap>,
 				MU8STR("b")//fallback
 			);
 			return true;

@@ -305,11 +305,7 @@ void ProcessEntityModifiers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cp
 	(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::Int>(
 		cpdV7Tag, MU8STRV("operation"),
 		cpdV6Tag, MU8STRV("Operation"),
-		[](auto &strV7Val, auto &iV6Val) -> bool
-		{
-			iV6Val = AttributeOperationMap(strV7Val);
-			return true;
-		}
+		TransferMapper<AttributeOperationMap>
 	);
 
 	return;
@@ -325,18 +321,7 @@ void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, con
 			(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
 				cpdV7Entry, MU8STRV("id"),
 				cpdV6Entry, MU8STRV("Name"),
-				[iV7McDataVersion](auto &strV7Val, auto &strV6Val) -> bool
-				{
-					if (iV7McDataVersion >= MC_1_21_2_MINECRAFT_DATA_VERSION)
-					{
-						strV6Val = AttributeNameMap(strV7Val);
-					}
-					else
-					{
-						strV6Val = std::move(strV7Val);//老版本无需映射（1.21.2前无修改）
-					}
-					return true;
-				}
+				TransferMapper<AttributeNameMap<NBT_Type::String>, true>//总是映射，没有则自动透传
 			);
 
 			(void)TryRenameMove<NBT_TAG::Double>(cpdV7Entry, MU8STR("base"), cpdV6Entry, MU8STR("Base"), 0.0);

@@ -235,6 +235,80 @@ NBT_Node *TryCast(NBT_Type::Compound &cpdSource, NBT_Type::Compound &cpdTarget, 
 	return TryRenameCast<tagSourceType, tagTargetType>(cpdSource, strKey, cpdTarget, std::forward<SK>(strKey), std::forward<DV>(defaultVal));//第一个str引用，第二个str走forward，因为总是先查询，然后才插入，不会导致访问已移动对象。
 }
 
+namespace Impl
+{
+template <typename F>
+struct MapperFuncTraits;
+
+template<typename F>
+requires(requires{ &F::operator(); })
+struct MapperFuncTraits<F>
+	: public MapperFuncTraits<decltype(&F::operator())>//非泛型lambda转类成员
+{};
+
+template<typename C, typename R, typename In>
+struct MapperFuncTraits<R(C:: *)(In) const>//类成员函数const
+	: public MapperFuncTraits<R(*)(In)>//类成员转函数指针
+{};
+
+template<typename C, typename R, typename In>
+struct MapperFuncTraits<R(C:: *)(In) const noexcept>//类成员函数const noexcept
+	: public MapperFuncTraits<R(*)(In)>//类成员转函数指针
+{};
+
+template<typename C, typename R, typename In>
+struct MapperFuncTraits<R(C:: *)(In)>//类成员函数noconst
+	: public MapperFuncTraits<R(*)(In)>//类成员转函数指针
+{};
+
+template<typename C, typename R, typename In>
+struct MapperFuncTraits<R(C:: *)(In) noexcept>//类成员函数noconst noexcept
+	: public MapperFuncTraits<R(*)(In)>//类成员转函数指针
+{};
+
+template <typename Ret, typename In>
+struct MapperFuncTraits<Ret(*)(In) noexcept>//普通函数指针noexcept
+	: public MapperFuncTraits<Ret(*)(In)>
+{};
+
+template <typename Ret, typename In>
+requires
+(
+	(std::same_as<Bare_T<In>, NBT_Node> || NBT_Type::IsValidType_V<Bare_T<In>>) &&
+	(std::same_as<Bare_T<Ret>, NBT_Node> || NBT_Type::IsValidType_V<Bare_T<Ret>>)
+)
+struct MapperFuncTraits<Ret(*)(In)>//普通函数指针（主实现）
+{
+	using InType = In;
+	using RetType = Ret;
+};
+}
+
+template <typename T>
+using MapperFuncTraits = Impl::MapperFuncTraits<T>;
+
+template <typename T>
+concept MapperFunc = requires{ typename MapperFuncTraits<T>::InType; };
+
+template<MapperFunc auto MapFunc, bool bMoveIn = false>
+bool TransferMapper(
+	Bare_T<typename MapperFuncTraits<FuncType_T<MapFunc>>::InType> &tIn,
+	Bare_T<typename MapperFuncTraits<FuncType_T<MapFunc>>::RetType> &tOut
+)
+{
+	if constexpr (bMoveIn)
+	{
+		tOut = MapFunc(std::move(tIn));
+	}
+	else
+	{
+		tOut = MapFunc(tIn);
+	}
+
+	return true;//true always
+}
+
+
 template<NBT_TAG tagType = NBT_TAG::ENUM_END, NBT_TAG tagOutType = NBT_TAG::ENUM_END, typename DV = NoneValue, IsNBTKeyString SS, IsNBTKeyString ST, typename F>
 requires
 (
@@ -683,7 +757,7 @@ template<typename F>
 struct ProcessTraits;
 
 template<typename F>
-requires(requires(F f) { &F::operator(); })
+requires(requires{ &F::operator(); })
 struct ProcessTraits<F>
 	: public ProcessTraits<decltype(&F::operator())>//非泛型lambda转类成员
 {

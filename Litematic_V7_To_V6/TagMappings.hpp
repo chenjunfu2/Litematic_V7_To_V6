@@ -510,3 +510,24 @@ NBT_Type::String EnchantmentsIdMapping(ST &&strId)
 	return it != mapId.end() ? it->second : std::forward<ST>(strId);
 }
 
+NBT_Type::Int EffectIdMap(const NBT_Type::String &strId)
+{
+	const static std::unordered_map<NBT_Type::String, NBT_Type::Int> mapId =
+	{
+
+	};
+
+	auto it = mapId.find(strId);
+	return it != mapId.end() ? it->second : NBT_Type::Int{ 0 };//default
+}
+
+NBT_Type::Int PotionEffectsIdMap(const NBT_Type::String &strId)
+{
+	const static std::unordered_map<NBT_Type::String, NBT_Type::Int> mapId =
+	{
+
+	};
+
+	auto it = mapId.find(strId);
+	return it != mapId.end() ? it->second : NBT_Type::Int{ 0 };//default
+}
