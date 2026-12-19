@@ -299,8 +299,8 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 		if (pTitle->IsCompound())
 		{
 			auto &cpdTitle = pTitle->GetCompound();
-			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("raw"), cpdV6TagData, MU8STR("title"), MU8STR(""));//必选段//TODO:需要NBT树验证
-			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("filtered"), cpdV6TagData, MU8STR("filtered_title"));//可选段//TODO:需要NBT树验证
+			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("raw"), cpdV6TagData, MU8STR("title"), MU8STR(""));//必选段
+			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("filtered"), cpdV6TagData, MU8STR("filtered_title"));//可选段
 		}
 		else if (pTitle->IsString())
 		{
@@ -1204,7 +1204,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:profile"),					R::RenameTransfer<MU8RAW("SkullOwner"),		ProcessSkullProfile> },
 		{ MU8STR("minecraft:axolotl/variant"),			R::RenameTransfer<MU8RAW("Variant"),		ProcessAxolotlVariant> },
 		{ MU8STR("minecraft:custom_model_data"),		R::RenameTransfer<MU8RAW("CustomModelData"),ProcessCustomModelData> },
-		{ MU8STR("minecraft:suspicious_stew_effects"),	R::RenameTransfer<MU8RAW("effects"),		ProcessEffects> },//TODO:需要验证NBT树
+		{ MU8STR("minecraft:suspicious_stew_effects"),	R::RenameTransfer<MU8RAW("Effects"),		ProcessEffects> },
 
 		{ MU8STR("minecraft:enchantments"),				R::RenameTransfer<MU8RAW("Enchantments"),		ProcessEnchantments<HideFlag::ENCHANTMENTS>, WHideFlags> },
 		{ MU8STR("minecraft:stored_enchantments"),		R::RenameTransfer<MU8RAW("StoredEnchantments"),	ProcessEnchantments<HideFlag::ADDITIONAL>, WHideFlags> },
@@ -1215,7 +1215,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		
 
 		{ MU8STR("minecraft:lodestone_tracker"),		R::Inject<ProcessLodestoneTracker, RV7Key, WV6Parent> },
-		{ MU8STR("minecraft:potion_contents"),			R::Inject<ProcessPotionContents, RV7Key, WV6Parent> },//TODO:需要验证NBT树
+		{ MU8STR("minecraft:potion_contents"),			R::Inject<ProcessPotionContents, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:writable_book_content"),	R::Inject<ProcessWritableBookContent, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:written_book_content"),		R::Inject<ProcessWrittenBookContent, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:bucket_entity_data"),		R::Inject<ProcessBucketEntityData, RV7Key, WV6Parent> },
@@ -1305,5 +1305,3 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 
 	return;
 }
-//TODO:需要NBT树确认，ItemStackTemplate相关
-//TODO:整理上面的列表，按顺序排好
