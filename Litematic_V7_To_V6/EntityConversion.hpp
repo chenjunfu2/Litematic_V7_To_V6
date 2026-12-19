@@ -145,30 +145,37 @@ void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV
 
 void ProcessEntityDropChances(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	NBT_Type::List listHandDrops{ NBT_Type::Compound{}, NBT_Type::Compound{} };
-	NBT_Type::List listArmorDrops{ NBT_Type::Compound{}, NBT_Type::Compound{}, NBT_Type::Compound{}, NBT_Type::Compound{} };
+	NBT_Type::List listHandDrops{ NBT_Type::End{}, NBT_Type::End{} };
+	NBT_Type::List listArmorDrops{ NBT_Type::End{}, NBT_Type::End{}, NBT_Type::End{}, NBT_Type::End{} };
+
+	auto *AsCompound =
+	+[](NBT_Node &node) -> NBT_Type::Compound
+	{
+		auto *cpd = node.GetIfCompound();
+		return cpd != NULL ? std::move(*cpd) : NBT_Type::Compound{};
+	};
 
 	for (auto &[strV7Key, nodeV7Val] : cpdV7TagVal)
 	{
 		switch (GetHandArmorSlot(strV7Key))
 		{
 		case HandArmorSlot::mainhand:
-			listHandDrops[0] = std::move(nodeV7Val);
+			listHandDrops[0] = AsCompound(nodeV7Val);
 			break;
 		case HandArmorSlot::offhand:
-			listHandDrops[1] = std::move(nodeV7Val);
+			listHandDrops[1] = AsCompound(nodeV7Val);
 			break;
 		case HandArmorSlot::feet:
-			listArmorDrops[0] = std::move(nodeV7Val);
+			listArmorDrops[0] = AsCompound(nodeV7Val);
 			break;
 		case HandArmorSlot::legs:
-			listArmorDrops[1] = std::move(nodeV7Val);
+			listArmorDrops[1] = AsCompound(nodeV7Val);
 			break;
 		case HandArmorSlot::chest:
-			listArmorDrops[2] = std::move(nodeV7Val);
+			listArmorDrops[2] = AsCompound(nodeV7Val);
 			break;
 		case HandArmorSlot::head:
-			listArmorDrops[3] = std::move(nodeV7Val);
+			listArmorDrops[3] = AsCompound(nodeV7Val);
 			break;
 			//case HandArmorSlot::body: //ignored
 			//	break;
@@ -228,21 +235,24 @@ bool ProcessBoatMappings(
 void ProcessIdMappings(NBT_Type::String &strIdVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
 	//处理船、筏映射
-	do
+	if (iV7McDataVersion >= MC_1_21_2_MINECRAFT_DATA_VERSION)
 	{
-		NBT_Type::String strBoatType;
-		if (!ProcessBoatMappings(strIdVal, strIdVal, strBoatType, MU8STRV("_boat"), MU8STRV("_chest_boat")) &&
-			!ProcessBoatMappings(strIdVal, strIdVal, strBoatType, MU8STRV("_raft"), MU8STRV("_chest_raft")))
+		do
 		{
-			break;
-		}
+			NBT_Type::String strBoatType;
+			if (!ProcessBoatMappings(strIdVal, strIdVal, strBoatType, MU8STRV("_boat"), MU8STRV("_chest_boat")) &&
+				!ProcessBoatMappings(strIdVal, strIdVal, strBoatType, MU8STRV("_raft"), MU8STRV("_chest_raft")))
+			{
+				break;
+			}
 
-		//至少有一个映射成功
-		//插入"Type":strvBoatType
-		cpdV6TagData.PutString(MU8STR("Type"), std::move(strBoatType));
+			//至少有一个映射成功
+			//插入"Type":strvBoatType
+			cpdV6TagData.PutString(MU8STR("Type"), std::move(strBoatType));
 
-		return;
-	} while (false);
+			return;
+		} while (false);
+	}
 
 	//处理其它映射
 	EntityIdMap(strIdVal, strIdVal, iV7McDataVersion);
