@@ -457,6 +457,34 @@ void ProcessDyedColor(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag, NBT_Type::Int 
 	return;
 }
 
+//lore专用
+bool ProcessTextComponentListTag(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	//1.21.4及以前无需修改（实际上1.21.4之前，虽然还是json字符串，但是内部部分key已经部分根据1.20.5+的nbt规则修改了，如果需要
+	//严格映射，必须写json反解析器到nbt，然后重新递归传入ProcessTextComponent之类的例程，我*你*的mojang，劳资不搞了，此处直接忽略！
+	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
+	{
+		return false;//走fallback原样返回
+	}
+
+	//1.21.4后修改
+	TryTransferList<NBT_TAG::ENUM_END, NBT_TAG::String>(
+		listV7Tag,
+		listV6Tag,
+		[&](auto &nodeText, auto &strText, size_t i)//node in，不会类型查找失败，fallback总是内部
+		{
+			if (!ProcessTextComponent(nodeText, strText, iV7McDataVersion))//目标只能是字符串，不论是str、cpd、list都直接序列化为字符串
+			{
+				strText = NBT_Type::String{};//语义改动，字符串列表不能回退入其它类型，否则会被包装，只能为空string（单一类型列表）才能保持原始类型。
+			}
+
+			return true;//success always
+		}
+	);
+
+	return true;
+}
+
 void ProcessBlockEntityData(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	ProcessTileEntity(cpdV7TagVal, cpdV6TagData, iV7McDataVersion);//直接转发转换到根
@@ -1044,6 +1072,94 @@ ProcessResult ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_T
 		return ProcessResult::Done;
 	}
 }
+
+ProcessResult ProcessSherds(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	if (iV7McDataVersion < MC_26_3_MINECRAFT_DATA_VERSION)
+	{
+		if (!nodeV7Tag.IsList())
+		{
+			return ProcessResult::Drop;
+		}
+		
+		listV6Tag = std::move(nodeV7Tag.GetList());
+		return ProcessResult::Done;
+	}
+
+	if (!nodeV7Tag.IsCompound())
+	{
+		return ProcessResult::Drop;
+	}
+
+	auto &cpdV7Tag = nodeV7Tag.GetCompound();
+
+	auto GetSherdId =
+	[&cpdV7Tag](NBT_Type::String::View strvSide) -> NBT_Type::String::View
+	{
+		auto *pSide = cpdV7Tag.HasCompound(strvSide);
+		if (pSide == NULL)
+		{
+			return MU8STRV("minecraft:brick");//切记返回View而非str
+		}
+
+		auto *pId = pSide->HasString(MU8STRV("id"));
+		if (pId == NULL)
+		{
+			return MU8STRV("minecraft:brick");//切记返回View而非str
+		}
+
+		return NBT_Type::String::View{ *pId };//不会悬垂，此处从HasString得到的引用，pSide属于cpdV7Tag属于外部持久作用域，绑定为view没问题
+	};
+
+	listV6Tag.AddBackString(GetSherdId(MU8STRV("back")));
+	listV6Tag.AddBackString(GetSherdId(MU8STRV("left")));
+	listV6Tag.AddBackString(GetSherdId(MU8STRV("right")));
+	listV6Tag.AddBackString(GetSherdId(MU8STRV("front")));
+
+	return ProcessResult::Done;
+}
+
+void ProcessBaseColor(NBT_Type::String &strV7Tag, NBT_Type::Int &iV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	iV6Tag = DyeColorMap(strV7Tag);
+	return;
+}
+
+
+void MergeMissing(NBT_Type::Compound &cpdDst, NBT_Type::Compound &&cpdSrc)
+{
+	//仅针对主键不存在的部分合并，如果已存在尝试遍历递归合并，否则跳过，只合并Compound
+	struct Ctx
+	{
+		NBT_Type::Compound *pcpdDst;
+		NBT_Type::Compound *pcpdSrc;
+	};
+
+	std::vector<Ctx> stack{};
+	stack.emplace_back(&cpdDst, &cpdSrc);
+
+	while (!stack.empty())
+	{
+		Ctx ctx = std::move(stack.back());
+		stack.pop_back();
+
+		for (auto &[key, val] : *ctx.pcpdSrc)
+		{
+			auto *pDst = ctx.pcpdDst->Has(key);
+			if (pDst == NULL)
+			{
+				ctx.pcpdDst->Put(key, std::move(val));//不存在，并入
+				continue;
+			}
+
+			if (val.IsCompound() && pDst->IsCompound())//存在并且双方都是compound，统一入栈
+			{
+				stack.emplace_back(&pDst->GetCompound(), &val.GetCompound());
+			}
+		}
+	}
+}
+
 
 //物品Tag处理
 void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::String &strItemId, const NBT_Type::Int iV7McDataVersion)
