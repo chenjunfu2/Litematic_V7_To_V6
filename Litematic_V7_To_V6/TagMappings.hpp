@@ -203,7 +203,8 @@ AttributeInfo AttributeInfoMap(const NBT_Type::String &strAttrId, const NBT_Type
 		if (strAttrId.starts_with(MU8STRV("minecraft:")))//try:minecraft:<UUID>
 		{
 			auto strv = NBT_Type::String::View{ strAttrId };
-			strv.remove_prefix(MU8STRV("minecraft:").size());
+			constexpr auto szPrefixSize = MU8STRV("minecraft:").size();//msvc连续临时量求值导致 C1001: 内部编译器错误
+			strv.remove_prefix(szPrefixSize);
 
 			UUID uuid;
 			if (String2Uuid(strv, uuid))
