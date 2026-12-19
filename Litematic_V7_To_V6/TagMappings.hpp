@@ -514,18 +514,39 @@ NBT_Type::Int EffectIdMap(const NBT_Type::String &strId)
 {
 	const static std::unordered_map<NBT_Type::String, NBT_Type::Int> mapId =
 	{
-
-	};
-
-	auto it = mapId.find(strId);
-	return it != mapId.end() ? it->second : NBT_Type::Int{ 0 };//default
-}
-
-NBT_Type::Int PotionEffectsIdMap(const NBT_Type::String &strId)
-{
-	const static std::unordered_map<NBT_Type::String, NBT_Type::Int> mapId =
-	{
-
+		{ MU8STRV("minecraft:speed"),				NBT_Type::Int{ 1 } },
+		{ MU8STRV("minecraft:slowness"),			NBT_Type::Int{ 2 } },
+		{ MU8STRV("minecraft:haste"),				NBT_Type::Int{ 3 } },
+		{ MU8STRV("minecraft:mining_fatigue"),		NBT_Type::Int{ 4 } },
+		{ MU8STRV("minecraft:strength"),			NBT_Type::Int{ 5 } },
+		{ MU8STRV("minecraft:instant_health"),		NBT_Type::Int{ 6 } },
+		{ MU8STRV("minecraft:instant_damage"),		NBT_Type::Int{ 7 } },
+		{ MU8STRV("minecraft:jump_boost"),			NBT_Type::Int{ 8 } },
+		{ MU8STRV("minecraft:nausea"),				NBT_Type::Int{ 9 } },
+		{ MU8STRV("minecraft:regeneration"),		NBT_Type::Int{ 10 } },
+		{ MU8STRV("minecraft:resistance"),			NBT_Type::Int{ 11 } },
+		{ MU8STRV("minecraft:fire_resistance"),		NBT_Type::Int{ 12 } },
+		{ MU8STRV("minecraft:water_breathing"),		NBT_Type::Int{ 13 } },
+		{ MU8STRV("minecraft:invisibility"),		NBT_Type::Int{ 14 } },
+		{ MU8STRV("minecraft:blindness"),			NBT_Type::Int{ 15 } },
+		{ MU8STRV("minecraft:night_vision"),		NBT_Type::Int{ 16 } },
+		{ MU8STRV("minecraft:hunger"),				NBT_Type::Int{ 17 } },
+		{ MU8STRV("minecraft:weakness"),			NBT_Type::Int{ 18 } },
+		{ MU8STRV("minecraft:poison"),				NBT_Type::Int{ 19 } },
+		{ MU8STRV("minecraft:wither"),				NBT_Type::Int{ 20 } },
+		{ MU8STRV("minecraft:health_boost"),		NBT_Type::Int{ 21 } },
+		{ MU8STRV("minecraft:absorption"),			NBT_Type::Int{ 22 } },
+		{ MU8STRV("minecraft:saturation"),			NBT_Type::Int{ 23 } },
+		{ MU8STRV("minecraft:glowing"),				NBT_Type::Int{ 24 } },
+		{ MU8STRV("minecraft:levitation"),			NBT_Type::Int{ 25 } },
+		{ MU8STRV("minecraft:luck"),				NBT_Type::Int{ 26 } },
+		{ MU8STRV("minecraft:unluck"),				NBT_Type::Int{ 27 } },
+		{ MU8STRV("minecraft:slow_falling"),		NBT_Type::Int{ 28 } },
+		{ MU8STRV("minecraft:conduit_power"),		NBT_Type::Int{ 29 } },
+		{ MU8STRV("minecraft:dolphins_grace"),		NBT_Type::Int{ 30 } },
+		{ MU8STRV("minecraft:bad_omen"),			NBT_Type::Int{ 31 } },
+		{ MU8STRV("minecraft:hero_of_the_village"),	NBT_Type::Int{ 32 } },
+		{ MU8STRV("minecraft:darkness"),			NBT_Type::Int{ 33 } },
 	};
 
 	auto it = mapId.find(strId);

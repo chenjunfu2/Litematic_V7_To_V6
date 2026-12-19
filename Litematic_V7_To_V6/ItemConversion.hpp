@@ -207,12 +207,12 @@ void ProcessPotionContents(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::Stri
 				[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
 				{
 					NBT_Type::Int iId{ 0 };//default
-					auto *pId = cpdV7Entry.HasString(MU8STRV("id"));
-					if (pId != NULL)
+					if (auto *pId = cpdV7Entry.HasString(MU8STRV("id")); pId != NULL)
 					{
-						iId = PotionEffectsIdMap(*pId);
+						iId = EffectIdMap(*pId);
 					}
 
+					//转换
 					CustomPotionEffects(iId, cpdV7Entry, cpdV6Entry);
 
 					return true;
@@ -1186,3 +1186,4 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 	return;
 }
 //TODO:需要NBT树确认，ItemStackTemplate相关
+//TODO:整理上面的列表，按顺序排好
