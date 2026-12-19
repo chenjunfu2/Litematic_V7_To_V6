@@ -1,6 +1,7 @@
 ﻿#pragma once
 
 //定义
+#define MC_26_3_MINECRAFT_DATA_VERSION 5023//陶罐sherds修改版本
 //#define MC_1_21_5_MINECRAFT_DATA_VERSION 4325//物品组件二次修改关键版本
 #define MC_1_21_4_MINECRAFT_DATA_VERSION 4189//文本组件修改关键版本
 #define MC_1_21_2_MINECRAFT_DATA_VERSION 4080//属性ID修改关键版本

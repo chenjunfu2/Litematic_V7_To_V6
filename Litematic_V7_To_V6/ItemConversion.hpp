@@ -1162,7 +1162,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 				cpdV6TagData.Put(MU8STR("Lock"), std::move(nodeV7TagVal));
 			}, WV6Parent>
 		},
-		{ MU8STR("minecraft:pot_decorations"),			R::RenameMove<Into<WBlockEntity>,MU8RAW("sherds")> },//TODO:需要NBT树确认(1.20.3~4与26.3+)
+		{ MU8STR("minecraft:pot_decorations"),			R::RenameTransfer<Into<WBlockEntity>,	MU8RAW("sherds"),	ProcessSherds> },
 	};
 
 	//首先摘除这东西
