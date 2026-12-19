@@ -1121,8 +1121,14 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		//{ MU8STR("minecraft:item_name"),				R::RenameTransfer<Into<WDisplay>, MU8RAW("Name"),	ProcessTextComponentTag> },//优先级低于custom_name，并且是数据包or命令orMod方式获得，如果作为custom_name的回退很麻烦（其实也不麻烦，新增Slot，最终合并写入即可），但是，懒得做，反正就丢了吧嘻嘻
 
 
+		{ MU8STR("minecraft:pot_decorations"),			R::RenameTransfer<Into<WBlockEntity>,	MU8RAW("sherds"),	ProcessSherds> },
+		{ MU8STR("minecraft:base_color"),				R::RenameTransfer<Into<WBlockEntity>,	MU8RAW("Base"),		ProcessBaseColor> },
+		{ MU8STR("minecraft:banner_patterns"),			R::RenameTransfer<Into<WBlockEntity>,	MU8RAW("Patterns"),	ProcessPatterns> },
+		{ MU8STR("minecraft:bees"),						R::RenameTransfer<Into<WBlockEntity>,	MU8RAW("Bees"),		ProcessBees> },
+
 		{ MU8STR("minecraft:block_entity_data"),		R::Inject<Into<WBlockEntity>, ProcessBlockEntityData, RV7Key, WV6Parent> },
 		{ MU8STR("minecraft:container_loot"),			R::Inject<Into<WBlockEntity>, ProcessLootTable, RV7Key, WV6Parent> },
+
 
 		{ MU8STR("minecraft:charged_projectiles"),		R::Sequence<
 			[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, CompCtx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
@@ -1140,9 +1146,6 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 			}, WV6Parent>
 		},
 
-		{ MU8STR("minecraft:base_color"),				R::RenameTransfer<Into<WBlockEntity>,	MU8RAW("Base"),		ProcessBaseColor> },
-		{ MU8STR("minecraft:banner_patterns"),			R::RenameTransfer<Into<WBlockEntity>,	MU8RAW("Patterns"),	ProcessPatterns> },
-		{ MU8STR("minecraft:bees"),						R::RenameTransfer<Into<WBlockEntity>,	MU8RAW("Bees"),		ProcessBees> },
 		{ MU8STR("minecraft:container"),				R::Inject<Into<WBlockEntity>,
 			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
@@ -1156,13 +1159,14 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 				}
 			}, RRunner, RItemId, WV6Parent>
 		},
+
 		{ MU8STR("minecraft:lock"),						R::Inject<Into<WBlockEntity>,
 			[](NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
 				cpdV6TagData.Put(MU8STR("Lock"), std::move(nodeV7TagVal));
 			}, WV6Parent>
 		},
-		{ MU8STR("minecraft:pot_decorations"),			R::RenameTransfer<Into<WBlockEntity>,	MU8RAW("sherds"),	ProcessSherds> },
+
 	};
 
 	//首先摘除这东西
