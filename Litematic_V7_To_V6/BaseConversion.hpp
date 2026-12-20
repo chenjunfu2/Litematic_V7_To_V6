@@ -179,3 +179,45 @@ void ProcessSkullProfile(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6
 
 	return;
 }
+
+void EffectsElementRecursive(const NBT_Type::Int iId, NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag)
+{
+	cpdV6Tag.PutInt(MU8STRV("Id"), iId);//低版本每一层都复用相同id
+
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("amplifier"), cpdV6Tag, MU8STRV("Amplifier"));
+	(void)TryRenameMove<NBT_TAG::Int>(cpdV7Tag, MU8STRV("duration"), cpdV6Tag, MU8STRV("Duration"));
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("ambient"), cpdV6Tag, MU8STRV("Ambient"));//T/F
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("show_particles"), cpdV6Tag, MU8STRV("ShowParticles"));//T/F
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Tag, MU8STRV("show_icon"), cpdV6Tag, MU8STRV("ShowIcon"));//T/F
+
+	(void)TryRenameTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(//递归自身
+		cpdV7Tag, MU8STRV("hidden_effect"),
+		cpdV6Tag, MU8STRV("HiddenEffect"),
+		[iId](auto &cpdV7Inner, auto &cpdV6Inner)
+		{
+			EffectsElementRecursive(iId, cpdV7Inner, cpdV6Inner);
+			return true;
+		}
+	);
+}
+
+void ProcessEffectsList(NBT_Type::List &listV7, NBT_Type::List &listV6, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(//没有list长度相等要求（不是长度相关），错误的直接丢弃即可
+		listV7,
+		listV6,
+		[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
+		{
+			NBT_Type::Int iId{ 0 };//default
+			if (auto *pId = cpdV7Entry.HasString(MU8STRV("id")); pId != NULL)
+			{
+				iId = EffectIdMap(*pId);
+			}
+
+			//转换
+			EffectsElementRecursive(iId, cpdV7Entry, cpdV6Entry);
+
+			return true;
+		}
+	);
+}

@@ -261,23 +261,26 @@ void ProcessIdMappings(NBT_Type::String &strIdVal, NBT_Type::Compound &cpdV6TagD
 
 NBT_Type::String MapEntityTypeIdForDisplay(NBT_Type::String &strId, const NBT_Type::Int iV7McDataVersion)
 {
-	do
+	if (iV7McDataVersion >= MC_1_21_2_MINECRAFT_DATA_VERSION)
 	{
-		static constexpr auto strvBoatSuffix = MU8STRV("_boat");
-		static constexpr auto strvRaftSuffix = MU8STRV("_raft");
-
-		static constexpr auto strvChestBoatSuffix = MU8STRV("_chest_boat");
-		static constexpr auto strvChestRaftSuffix = MU8STRV("_chest_raft");
-
-		NBT_Type::String strBoatType;//drop
-		if (!ProcessBoatMappings(strId, strId, strBoatType, strvBoatSuffix, strvChestBoatSuffix) &&
-			!ProcessBoatMappings(strId, strId, strBoatType, strvRaftSuffix, strvChestRaftSuffix))
+		do
 		{
-			break;
-		}
+			static constexpr auto strvBoatSuffix = MU8STRV("_boat");
+			static constexpr auto strvRaftSuffix = MU8STRV("_raft");
 
-		return std::move(strId);
-	} while (false);
+			static constexpr auto strvChestBoatSuffix = MU8STRV("_chest_boat");
+			static constexpr auto strvChestRaftSuffix = MU8STRV("_chest_raft");
+
+			NBT_Type::String strBoatType;//drop
+			if (!ProcessBoatMappings(strId, strId, strBoatType, strvBoatSuffix, strvChestBoatSuffix) &&
+				!ProcessBoatMappings(strId, strId, strBoatType, strvRaftSuffix, strvChestRaftSuffix))
+			{
+				break;
+			}
+
+			return std::move(strId);
+		} while (false);
+	}
 
 	(void)EntityIdMap(strId, strId, iV7McDataVersion);
 	return std::move(strId);
@@ -379,8 +382,9 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 
 	const static EntityMapping mapProcess =
 	{
-		{ MU8STRV("custom_name"),		R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },
-		{ MU8STRV("CustomName"),		R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },
+		{ MU8STRV("custom_name"),		R::RenameTransfer<MU8RAW("CustomName"),		ProcessTextComponentTag> },
+		{ MU8STRV("CustomName"),		R::RenameTransfer<MU8RAW("CustomName"),		ProcessTextComponentTag> },
+		{ MU8STRV("active_effects"),	R::RenameTransfer<MU8RAW("ActiveEffects"),	ProcessEffectsList> },
 
 		{ MU8STRV("has_egg"),			R::RenameMove<MU8RAW("HasEgg")> },
 		{ MU8STRV("life_ticks"),		R::RenameMove<MU8RAW("LifeTicks")> },
