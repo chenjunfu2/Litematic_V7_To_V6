@@ -145,14 +145,16 @@ void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV
 
 void ProcessEntityDropChances(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	NBT_Type::List listHandDrops{ NBT_Type::End{}, NBT_Type::End{} };
-	NBT_Type::List listArmorDrops{ NBT_Type::End{}, NBT_Type::End{}, NBT_Type::End{}, NBT_Type::End{} };
+	constexpr NBT_Type::Float fDefaultDrop = { 0.085f };
 
-	auto *AsCompound =
-	+[](NBT_Node &node) -> NBT_Type::Compound
+	NBT_Type::List listHandDrops{ fDefaultDrop, fDefaultDrop };
+	NBT_Type::List listArmorDrops{ fDefaultDrop, fDefaultDrop, fDefaultDrop, fDefaultDrop };
+
+	auto *AsFloat =
+	+[](NBT_Node &node) -> NBT_Type::Float
 	{
-		auto *cpd = node.GetIfCompound();
-		return cpd != NULL ? std::move(*cpd) : NBT_Type::Compound{};
+		auto *pf = node.GetIfFloat();
+		return pf != NULL ? *pf : fDefaultDrop;
 	};
 
 	for (auto &[strV7Key, nodeV7Val] : cpdV7TagVal)
@@ -160,22 +162,22 @@ void ProcessEntityDropChances(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::S
 		switch (GetHandArmorSlot(strV7Key))
 		{
 		case HandArmorSlot::mainhand:
-			listHandDrops[0] = AsCompound(nodeV7Val);
+			listHandDrops[0] = AsFloat(nodeV7Val);
 			break;
 		case HandArmorSlot::offhand:
-			listHandDrops[1] = AsCompound(nodeV7Val);
+			listHandDrops[1] = AsFloat(nodeV7Val);
 			break;
 		case HandArmorSlot::feet:
-			listArmorDrops[0] = AsCompound(nodeV7Val);
+			listArmorDrops[0] = AsFloat(nodeV7Val);
 			break;
 		case HandArmorSlot::legs:
-			listArmorDrops[1] = AsCompound(nodeV7Val);
+			listArmorDrops[1] = AsFloat(nodeV7Val);
 			break;
 		case HandArmorSlot::chest:
-			listArmorDrops[2] = AsCompound(nodeV7Val);
+			listArmorDrops[2] = AsFloat(nodeV7Val);
 			break;
 		case HandArmorSlot::head:
-			listArmorDrops[3] = AsCompound(nodeV7Val);
+			listArmorDrops[3] = AsFloat(nodeV7Val);
 			break;
 			//case HandArmorSlot::body: //ignored
 			//	break;
