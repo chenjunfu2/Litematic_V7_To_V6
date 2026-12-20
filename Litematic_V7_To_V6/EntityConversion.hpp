@@ -87,7 +87,7 @@ void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV
 
 	auto ConvertSlot = [&iV7McDataVersion](NBT_Node &nodeV7Val, NBT_Node &nodeV6Val)
 	{
-		Invoker::ProcessOrMove<ProcessSingleItem>(nodeV7Val, nodeV6Val, iV7McDataVersion);
+		(void)Invoker::ProcessWithOut<ProcessSingleItem>(nodeV7Val, nodeV6Val, iV7McDataVersion);//fail -> ignore，保证类型一致，不要得到混合列表
 	};
 
 	for (auto &[strV7Key, nodeV7Val] : cpdV7Tag)
