@@ -258,7 +258,44 @@ void ProcessIdMappings(NBT_Type::String &strIdVal, NBT_Type::Compound &cpdV6TagD
 			//插入"Type":strvBoatType
 			cpdV6TagData.PutString(MU8STR("Type"), std::move(strBoatType));
 
-			return;
+			return;//完成返回
+		} while (false);
+	}
+
+	//药水id映射
+	if (iV7McDataVersion >= MC_1_21_5_MINECRAFT_DATA_VERSION)
+	{
+		do
+		{
+			if (strIdVal != MU8STRV("minecraft:splash_potion") && strIdVal != MU8STRV("minecraft:lingering_potion"))
+			{
+				break;//其它映射
+			}
+
+			//至少匹配一个
+			
+			//查找Item，确认id
+			auto *pItem = cpdV6TagData.HasCompound(MU8STRV("Item"));
+			if (pItem == NULL)//没信息，不管
+			{
+				return;
+			}
+
+			//设置物品id
+			auto *pId = pItem->HasString(MU8STRV("id"));
+			if (pId == NULL)
+			{
+				pItem->PutString(MU8STRV("id"), strIdVal);
+			}
+			else
+			{
+				*pId = strIdVal;
+			}
+
+			//最后设置实体id，前面需要用到原始实体id作为物品id，所以最后修改
+			strIdVal = MU8STR("minecraft:potion");
+
+			return;//完成返回
 		} while (false);
 	}
 
@@ -280,6 +317,20 @@ NBT_Type::String MapEntityTypeIdForDisplay(NBT_Type::String &strId, const NBT_Ty
 			}
 
 			return std::move(strId);
+		} while (false);
+	}
+
+	//药水id映射
+	if (iV7McDataVersion >= MC_1_21_5_MINECRAFT_DATA_VERSION)
+	{
+		do
+		{
+			if (strId != MU8STRV("minecraft:splash_potion") && strId != MU8STRV("minecraft:lingering_potion"))
+			{
+				break;//其它映射
+			}
+
+			return MU8STR("minecraft:potion");//转化为普通药水实体id
 		} while (false);
 	}
 
