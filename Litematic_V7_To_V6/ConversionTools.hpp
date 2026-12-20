@@ -531,7 +531,7 @@ template<typename T>
 concept IsStorageSlotType = HasConstValue<T> || HasMutableValue<T>;
 
 template<IsMU8StringArray auto Key>
-void CompoundCommit(NBT_Type::Compound &data, NBT_Type::Compound &value)
+void NoEmptyCompoundCommit(NBT_Type::Compound &data, NBT_Type::Compound &value)
 {
 	constexpr static auto strKey = RAWARR2STR(Key);
 	if (!value.Empty())
@@ -582,11 +582,11 @@ public:
 	}
 };
 
-static_assert(HasConstValue<ContextSlot<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>>>);
-static_assert(HasConstValue<ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>>>);
+static_assert(HasConstValue<ContextSlot<const NBT_Type::Compound, NoEmptyCompoundCommit<MU8RAW("test")>>>);
+static_assert(HasConstValue<ContextSlot<NBT_Type::Compound, NoEmptyCompoundCommit<MU8RAW("test")>>>);
 
-static_assert(!HasMutableValue<ContextSlot<const NBT_Type::Compound, CompoundCommit<MU8RAW("test")>>>);
-static_assert(HasMutableValue<ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("test")>>>);
+static_assert(!HasMutableValue<ContextSlot<const NBT_Type::Compound, NoEmptyCompoundCommit<MU8RAW("test")>>>);
+static_assert(HasMutableValue<ContextSlot<NBT_Type::Compound, NoEmptyCompoundCommit<MU8RAW("test")>>>);
 
 
 template<IsStorageSlotType... Types>

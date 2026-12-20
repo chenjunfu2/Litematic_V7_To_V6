@@ -1133,8 +1133,8 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 {
 	//槽位声明
 	using ItemIdSlot = ContextSlot<const NBT_Type::String &>;
-	using BlockEntitySlot = ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("BlockEntityTag")>>;
-	using DisplaySlot = ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("display")>>;
+	using BlockEntitySlot = ContextSlot<NBT_Type::Compound, NoEmptyCompoundCommit<MU8RAW("BlockEntityTag")>>;
+	using DisplaySlot = ContextSlot<NBT_Type::Compound, NoEmptyCompoundCommit<MU8RAW("display")>>;
 	using HideFlagsSlot = ContextSlot<NBT_Type::Int, NoZeroIntCommit<MU8RAW("HideFlags")>>;
 	using BucketVariantTagSlot = ContextSlot<NBT_Type::Int, NoZeroIntCommit<MU8RAW("BucketVariantTag")>>;
 
@@ -1193,9 +1193,9 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:tooltip_display"),			R::Inject<ProcessTooltipDisplay, WHideFlags> },
 
 
-		{ MU8STR("minecraft:tropical_fish/pattern"),		R::Inject<ProcessTropicalFishData<TropicalFishProcess::Pattern>, RV7Key, WBucketVariantTag> },
-		{ MU8STR("minecraft:tropical_fish/base_color"),		R::Inject<ProcessTropicalFishData<TropicalFishProcess::BaseColor>, RV7Key, WBucketVariantTag> },
-		{ MU8STR("minecraft:tropical_fish/pattern_color"),	R::Inject<ProcessTropicalFishData<TropicalFishProcess::PatternColor>, RV7Key, WBucketVariantTag> },
+		{ MU8STR("minecraft:tropical_fish/pattern"),		R::Inject<ProcessTropicalFishData<TropicalFishProcess::Pattern>, WBucketVariantTag> },
+		{ MU8STR("minecraft:tropical_fish/base_color"),		R::Inject<ProcessTropicalFishData<TropicalFishProcess::BaseColor>, WBucketVariantTag> },
+		{ MU8STR("minecraft:tropical_fish/pattern_color"),	R::Inject<ProcessTropicalFishData<TropicalFishProcess::PatternColor>, WBucketVariantTag> },
 
 
 		{ MU8STR("minecraft:map_color"),				R::RenameMove<Into<WDisplay>, MU8RAW("MapColor")> },
