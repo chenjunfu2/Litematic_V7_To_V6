@@ -198,7 +198,7 @@ void ProcessEntityDropChances(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::S
 	return;
 }
 
-bool ProcessBoatMappings(
+bool ProcessBoatMappingsImpl(
 	const NBT_Type::String &strEntityId,
 	NBT_Type::String &strMappedId,
 	NBT_Type::String &strBoatType,
@@ -233,6 +233,13 @@ bool ProcessBoatMappings(
 	return true;
 }
 
+bool ProcessBoatMappings(const NBT_Type::String &strEntityId, NBT_Type::String &strMappedId, NBT_Type::String &strBoatType)
+{
+	return 
+		ProcessBoatMappingsImpl(strEntityId, strMappedId, strBoatType, MU8STRV("_boat"), MU8STRV("_chest_boat")) ||
+		ProcessBoatMappingsImpl(strEntityId, strMappedId, strBoatType, MU8STRV("_raft"), MU8STRV("_chest_raft"));//短路：成功即刻返回
+}
+
 //特殊，需要保住原始id不能被搞坏，并且在后面用到
 void ProcessIdMappings(NBT_Type::String &strIdVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
 {
@@ -242,8 +249,7 @@ void ProcessIdMappings(NBT_Type::String &strIdVal, NBT_Type::Compound &cpdV6TagD
 		do
 		{
 			NBT_Type::String strBoatType;
-			if (!ProcessBoatMappings(strIdVal, strIdVal, strBoatType, MU8STRV("_boat"), MU8STRV("_chest_boat")) &&
-				!ProcessBoatMappings(strIdVal, strIdVal, strBoatType, MU8STRV("_raft"), MU8STRV("_chest_raft")))
+			if (!ProcessBoatMappings(strIdVal, strIdVal, strBoatType))
 			{
 				break;
 			}
@@ -267,15 +273,8 @@ NBT_Type::String MapEntityTypeIdForDisplay(NBT_Type::String &strId, const NBT_Ty
 	{
 		do
 		{
-			static constexpr auto strvBoatSuffix = MU8STRV("_boat");
-			static constexpr auto strvRaftSuffix = MU8STRV("_raft");
-
-			static constexpr auto strvChestBoatSuffix = MU8STRV("_chest_boat");
-			static constexpr auto strvChestRaftSuffix = MU8STRV("_chest_raft");
-
 			NBT_Type::String strBoatType;//drop
-			if (!ProcessBoatMappings(strId, strId, strBoatType, strvBoatSuffix, strvChestBoatSuffix) &&
-				!ProcessBoatMappings(strId, strId, strBoatType, strvRaftSuffix, strvChestRaftSuffix))
+			if (!ProcessBoatMappings(strId, strId, strBoatType))
 			{
 				break;
 			}
