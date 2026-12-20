@@ -552,46 +552,29 @@ void ProcessTooltipDisplay(NBT_Type::Compound &cpdV7TagVal, NBT_Type::Int &iHide
 	return;
 }
 
-bool ProcessTropicalFishData(NBT_Type::String &strV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+enum class TropicalFishProcess
 {
-	enum class Process
-	{
-		Pattern,
-		BaseColor,
-		PatternColor,
-	};
+	Pattern,
+	BaseColor,
+	PatternColor,
+};
 
-	const static std::unordered_map<NBT_Type::String, Process> mapProcess =
-	{
-		{ MU8STR("minecraft:tropical_fish/pattern"),		Process::Pattern },
-		{ MU8STR("minecraft:tropical_fish/base_color"),		Process::BaseColor },
-		{ MU8STR("minecraft:tropical_fish/pattern_color"),	Process::PatternColor },
-	};
-
-	auto itFind = mapProcess.find(strV7TagKey);
-	if (itFind == mapProcess.end())
-	{
-		return false;
-	}
-
-	//如果没有则插入，否则返回引用
-	auto &iBucketVariantTag = cpdV6TagData.TryPutInt(MU8STR("BucketVariantTag"), 0).first->second.GetInt();
-
+template<TropicalFishProcess tag>
+void ProcessTropicalFishData(NBT_Type::String &strV7TagVal, NBT_Type::Int &iBucketVariantTag, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+{
 	using UINT = std::make_unsigned_t<NBT_Type::Int>;
-	switch (itFind->second)
+	switch (tag)
 	{
-	case Process::Pattern://低2byte
+	case TropicalFishProcess::Pattern://低2byte
 		iBucketVariantTag |= ((UINT)TropicalFishPatternMap(strV7TagVal) & 0xFF'FFu) << 0;
 		break;
-	case Process::BaseColor://第3byte
+	case TropicalFishProcess::BaseColor://第3byte
 		iBucketVariantTag |= ((UINT)DyeColorMap(strV7TagVal) & 0xFFu) << 16;
 		break;
-	case Process::PatternColor://第4byte
+	case TropicalFishProcess::PatternColor://第4byte
 		iBucketVariantTag |= ((UINT)DyeColorMap(strV7TagVal) & 0xFFu) << 24;
 		break;
 	}
-
-	return true;
 }
 
 void ProcessItemComponentsAndMappingItemId(NBT_Type::Compound &cpdV7Item, NBT_Type::Compound &cpdV6Item, NBT_Type::String &strItemId, const NBT_Type::Int iV7McDataVersion)
@@ -1153,15 +1136,17 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 	using BlockEntitySlot = ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("BlockEntityTag")>>;
 	using DisplaySlot = ContextSlot<NBT_Type::Compound, CompoundCommit<MU8RAW("display")>>;
 	using HideFlagsSlot = ContextSlot<NBT_Type::Int, NoZeroIntCommit<MU8RAW("HideFlags")>>;
+	using BucketVariantTagSlot = ContextSlot<NBT_Type::Int, NoZeroIntCommit<MU8RAW("BucketVariantTag")>>;
 
 	//读写代理
 	using RItemId = Read<ItemIdSlot>;
 	using WBlockEntity = Write<BlockEntitySlot>;
 	using WDisplay = Write<DisplaySlot>;
 	using WHideFlags = Write<HideFlagsSlot>;
+	using WBucketVariantTag = Write<BucketVariantTagSlot>;
 
 	//上下文能力、规则注册、映射表
-	using CompCtx = MappingContext<ItemIdSlot, BlockEntitySlot, DisplaySlot, HideFlagsSlot>;
+	using CompCtx = MappingContext<ItemIdSlot, BlockEntitySlot, DisplaySlot, HideFlagsSlot, BucketVariantTagSlot>;
 	using CompRules = Rules<CompCtx>;
 	using CompMapping = TagMapping<CompRules>;
 
@@ -1208,9 +1193,9 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:tooltip_display"),			R::Inject<ProcessTooltipDisplay, WHideFlags> },
 
 
-		{ MU8STR("minecraft:tropical_fish/pattern"),		R::Inject<ProcessTropicalFishData, RV7Key, WV6Parent> },
-		{ MU8STR("minecraft:tropical_fish/base_color"),		R::Inject<ProcessTropicalFishData, RV7Key, WV6Parent> },
-		{ MU8STR("minecraft:tropical_fish/pattern_color"),	R::Inject<ProcessTropicalFishData, RV7Key, WV6Parent> },
+		{ MU8STR("minecraft:tropical_fish/pattern"),		R::Inject<ProcessTropicalFishData<TropicalFishProcess::Pattern>, RV7Key, WBucketVariantTag> },
+		{ MU8STR("minecraft:tropical_fish/base_color"),		R::Inject<ProcessTropicalFishData<TropicalFishProcess::BaseColor>, RV7Key, WBucketVariantTag> },
+		{ MU8STR("minecraft:tropical_fish/pattern_color"),	R::Inject<ProcessTropicalFishData<TropicalFishProcess::PatternColor>, RV7Key, WBucketVariantTag> },
 
 
 		{ MU8STR("minecraft:map_color"),				R::RenameMove<Into<WDisplay>, MU8RAW("MapColor")> },
@@ -1278,7 +1263,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 	}
 
 	//映射
-	CompCtx ctx{ strItemId, {}, {}, { 0 } };//绑定值
+	CompCtx ctx{ strItemId, {}, {}, { 0 } , { 0 } };//绑定值
 	mapProcess.DoMapping(cpdV7Tag, cpdV6Tag, ctx, iV7McDataVersion);
 
 	//最终合并
