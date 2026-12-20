@@ -1559,7 +1559,7 @@ public:
 			} -> std::same_as<ProcessResult>;
 		}
 	)
-	static void ProcessWithOut(InType &tIn, OutType &tOut, Args &&...args)
+	static ProcessResult ProcessWithOut(InType &tIn, OutType &tOut, Args &&...args)
 	{
 		using PTO = ProcessTraitsWithOut<FuncType_T<Func>>;
 
@@ -1587,10 +1587,10 @@ public:
 	(
 		!std::same_as<typename ProcessTraitsWithOut<FuncType_T<Func>>::RetType, ProcessResult> &&//限制不能是ProcessResult，原始函数只能是bool，ProcessResult只有Done和Fail二值
 		(std::same_as<NBT_Node, OutType> || NBT_Type::IsValidType_V<OutType>) &&
-		requires(InType &tIn, OutType &tOut, typename ProcessTraitsWithOut<FuncType_T<Func>>::OutType &tFuncOut, Args &&...args)
+		requires(InType &tIn, OutType &tOut, Args &&...args)
 		{
 			{
-				ProcessWithOut<Func>(tIn, tFuncOut, std::forward<Args>(args)...)//包含InType验证
+				ProcessWithOut<Func>(tIn, tOut, std::forward<Args>(args)...)//包含InType验证
 			} -> std::same_as<ProcessResult>;
 			{
 				tOut = std::move(tIn)//校验IO类型是否能赋值（覆盖装箱）

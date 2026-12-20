@@ -417,6 +417,27 @@ void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, con
 	return;
 }
 
+void ProcessEntitySlotItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	static const std::unordered_set<NBT_Type::String> setChestedHorseId =
+	{
+		MU8STRV("minecraft:donkey"),
+		MU8STRV("minecraft:mule"),
+		MU8STRV("minecraft:llama"),
+		MU8STRV("minecraft:trader_llama"),
+	};
+
+	bool bIsChestedHorse = setChestedHorseId.contains(strEntityId);
+	if (bIsChestedHorse)
+	{
+		Invoker::ProcessSuccOnly<ProcessItems<NBT_Type::Byte{ 2 }>>(listV7Tag, listV6Tag, iV7McDataVersion);
+	}
+	else
+	{
+		Invoker::ProcessSuccOnly<ProcessItems<NBT_Type::Byte{ 0 }>>(listV7Tag, listV6Tag, iV7McDataVersion);
+	}
+}
+
 //TODO:实体部分修正
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion)
 {
@@ -452,7 +473,7 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("flower_pos"),		R::RenameTransfer<MU8RAW("FlowerPos"),	ProcessBlockPos> },
 		{ MU8STRV("hive_pos"),			R::RenameTransfer<MU8RAW("HivePos"),	ProcessBlockPos> },
 		{ MU8STRV("Item"),				R::RenameTransfer<MU8RAW("Item"),		ProcessSingleItem> },
-		{ MU8STRV("Items"),				R::RenameTransfer<MU8RAW("Items"),		ProcessItems> },
+		{ MU8STRV("Items"),				R::RenameTransfer<MU8RAW("Items"),		ProcessEntitySlotItems, REntityId> },//需要id分析带箱子坐骑
 		
 		{ MU8STRV("ArmorItems"),		R::RenameTransfer<MU8RAW("ArmorItems"),	ProcessEntityItems<4>> },
 		{ MU8STRV("HandItems"),			R::RenameTransfer<MU8RAW("HandItems"),	ProcessEntityItems<2>> },

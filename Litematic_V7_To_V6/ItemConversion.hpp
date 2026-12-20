@@ -636,9 +636,10 @@ void ProcessTrim(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, NBT
 	cpdV6Tag = std::move(cpdV7Tag);//直接转移即可，只是为了设置一下flag，多余的show_in_tooltip如果存在也会被忽略，无影响
 }
 
+template<NBT_Type::Byte BaseIndex>
 void ProcessItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	NBT_Type::Byte bSlot = -1;//槽位计数，用于默认值修复
+	NBT_Type::Byte bSlot = BaseIndex - 1;//槽位计数，用于默认值修复
 	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
 		listV7Tag,
 		listV6Tag,
@@ -651,7 +652,16 @@ void ProcessItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NB
 			}
 
 			(void)TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Entry, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);
-			(void)TryRenameMove<NBT_TAG::Byte>(cpdV7Entry, MU8STR("Slot"), cpdV6Item, MU8STR("Slot"), ++bSlot);
+
+			if constexpr (BaseIndex == 0)
+			{
+				(void)TryMove<NBT_TAG::Byte>(cpdV7Entry, cpdV6Item, MU8STR("Slot"), ++bSlot);
+			}
+			else
+			{
+				//带默认值的总是成功，无需判断NULL
+				TryMove<NBT_TAG::Byte>(cpdV7Entry, cpdV6Item, MU8STR("Slot"), ++bSlot)->GetByte() += BaseIndex;
+			}
 
 			ProcessItemComponentsAndMappingItemId(cpdV7Entry, cpdV6Item, pItemId->GetString(), iV7McDataVersion);
 
