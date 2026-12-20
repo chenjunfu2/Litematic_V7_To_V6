@@ -22,7 +22,7 @@ bool ProcessTextComponent(NBT_Node &nodeTextComponent, NBT_Type::String &strRawJ
 
 NBT_Type::String MapEntityTypeIdForDisplay(NBT_Type::String &strId, const NBT_Type::Int iV7McDataVersion);
 
-template<NBT_Type::Byte BaseIndex = 0>
+template<NBT_Type::Byte BaseIndex>
 void ProcessItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag);
 bool ProcessSingleItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag);
 

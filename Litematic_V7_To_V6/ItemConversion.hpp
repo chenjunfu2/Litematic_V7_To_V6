@@ -1174,7 +1174,7 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		{ MU8STR("minecraft:debug_stick_state"),		R::RenameMove<MU8RAW("DebugProperty")> },
 		{ MU8STR("minecraft:repair_cost"),				R::RenameMove<MU8RAW("RepairCost")> },
 
-		{ MU8STR("minecraft:bundle_contents"),			R::RenameTransfer<MU8RAW("Items"),				ProcessItems> },
+		{ MU8STR("minecraft:bundle_contents"),			R::RenameTransfer<MU8RAW("Items"),				ProcessItems<NBT_Type::Byte{ 0 }>> },
 		{ MU8STR("minecraft:entity_data"),				R::RenameTransfer<MU8RAW("EntityTag"),			ProcessEntityTag> },
 		{ MU8STR("minecraft:firework_explosion"),		R::RenameTransfer<MU8RAW("Explosion"),			ProcessFireworkExplosion> },
 		{ MU8STR("minecraft:fireworks"),				R::RenameTransfer<MU8RAW("Fireworks"),			ProcessFireworks> },

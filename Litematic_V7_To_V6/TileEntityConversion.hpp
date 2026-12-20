@@ -202,7 +202,7 @@ void ProcessTileEntity(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compou
 
 		{ MU8STR("ticks_since_song_started"),	R::Inject<ProcessJukebox, RV7Key, WV6Parent> }, //唱片机特殊处理
 
-		{ MU8STR("Items"),						R::RenameTransfer<MU8RAW("Items"),		ProcessItems> },
+		{ MU8STR("Items"),						R::RenameTransfer<MU8RAW("Items"),		ProcessItems<NBT_Type::Byte{ 0 }>> },
 		{ MU8STR("patterns"),					R::RenameTransfer<MU8RAW("Patterns"),	ProcessPatterns> },
 		{ MU8STR("profile"),					R::RenameTransfer<MU8RAW("SkullOwner"),	ProcessSkullProfile> },
 		{ MU8STR("flower_pos"),					R::RenameTransfer<MU8RAW("FlowerPos"),	ProcessBlockPos> },

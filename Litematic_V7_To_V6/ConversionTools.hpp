@@ -1578,8 +1578,6 @@ public:
 				static_assert(false, "Invoker::ProcessOrMove OutType requires same as Func OutType or NBT_Node");
 			}
 		}
-		
-		return;
 	}
 
 	template<ProcessFuncWithOut auto Func, IsBare InType, IsBare OutType, typename... Args>
