@@ -76,6 +76,7 @@ int main(int argc, char *argv[])
 	{
 		HelpInfo();
 #ifdef _WIN32
+		putchar('\n');
 		system("pause");
 #endif // !_WIN32
 		return 0;
@@ -87,13 +88,12 @@ int main(int argc, char *argv[])
 #endif // _WIN32
 
 	int iBegin = 1;
-	for (int i = iBegin; i < argc; ++i)
+	for (; iBegin < argc; ++iBegin)
 	{
-		std::string_view cur{ argv[i] };
+		std::string_view cur{ argv[iBegin] };
 		if (cur.size() <= 2 || !cur.starts_with("--"))//--xxx至少3长度
 		{
-			iBegin = i;//当前为非命令，视为文件
-			break;
+			break;//当前为非命令，视为文件
 		}
 
 		switch (cur[2])
@@ -161,11 +161,12 @@ int main(int argc, char *argv[])
 	int iTotal = argc - iBegin;
 	int iFail = argc - iBegin - iSuccess;
 
-	printf("\nTotal: [%d], Success: [%d], Fail: [%d]\n\n", iTotal, iSuccess, iFail);
+	printf("\nTotal: [%d], Success: [%d], Fail: [%d]\n", iTotal, iSuccess, iFail);
 
 #ifdef _WIN32
 	if (!bNoPause)
 	{
+		putchar('\n');
 		system("pause");
 	}
 #endif

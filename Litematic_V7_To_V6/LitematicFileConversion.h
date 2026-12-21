@@ -1,7 +1,7 @@
 ﻿#pragma once
 
 #include <filesystem>
-#include <string>
+#include <string_view>
 
 bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File);
 
