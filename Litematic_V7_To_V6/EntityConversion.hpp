@@ -72,16 +72,33 @@ void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, co
 	return;
 }
 
-void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+ProcessResult ProcessBodyArmorItem(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	if (!nodeV7TagVal.IsCompound())
+	NBT_Type::Compound cpdV6Val;
+	if (Invoker::ProcessWithOut<ProcessSingleItem>(cpdV7TagVal, cpdV6Val, iV7McDataVersion) != ProcessResult::Done)
 	{
-		cpdV6TagData.Put(strV7TagKey, std::move(nodeV7TagVal));
-		return;
+		return ProcessResult::Drop;
 	}
 
-	auto &cpdV7Tag = nodeV7TagVal.GetCompound();
+	//根据实体id转入对应位置
+	//和ProcessEntityEquipment，这里不插入列表，实际上1.20.1也只按照这个字段读取，只是写出的时候额外写了一份列表，丢弃列表部分不影响正确读取
+	if (strEntityId == MU8STRV("minecraft:horse"))//注释来自投影：Why is this duplicated in 1.20.4?  the world may never know...
+	{
+		cpdV6TagData.PutCompound(MU8STR("ArmorItem"), std::move(cpdV6Val));
+	}
+	else if (strEntityId == MU8STRV("minecraft:llama") ||
+		strEntityId == MU8STRV("minecraft:trader_llama"))
+	{
+		cpdV6TagData.PutCompound(MU8STR("DecorItem"), std::move(cpdV6Val));
+	}
+	else
+	{
+		return ProcessResult::Drop;
+	}
+}
 
+void ProcessEntityEquipment(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+{
 	NBT_Type::List listHandItems{ NBT_Type::Compound{}, NBT_Type::Compound{} };
 	NBT_Type::List listArmorItems{ NBT_Type::Compound{}, NBT_Type::Compound{}, NBT_Type::Compound{}, NBT_Type::Compound{} };
 
@@ -90,7 +107,7 @@ void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV
 		(void)Invoker::ProcessWithOut<ProcessSingleItem>(nodeV7Val, nodeV6Val, iV7McDataVersion);//fail -> ignore，保证类型一致，不要得到混合列表
 	};
 
-	for (auto &[strV7Key, nodeV7Val] : cpdV7Tag)
+	for (auto &[strV7Key, nodeV7Val] : cpdV7TagVal)
 	{
 		switch (GetHandArmorSlot(strV7Key))
 		{
@@ -114,18 +131,58 @@ void ProcessEntityEquipment(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV
 			break;
 		case HandArmorSlot::body:
 			{
-				//注释来自投影：Why is this duplicated in 1.20.4?  the world may never know...
 				NBT_Node nodeV6Body;
 				ConvertSlot(nodeV7Val, nodeV6Body);
-				listArmorItems[2] = nodeV6Body;//拷贝一份
-				cpdV6TagData.Put(MU8STR("ArmorItem"), std::move(nodeV6Body));
+
+				if (strEntityId == MU8STRV("minecraft:horse"))//注释来自投影：Why is this duplicated in 1.20.4?  the world may never know...
+				{
+					listArmorItems[2] = nodeV6Body;//拷贝一份
+					cpdV6TagData.Put(MU8STR("ArmorItem"), std::move(nodeV6Body));
+				}
+				else if (strEntityId == MU8STRV("minecraft:llama") ||
+					strEntityId == MU8STRV("minecraft:trader_llama"))
+				{
+					cpdV6TagData.Put(MU8STR("DecorItem"), std::move(nodeV6Body));
+				}
+				else
+				{
+					listArmorItems[2] = std::move(nodeV6Body);
+				}
 			}
 			break;
 		case HandArmorSlot::saddle:
 			{
 				NBT_Node nodeV6Saddle;
 				ConvertSlot(nodeV7Val, nodeV6Saddle);
-				cpdV6TagData.Put(MU8STR("SaddleItem"), std::move(nodeV6Saddle));
+
+				if (strEntityId == MU8STRV("minecraft:pig") ||
+					strEntityId == MU8STRV("minecraft:strider"))
+				{
+					cpdV6TagData.PutByte(MU8STRV("Saddle"), !nodeV6Saddle.GetCompound().Empty());
+				}
+				else
+				{
+					static const std::unordered_set<NBT_Type::String> setSaddleItemEntityId =
+					{
+						MU8STRV("minecraft:horse"),
+						MU8STRV("minecraft:donkey"),
+						MU8STRV("minecraft:mule"),
+						MU8STRV("minecraft:llama"),
+						MU8STRV("minecraft:trader_llama"),
+						MU8STRV("minecraft:skeleton_horse"),
+						MU8STRV("minecraft:zombie_horse"),
+						MU8STRV("minecraft:camel"),
+					};
+
+					if (setSaddleItemEntityId.contains(strEntityId))
+					{
+						cpdV6TagData.Put(MU8STR("SaddleItem"), std::move(nodeV6Saddle));
+					}
+					else
+					{
+						//drop
+					}
+				}
 			}
 			break;
 		case HandArmorSlot::unknown:
@@ -480,8 +537,10 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("Inventory"),			R::RenameTransfer<MU8RAW("Inventory"),	ProcessEntityItems<1>> },
 		
 		{ MU8STRV("attributes"),		R::RenameTransfer<MU8RAW("Attributes"),	ProcessAttributes, REntityId> },
-		{ MU8STRV("equipment"),			R::Inject<ProcessEntityEquipment, RV7Key, WV6Parent> },
-		{ MU8STRV("drop_chances"),		R::Inject<ProcessEntityDropChances, RV7Key, WV6Parent> },
+
+		{ MU8STRV("body_armor_item"),	R::Inject<ProcessBodyArmorItem, RV7Key, WV6Parent, REntityId> },//1.20.5~1.21.4
+		{ MU8STRV("equipment"),			R::Inject<ProcessEntityEquipment, RV7Key, WV6Parent, REntityId> },//1.21.5+
+		{ MU8STRV("drop_chances"),		R::Inject<ProcessEntityDropChances, RV7Key, WV6Parent> },//1.21.5+
 	};
 
 	//首先处理id：先移入V6，业务函数需要时通过 RV6Parent 读取
