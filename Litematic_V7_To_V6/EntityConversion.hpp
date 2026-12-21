@@ -495,6 +495,11 @@ void ProcessEntitySlotItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag
 	}
 }
 
+bool ProcessFireworksItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion)
+{
+	return Invoker::ProcessWithOut<ProcessSingleItem>(cpdV7Tag, cpdV6Tag, iV7McDataVersion) == ProcessResult::Done;
+}
+
 //TODO:实体部分修正
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion)
 {
@@ -512,35 +517,36 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 
 	const static EntityMapping mapProcess =
 	{
-		{ MU8STRV("custom_name"),		R::RenameTransfer<MU8RAW("CustomName"),		ProcessTextComponentTag> },
-		{ MU8STRV("CustomName"),		R::RenameTransfer<MU8RAW("CustomName"),		ProcessTextComponentTag> },
-		{ MU8STRV("active_effects"),	R::RenameTransfer<MU8RAW("ActiveEffects"),	ProcessEffectsList> },
+		{ MU8STRV("custom_name"),			R::RenameTransfer<MU8RAW("CustomName"),		ProcessTextComponentTag> },
+		{ MU8STRV("CustomName"),			R::RenameTransfer<MU8RAW("CustomName"),		ProcessTextComponentTag> },
+		{ MU8STRV("active_effects"),		R::RenameTransfer<MU8RAW("ActiveEffects"),	ProcessEffectsList> },
 
-		{ MU8STRV("has_egg"),			R::RenameMove<MU8RAW("HasEgg")> },
-		{ MU8STRV("life_ticks"),		R::RenameMove<MU8RAW("LifeTicks")> },
-		{ MU8STRV("size"),				R::RenameMove<MU8RAW("Size")> },
-		{ MU8STRV("fall_distance"),		R::RenameMove<MU8RAW("FallDistance")> },
+		{ MU8STRV("has_egg"),				R::RenameMove<MU8RAW("HasEgg")> },
+		{ MU8STRV("life_ticks"),			R::RenameMove<MU8RAW("LifeTicks")> },
+		{ MU8STRV("size"),					R::RenameMove<MU8RAW("Size")> },
+		{ MU8STRV("fall_distance"),			R::RenameMove<MU8RAW("FallDistance")> },
 		
-		{ MU8STRV("anchor_pos"),		R::Inject<ProcessBlockPosExternal<MU8RAW("A")>, RV7Key, WV6Parent> },
-		{ MU8STRV("block_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("Tile")>, RV7Key, WV6Parent> },
-		{ MU8STRV("bound_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("Bound")>, RV7Key, WV6Parent> },
-		{ MU8STRV("home_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("HomePos")>, RV7Key, WV6Parent> },
-		{ MU8STRV("sleeping_pos"),		R::Inject<ProcessBlockPosExternal<MU8RAW("Sleeping")>, RV7Key, WV6Parent> },
+		{ MU8STRV("anchor_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("A")>, RV7Key, WV6Parent> },
+		{ MU8STRV("block_pos"),				R::Inject<ProcessBlockPosExternal<MU8RAW("Tile")>, RV7Key, WV6Parent> },
+		{ MU8STRV("bound_pos"),				R::Inject<ProcessBlockPosExternal<MU8RAW("Bound")>, RV7Key, WV6Parent> },
+		{ MU8STRV("home_pos"),				R::Inject<ProcessBlockPosExternal<MU8RAW("HomePos")>, RV7Key, WV6Parent> },
+		{ MU8STRV("sleeping_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("Sleeping")>, RV7Key, WV6Parent> },
 		
-		{ MU8STRV("flower_pos"),		R::RenameTransfer<MU8RAW("FlowerPos"),	ProcessBlockPos> },
-		{ MU8STRV("hive_pos"),			R::RenameTransfer<MU8RAW("HivePos"),	ProcessBlockPos> },
-		{ MU8STRV("Item"),				R::RenameTransfer<MU8RAW("Item"),		ProcessSingleItem> },
-		{ MU8STRV("Items"),				R::RenameTransfer<MU8RAW("Items"),		ProcessEntitySlotItems, REntityId> },//需要id分析带箱子坐骑
+		{ MU8STRV("flower_pos"),			R::RenameTransfer<MU8RAW("FlowerPos"),		ProcessBlockPos> },
+		{ MU8STRV("hive_pos"),				R::RenameTransfer<MU8RAW("HivePos"),		ProcessBlockPos> },
+		{ MU8STRV("Item"),					R::RenameTransfer<MU8RAW("Item"),			ProcessSingleItem> },
+		{ MU8STRV("Items"),					R::RenameTransfer<MU8RAW("Items"),			ProcessEntitySlotItems, REntityId> },//需要id分析带箱子坐骑
+		{ MU8STRV("FireworksItem"),			R::RenameTransfer<MU8RAW("FireworksItem"),	ProcessFireworksItem> },//no rename, convert tag
 		
-		{ MU8STRV("ArmorItems"),		R::RenameTransfer<MU8RAW("ArmorItems"),	ProcessEntityItems<4>> },
-		{ MU8STRV("HandItems"),			R::RenameTransfer<MU8RAW("HandItems"),	ProcessEntityItems<2>> },
-		{ MU8STRV("Inventory"),			R::RenameTransfer<MU8RAW("Inventory"),	ProcessEntityItems<1>> },
+		{ MU8STRV("ArmorItems"),			R::RenameTransfer<MU8RAW("ArmorItems"),		ProcessEntityItems<4>> },
+		{ MU8STRV("HandItems"),				R::RenameTransfer<MU8RAW("HandItems"),		ProcessEntityItems<2>> },
+		{ MU8STRV("Inventory"),				R::RenameTransfer<MU8RAW("Inventory"),		ProcessEntityItems<1>> },
 		
-		{ MU8STRV("attributes"),		R::RenameTransfer<MU8RAW("Attributes"),	ProcessAttributes, REntityId> },
+		{ MU8STRV("attributes"),			R::RenameTransfer<MU8RAW("Attributes"),		ProcessAttributes, REntityId> },
 
-		{ MU8STRV("body_armor_item"),	R::Inject<ProcessBodyArmorItem, RV7Key, WV6Parent, REntityId> },//1.20.5~1.21.4
-		{ MU8STRV("equipment"),			R::Inject<ProcessEntityEquipment, RV7Key, WV6Parent, REntityId> },//1.21.5+
-		{ MU8STRV("drop_chances"),		R::Inject<ProcessEntityDropChances, RV7Key, WV6Parent> },//1.21.5+
+		{ MU8STRV("body_armor_item"),		R::Inject<ProcessBodyArmorItem, RV7Key, WV6Parent, REntityId> },//1.20.5~1.21.4
+		{ MU8STRV("equipment"),				R::Inject<ProcessEntityEquipment, RV7Key, WV6Parent, REntityId> },//1.21.5+
+		{ MU8STRV("drop_chances"),			R::Inject<ProcessEntityDropChances, RV7Key, WV6Parent> },//1.21.5+
 	};
 
 	//首先处理id：先移入V6，业务函数需要时通过 RV6Parent 读取
