@@ -72,12 +72,12 @@ void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, co
 	return;
 }
 
-ProcessResult ProcessBodyArmorItem(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessBodyArmorItem(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	NBT_Type::Compound cpdV6Val;
 	if (Invoker::ProcessWithOut<ProcessSingleItem>(cpdV7TagVal, cpdV6Val, iV7McDataVersion) != ProcessResult::Done)
 	{
-		return ProcessResult::Drop;
+		return;//do nothing same as ProcessResult::Drop
 	}
 
 	//根据实体id转入对应位置
@@ -93,7 +93,7 @@ ProcessResult ProcessBodyArmorItem(NBT_Type::Compound &cpdV7TagVal, const NBT_Ty
 	}
 	else
 	{
-		return ProcessResult::Drop;
+		return;//do nothing same as ProcessResult::Drop
 	}
 }
 
