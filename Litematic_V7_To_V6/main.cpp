@@ -9,8 +9,6 @@
 #include <stdlib.h>//system("pause");
 #endif // _WIN32
 
-#define HEADER_INFO "Litematica_V7_To_V6 %s (%.7s) (c) 2026 chenjunfu2\n\n"
-
 template <typename T, typename... Args>
 requires (std::is_same_v<std::invoke_result_t<T, Args...>, bool>)
 bool CallFuncNoThrow(const T &tFunc, Args&&... args)
@@ -31,10 +29,15 @@ bool CallFuncNoThrow(const T &tFunc, Args&&... args)
 	}
 }
 
+void VersionInfo(void)
+{
+	printf("Litematica_V7_To_V6 %s (%s)\n", GetToolVersion().data(), GetToolCommitHash().data());
+}
 
 void HeaderInfo(void)
 {
-	printf(HEADER_INFO, GetToolVersion().data(), GetToolCommitHash().data());
+	printf("Litematica_V7_To_V6 %s (%.7s)\nCopyright (C) 2026 chenjunfu2\n\n",
+		GetToolVersion().data(), GetToolCommitHash().data());
 }
 
 void HelpInfo(void)
@@ -100,37 +103,43 @@ int main(int argc, char *argv[])
 		{
 #ifdef _WIN32
 		case 'n':
-			if (cur != "--nopause")//win only, unix ignore
 			{
-				goto UnknownArg;
-			}
+				if (cur != "--nopause")//win only, unix ignore
+				{
+					goto UnknownArg;
+				}
 
-			if (bNoPause == true)
-			{
-				goto RepeatedArg;
-			}
+				if (bNoPause == true)
+				{
+					goto RepeatedArg;
+				}
 
-			//succ
-			bNoPause = true;
+				//succ
+				bNoPause = true;
+			}
 			break;
 #endif // _WIN32
 		case 'v':
-			if (cur != "--version")//不再接受文件
 			{
-				goto UnknownArg;
-			}
+				if (cur != "--version")//不再接受文件
+				{
+					goto UnknownArg;
+				}
 
-			printf("%s\n", GetToolVersionInfo().data());
-			return 0;
+				VersionInfo();
+				return 0;
+			}
 			break;
 		case 'h':
-			if (cur != "--help")//不再接受文件
 			{
-				goto UnknownArg;
-			}
+				if (cur != "--help")//不再接受文件
+				{
+					goto UnknownArg;
+				}
 
-			HelpInfo();
-			return 0;
+				HelpInfo();
+				return 0;
+			}
 			break;
 		default:
 		UnknownArg:
