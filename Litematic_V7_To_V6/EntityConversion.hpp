@@ -500,6 +500,50 @@ bool ProcessFireworksItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 	return Invoker::ProcessWithOut<ProcessSingleItem>(cpdV7Tag, cpdV6Tag, iV7McDataVersion) == ProcessResult::Done;
 }
 
+
+void ProcessOffers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion)
+{
+	auto TransferSingleItem =
+	[&](auto &tV7, auto &tV6) -> bool
+	{
+		return Invoker::ProcessWithOut<ProcessSingleItem>(tV7, tV6, iV7McDataVersion) == ProcessResult::Done;
+	};
+
+	static const auto cpdEmptyItem = 
+	NBT_Type::Compound
+	{
+		{ MU8STRV("id"), MU8STR("minecraft:air") },
+		{ MU8STRV("Count"), NBT_Type::Byte{ 0 } },
+	};
+
+	(void)TryTransfer<NBT_TAG::List, NBT_TAG::List>(cpdV7Tag, cpdV6Tag, MU8STRV("Recipes"),
+		[&](auto &listV7, auto &listV6)
+		{
+			TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+				listV7,
+				listV6,
+				[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
+				{
+					(void)TryTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(cpdV7Entry, cpdV6Entry, MU8STRV("buy"), TransferSingleItem, cpdEmptyItem);
+					(void)TryTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(cpdV7Entry, cpdV6Entry, MU8STRV("buyB"), TransferSingleItem, cpdEmptyItem);
+					(void)TryTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(cpdV7Entry, cpdV6Entry, MU8STRV("sell"), TransferSingleItem, cpdEmptyItem);
+
+					(void)TryMove<NBT_TAG::Int>(cpdV7Entry, cpdV6Entry, MU8STRV("uses"), NBT_Type::Int{ 0 });
+					(void)TryMove<NBT_TAG::Int>(cpdV7Entry, cpdV6Entry, MU8STRV("maxUses"), NBT_Type::Int{ 4 });
+					(void)TryMove<NBT_TAG::Byte>(cpdV7Entry, cpdV6Entry, MU8STRV("rewardExp"), NBT_Type::Byte{ 1 });
+					(void)TryMove<NBT_TAG::Int>(cpdV7Entry, cpdV6Entry, MU8STRV("specialPrice"), NBT_Type::Int{ 0 });
+					(void)TryMove<NBT_TAG::Int>(cpdV7Entry, cpdV6Entry, MU8STRV("demand"), NBT_Type::Int{ 0 });
+					(void)TryMove<NBT_TAG::Float>(cpdV7Entry, cpdV6Entry, MU8STRV("priceMultiplier"), NBT_Type::Float{ 0.0f });
+					(void)TryMove<NBT_TAG::Int>(cpdV7Entry, cpdV6Entry, MU8STRV("xp"), NBT_Type::Int{ 1 });
+
+					return true;
+				}
+			);
+			return true;
+		}
+	);
+}
+
 //TODO:实体部分修正
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion)
 {
@@ -537,6 +581,7 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("Item"),					R::RenameTransfer<MU8RAW("Item"),			ProcessSingleItem> },
 		{ MU8STRV("Items"),					R::RenameTransfer<MU8RAW("Items"),			ProcessEntitySlotItems, REntityId> },//需要id分析带箱子坐骑
 		{ MU8STRV("FireworksItem"),			R::RenameTransfer<MU8RAW("FireworksItem"),	ProcessFireworksItem> },//no rename, convert tag
+		{ MU8STRV("Offers"),				R::RenameTransfer<MU8RAW("Offers"),			ProcessOffers> },//no rename, convert tag
 		
 		{ MU8STRV("ArmorItems"),			R::RenameTransfer<MU8RAW("ArmorItems"),		ProcessEntityItems<4>> },
 		{ MU8STRV("HandItems"),				R::RenameTransfer<MU8RAW("HandItems"),		ProcessEntityItems<2>> },
