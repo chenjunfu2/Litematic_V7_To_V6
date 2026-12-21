@@ -1,8 +1,15 @@
 ﻿#include "LitematicFileConversion.h"
-#include "util/CodeTimer.hpp"
+#include <util/CodeTimer.hpp>
+#include <util/MyAssert.hpp>
 
 #include <stdio.h>
-#include <stdlib.h>
+
+//#undef _WIN32//test
+#ifdef _WIN32
+#include <stdlib.h>//system("pause");
+#endif // _WIN32
+
+#define HEADER_INFO "Litematica_V7_To_V6 %s (%.7s) (c) 2026 chenjunfu2\n\n"
 
 template <typename T, typename... Args>
 requires (std::is_same_v<std::invoke_result_t<T, Args...>, bool>)
@@ -14,24 +21,135 @@ bool CallFuncNoThrow(const T &tFunc, Args&&... args)
 	}
 	catch (const std::exception &e)
 	{
-		printf("Catch Error: [%s]\n", e.what());
+		fprintf(stderr, "Catch Error: [%s]\n", e.what());
 		return false;
 	}
 	catch (...)
 	{
-		printf("Catch Unknown Error!\n");
+		fprintf(stderr, "Catch Unknown Error!\n");
 		return false;
 	}
 }
 
 
+void HeaderInfo(void)
+{
+	printf(HEADER_INFO, GetToolVersion().data(), GetToolCommitHash().data());
+}
+
+void HelpInfo(void)
+{
+	HeaderInfo();
+	printf(
+R"(Offline downgrade tool for Litematica schematics.
+Convert V7 schematics (Minecraft 1.20.5+) to V6 (Minecraft 1.20.4-).
+
+Usage:
+  Litematic_V7_To_V6 [options] <file> [file ...]
+  Litematic_V7_To_V6 --help
+  Litematic_V7_To_V6 --version
+
+Options (must precede all input files):
+  --help       Show this help and exit.
+  --version    Show version and commit hash and exit.
+)"
+#ifdef _WIN32
+R"(  --nopause    Do not wait for a key press after completion (Windows only).
+)"
+#endif // _WIN32
+R"(
+Each input is converted separately. Output is written next to its input:
+  <name>_V6_[<timestamp_ms>].litematic
+Existing files are never overwritten.
+
+Exit status:
+  0  Success, or --help / --version.
+  1  Invalid arguments, or one or more files failed to convert.
+)");
+}
+
+
 int main(int argc, char *argv[])
 {
-	printf("Get [%d] File(s)\n", argc - 1);
+	MyAssert(argc != 0, "WTF??? why argc is zero?");
+	if (argc == 1)
+	{
+		HelpInfo();
+#ifdef _WIN32
+		system("pause");
+#endif // !_WIN32
+		return 0;
+	}
+
+	//特殊命令行仅允许在开头连续出现，否则识别为文件
+#ifdef _WIN32
+	bool bNoPause = false;
+#endif // _WIN32
+
+	int iBegin = 1;
+	for (int i = iBegin; i < argc; ++i)
+	{
+		std::string_view cur{ argv[i] };
+		if (cur.size() <= 2 || !cur.starts_with("--"))//--xxx至少3长度
+		{
+			iBegin = i;//当前为非命令，视为文件
+			break;
+		}
+
+		switch (cur[2])
+		{
+#ifdef _WIN32
+		case 'n':
+			if (cur != "--nopause")//win only, unix ignore
+			{
+				goto UnknownArg;
+			}
+
+			if (bNoPause == true)
+			{
+				goto RepeatedArg;
+			}
+
+			//succ
+			bNoPause = true;
+			break;
+#endif // _WIN32
+		case 'v':
+			if (cur != "--version")//不再接受文件
+			{
+				goto UnknownArg;
+			}
+
+			printf("%s\n", GetToolVersionInfo().data());
+			return 0;
+			break;
+		case 'h':
+			if (cur != "--help")//不再接受文件
+			{
+				goto UnknownArg;
+			}
+
+			HelpInfo();
+			return 0;
+			break;
+		default:
+		UnknownArg:
+			fprintf(stderr, "Unknown arg: %s\n", cur.data());
+			return 1;
+			break;
+		RepeatedArg:
+			fprintf(stderr, "Repeated arg: %s\n", cur.data());
+			return 1;
+			break;
+		}
+	}
+
+	HeaderInfo();
+	printf("Get [%d] File(s)\n", argc - iBegin);
 
 	int iSuccess = 0;
 	CodeTimer t;
-	for (int i = 1; i < argc; ++i)
+	for (int i = iBegin; i < argc; ++i)
 	{
 		printf("\n[%d]: [%s]\n", i, argv[i]);
 		t.Start();
@@ -40,11 +158,17 @@ int main(int argc, char *argv[])
 		t.PrintElapsed("Use Time: [", "]\n");
 	}
 
-	printf("\nTotal: [%d], Success: [%d], Fail: [%d]\n\n", argc - 1, iSuccess, argc - 1 - iSuccess);
+	int iTotal = argc - iBegin;
+	int iFail = argc - iBegin - iSuccess;
+
+	printf("\nTotal: [%d], Success: [%d], Fail: [%d]\n\n", iTotal, iSuccess, iFail);
 
 #ifdef _WIN32
-	system("pause");
+	if (!bNoPause)
+	{
+		system("pause");
+	}
 #endif
 
-	return 0;
+	return iFail != 0;//fail if 0 -> 0, else -> 1
 }

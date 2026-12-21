@@ -78,3 +78,29 @@ bool ConvertLitematicData_V7_To_V6(NBT_Type::Compound &cpdV7Input, NBT_Type::Com
 
 	return true;
 }
+
+
+#ifndef L7T6_TOOL_VERSION
+#define L7T6_TOOL_VERSION "dev-local"
+#endif
+
+#ifndef L7T6_TOOL_COMMIT_HASH
+#define L7T6_TOOL_COMMIT_HASH "unknown"
+#endif
+
+#define L7T6_TOOL_VERSION_INFO (L7T6_TOOL_VERSION "-" L7T6_TOOL_COMMIT_HASH)
+
+std::string_view GetToolVersion(void) noexcept
+{
+	return std::string_view{ L7T6_TOOL_VERSION, sizeof(L7T6_TOOL_VERSION) - sizeof("")};
+}
+
+std::string_view GetToolCommitHash(void) noexcept
+{
+	return std::string_view{ L7T6_TOOL_COMMIT_HASH, sizeof(L7T6_TOOL_COMMIT_HASH) - sizeof("") };
+}
+
+std::string_view GetToolVersionInfo(void) noexcept
+{
+	return std::string_view{ L7T6_TOOL_VERSION_INFO, sizeof(L7T6_TOOL_VERSION_INFO) - sizeof("") };
+}

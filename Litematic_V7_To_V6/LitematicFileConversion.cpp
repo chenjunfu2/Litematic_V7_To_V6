@@ -1,5 +1,6 @@
 ﻿#include "LitematicConversion.hpp"
-#include "util/CodeTimer.hpp"
+#include "LitematicFileConversion.h"
+#include <util/CodeTimer.hpp>
 
 #include <stdio.h>
 #include <stdint.h>
@@ -99,7 +100,7 @@ bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File)
 		std::vector<uint8_t> vFileV7Stream{};
 		if (!NBT_IO::ReadFile(pathV7File, vFileV7Stream))
 		{
-			printf("Unable to read stream from file!\n");
+			fprintf(stderr, "Unable to read stream from file!\n");
 			return false;
 		}
 
@@ -107,13 +108,13 @@ bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File)
 		std::vector<uint8_t> vDataV7Stream{};
 		if (!NBT_IO::DecompressDataNoThrow(vDataV7Stream, vFileV7Stream))
 		{
-			printf("Data may not be compressed, attempt to parse directly.\n");
+			fprintf(stderr, "Data may not be compressed, attempt to parse directly.\n");
 			vDataV7Stream = std::move(vFileV7Stream);//尝试以未压缩流处理，而不是失败
 		}
 
 		if (!NBT_Reader::ReadNBT(vDataV7Stream, 0, cpdV7Input))
 		{
-			printf("Unable to parse data from stream!\n");
+			fprintf(stderr, "Unable to parse data from stream!\n");
 			return false;
 		}
 	}
@@ -122,7 +123,7 @@ bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File)
 	std::string strErrMsg;
 	if (!ConvertLitematicData_V7_To_V6(cpdV7Input, cpdV6Output, strErrMsg))
 	{
-		printf("Unable to convert v7_data to v6_data: [%s]\n", strErrMsg.c_str());
+		fprintf(stderr, "Unable to convert v7_data to v6_data: [%s]\n", strErrMsg.c_str());
 		return false;
 	}
 
@@ -132,7 +133,7 @@ bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File)
 		MyCompoundSort::Reset();
 		if (!NBT_Writer::WriteNBT<MyCompoundSort>(vDataV6Stream, 0, cpdV6Output))
 		{
-			printf("Unable to write data into stream!\n");
+			fprintf(stderr, "Unable to write data into stream!\n");
 			return false;
 		}
 
@@ -146,7 +147,7 @@ bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File)
 			sV6FilePath = GenerateUniqueFilename(sV7FileName, sV7FileExten);
 			if (sV6FilePath.empty())
 			{
-				printf("Unable to find a valid file name or lack of permission!\n");
+				fprintf(stderr, "Unable to find a valid file name or lack of permission!\n");
 				return false;
 			}
 		}
@@ -155,14 +156,14 @@ bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File)
 		std::vector<uint8_t> vFileV6Stream{};
 		if (!NBT_IO::CompressDataNoThrow(vFileV6Stream, vDataV6Stream))
 		{
-			printf("Unable to compress data stream!\n");
+			fprintf(stderr, "Unable to compress data stream!\n");
 			return false;
 		}
 
 		//写入数据
 		if (!NBT_IO::WriteFile(sV6FilePath, vFileV6Stream))
 		{
-			printf("Unable to write stream into file!\n");
+			fprintf(stderr, "Unable to write stream into file!\n");
 			return false;
 		}
 	}
@@ -170,5 +171,3 @@ bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File)
 	printf("Convert Success!\n");
 	return true;
 }
-
-

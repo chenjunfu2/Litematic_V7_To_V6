@@ -6,6 +6,21 @@ add_executable(Litematic_V7_To_V6
     LitematicFileConversion.cpp
 )
 
+set(RELEASE_VERSION_TAG "" CACHE STRING "Embedded tool version; empty omits the macro")
+set(RELEASE_COMMIT_HASH "" CACHE STRING "Embedded commit hash; empty omits the macro")
+
+if(NOT "${RELEASE_VERSION_TAG}" STREQUAL "")
+    target_compile_definitions(Litematic_V7_To_V6 PRIVATE
+        L7T6_TOOL_VERSION="${RELEASE_VERSION_TAG}"
+    )
+endif()
+
+if(NOT "${RELEASE_COMMIT_HASH}" STREQUAL "")
+    target_compile_definitions(Litematic_V7_To_V6 PRIVATE
+        L7T6_TOOL_COMMIT_HASH="${RELEASE_COMMIT_HASH}"
+    )
+endif()
+
 set_release_static_link(Litematic_V7_To_V6)
 
 target_link_libraries(Litematic_V7_To_V6

@@ -14,6 +14,9 @@ on:
 jobs:
   build:
     runs-on: ${{ matrix.runner }}
+    env:
+      RELEASE_VERSION_TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('dev-{0}', github.run_number) }}
+      RELEASE_COMMIT_HASH: ${{ github.sha }}
     strategy:
       fail-fast: false
       matrix:
