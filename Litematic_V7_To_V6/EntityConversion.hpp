@@ -636,6 +636,42 @@ void ProcessPassengers(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &
 	return ProcessEntity(cpdV7EntityData, cpdV6EntityData, iV7McDataVersion);//递归到实体根
 }
 
+void ProcessSpawnPotentials(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	//仅转换实体部分，剩下全迁移
+	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+		listV7Tag,
+		listV6Tag,
+		[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
+		{
+			//首先迁移
+			cpdV6Entry = std::move(cpdV7Entry);
+
+			//然后修改v6中的data.entity
+			auto *pData = cpdV6Entry.HasCompound(MU8STRV("data"));
+			if (pData == NULL)
+			{
+				return true;//没有直接过（保存）
+			}
+
+			auto *pEntity = pData->HasCompound(MU8STRV("entity"));
+			if (pEntity == NULL)
+			{
+				return true;//没有直接过（保存）
+			}
+
+			//开转
+			NBT_Type::Compound cpdV6Entity;//必须保证输出不等于输入
+			ProcessEntity(*pEntity, cpdV6Entity, iV7McDataVersion);
+
+			//完成后覆盖
+			*pEntity = std::move(cpdV6Entity);
+
+			return true;
+		}
+	);
+}
+
 //TODO:实体部分修正
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion)
 {
@@ -656,6 +692,8 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("custom_name"),			R::RenameTransfer<MU8RAW("CustomName"),		ProcessTextComponentTag> },
 		{ MU8STRV("CustomName"),			R::RenameTransfer<MU8RAW("CustomName"),		ProcessTextComponentTag> },
 		{ MU8STRV("active_effects"),		R::RenameTransfer<MU8RAW("ActiveEffects"),	ProcessEffectsList> },
+		//{ MU8STRV("SpawnData"),				R::RenameMove<MU8RAW("SpawnData")> },//基本不变，名称一致，走默认转移
+		{ MU8STRV("SpawnPotentials"),		R::RenameTransfer<MU8RAW("SpawnPotentials"),	ProcessSpawnPotentials> },//迁移data.entity
 
 		{ MU8STRV("has_egg"),				R::RenameMove<MU8RAW("HasEgg")> },
 		{ MU8STRV("life_ticks"),			R::RenameMove<MU8RAW("LifeTicks")> },
