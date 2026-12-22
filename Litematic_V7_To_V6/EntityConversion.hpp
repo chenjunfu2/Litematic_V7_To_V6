@@ -566,13 +566,13 @@ void ProcessFallDistance(NBT_Type::Double &dV7Tag, NBT_Type::Float &fV6Tag, cons
 	fV6Tag = (NBT_Type::Float)dV7Tag;//cast
 }
 
-bool ProcessFireworksItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion)
+bool ProcessFireworksItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	return Invoker::ProcessWithOut<ProcessSingleItem>(cpdV7Tag, cpdV6Tag, iV7McDataVersion) == ProcessResult::Done;
 }
 
 
-void ProcessOffers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion)
+void ProcessOffers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	auto TransferSingleItem =
 	[&](auto &tV7, auto &tV6) -> bool
@@ -615,7 +615,23 @@ void ProcessOffers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, c
 	);
 }
 
-void ProcessPassengers(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+bool ProcessLeash(NBT_Node &nodeV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	if (nodeV7Tag.IsCompound())
+	{
+		return TryMove<NBT_TAG::IntArray>(nodeV7Tag.GetCompound(), cpdV6Tag, MU8STRV("UUID")) != NULL;
+	}
+	else if (nodeV7Tag.IsIntArray())
+	{
+		return Invoker::ProcessWithOut<ProcessBlockPos>(nodeV7Tag.GetIntArray(), cpdV6Tag, iV7McDataVersion) == ProcessResult::Done;
+	}
+	else
+	{
+		return false;
+	}
+}
+
+void ProcessPassengers(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	return ProcessEntity(cpdV7EntityData, cpdV6EntityData, iV7McDataVersion);//递归到实体根
 }
@@ -661,14 +677,15 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("Items"),					R::RenameTransfer<MU8RAW("Items"),			ProcessEntitySlotItems, REntityId> },//需要id分析带箱子坐骑
 		{ MU8STRV("FireworksItem"),			R::RenameTransfer<MU8RAW("FireworksItem"),	ProcessFireworksItem> },//no rename, convert tag
 		{ MU8STRV("Offers"),				R::RenameTransfer<MU8RAW("Offers"),			ProcessOffers> },//no rename, convert tag
-		
+		{ MU8STRV("leash"),					R::RenameTransfer<MU8RAW("Leash"),			ProcessLeash> },
 		{ MU8STRV("ArmorItems"),			R::RenameTransfer<MU8RAW("ArmorItems"),		ProcessEntityItems<4>> },
 		{ MU8STRV("HandItems"),				R::RenameTransfer<MU8RAW("HandItems"),		ProcessEntityItems<2>> },
 		{ MU8STRV("Inventory"),				R::RenameTransfer<MU8RAW("Inventory"),		ProcessEntityItems<1>> },
+
 		
 		{ MU8STRV("attributes"),			R::RenameTransfer<MU8RAW("Attributes"),		ProcessAttributes, REntityId> },
 
-		{ MU8STRV("item"),					R::Inject<ProcessEntityItem, RV7Key, WV6Parent, REntityId> },//特别注意是小写item
+		{ MU8STRV("item"),					R::Inject<ProcessEntityItem, RV7Key, WV6Parent, REntityId> },//特别注意是小写item，部分需要转到根部
 		{ MU8STRV("TNTFuse"),				R::Inject<ProcessFuse, RV7Key, WV6Parent, REntityId> },
 		{ MU8STRV("fuse"),					R::Inject<ProcessFuse, RV7Key, WV6Parent, REntityId> },
 		{ MU8STRV("body_armor_item"),		R::Inject<ProcessBodyArmorItem, RV7Key, WV6Parent, REntityId> },//1.20.5~1.21.4
