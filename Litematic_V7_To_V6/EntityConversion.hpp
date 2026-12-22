@@ -72,6 +72,49 @@ void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, co
 	return;
 }
 
+void ProcessEntityItem(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+{
+	NBT_Type::Compound cpdV6;
+	auto processRet = Invoker::ProcessWithOut<ProcessSingleItem>(nodeV7TagVal, cpdV6, iV7McDataVersion);
+
+	if (strEntityId == MU8STRV("minecraft:arrow"))//箭特殊处理
+	{
+		if (processRet == ProcessResult::Done)//提取其中的字段，并入cpdV6TagData
+		{
+			auto *pTag = cpdV6.HasCompound(MU8STRV("tag"));
+			if (pTag == NULL)
+			{
+				return;
+			}
+
+			(void)TryMove<NBT_TAG::String>(*pTag, cpdV6TagData, MU8STRV("Potion"));
+			(void)TryRenameMove<NBT_TAG::Int>(*pTag, MU8STRV("CustomPotionColor"), cpdV6TagData, MU8STRV("Color"));// 物品 tag 里是 CustomPotionColor，Arrow 根上是 Color
+			(void)TryMove<NBT_TAG::List>(*pTag, cpdV6TagData, MU8STRV("CustomPotionEffects"));
+		}
+
+		return;
+	}
+	else if (strEntityId == MU8STRV("minecraft:trident"))//三叉戟特殊处理
+	{
+		if (processRet == ProcessResult::Done)
+		{
+			cpdV6TagData.PutCompound(MU8STRV("Trident"), std::move(cpdV6));
+		}
+
+		return;
+	}
+	else//按默认内置item字段处理，不识别的mc自动丢弃，无问题
+	{
+		if (processRet == ProcessResult::Done)
+		{
+			cpdV6TagData.PutCompound(MU8STRV("item"), std::move(cpdV6));
+		}
+		//ignore = drop
+		
+		return;
+	}
+}
+
 void ProcessFuse(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (strEntityId == MU8STRV("minecraft:tnt"))
@@ -518,6 +561,11 @@ void ProcessEntitySlotItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag
 	}
 }
 
+void ProcessFallDistance(NBT_Type::Double &dV7Tag, NBT_Type::Float &fV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	fV6Tag = (NBT_Type::Float)dV7Tag;//cast
+}
+
 bool ProcessFireworksItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion)
 {
 	return Invoker::ProcessWithOut<ProcessSingleItem>(cpdV7Tag, cpdV6Tag, iV7McDataVersion) == ProcessResult::Done;
@@ -567,6 +615,11 @@ void ProcessOffers(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, c
 	);
 }
 
+void ProcessPassengers(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+{
+	return ProcessEntity(cpdV7EntityData, cpdV6EntityData, iV7McDataVersion);//递归到实体根
+}
+
 //TODO:实体部分修正
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion)
 {
@@ -591,7 +644,7 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("has_egg"),				R::RenameMove<MU8RAW("HasEgg")> },
 		{ MU8STRV("life_ticks"),			R::RenameMove<MU8RAW("LifeTicks")> },
 		{ MU8STRV("size"),					R::RenameMove<MU8RAW("Size")> },
-		{ MU8STRV("fall_distance"),			R::RenameMove<MU8RAW("FallDistance")> },
+		
 		{ MU8STRV("owner"),					R::RenameMove<MU8RAW("Owner")> },//迁移一下
 		
 		{ MU8STRV("anchor_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("A")>, RV7Key, WV6Parent> },
@@ -600,6 +653,8 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("home_pos"),				R::Inject<ProcessBlockPosExternal<MU8RAW("HomePos")>, RV7Key, WV6Parent> },
 		{ MU8STRV("sleeping_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("Sleeping")>, RV7Key, WV6Parent> },
 		
+		{ MU8STRV("Passengers"),			R::RenameTransfer<MU8RAW("Passengers"),		ProcessPassengers> },
+		{ MU8STRV("fall_distance"),			R::RenameTransfer<MU8RAW("FallDistance"),	ProcessFallDistance> },
 		{ MU8STRV("flower_pos"),			R::RenameTransfer<MU8RAW("FlowerPos"),		ProcessBlockPos> },
 		{ MU8STRV("hive_pos"),				R::RenameTransfer<MU8RAW("HivePos"),		ProcessBlockPos> },
 		{ MU8STRV("Item"),					R::RenameTransfer<MU8RAW("Item"),			ProcessSingleItem> },
@@ -613,6 +668,7 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		
 		{ MU8STRV("attributes"),			R::RenameTransfer<MU8RAW("Attributes"),		ProcessAttributes, REntityId> },
 
+		{ MU8STRV("item"),					R::Inject<ProcessEntityItem, RV7Key, WV6Parent, REntityId> },//特别注意是小写item
 		{ MU8STRV("TNTFuse"),				R::Inject<ProcessFuse, RV7Key, WV6Parent, REntityId> },
 		{ MU8STRV("fuse"),					R::Inject<ProcessFuse, RV7Key, WV6Parent, REntityId> },
 		{ MU8STRV("body_armor_item"),		R::Inject<ProcessBodyArmorItem, RV7Key, WV6Parent, REntityId> },//1.20.5~1.21.4
