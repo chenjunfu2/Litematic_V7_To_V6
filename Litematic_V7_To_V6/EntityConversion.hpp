@@ -72,6 +72,29 @@ void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, co
 	return;
 }
 
+void ProcessFuse(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+{
+	if (strEntityId == MU8STRV("minecraft:tnt"))
+	{
+		if (nodeV7TagVal.IsShort())
+		{
+			cpdV6TagData.Put(MU8STRV("Fuse"), std::move(nodeV7TagVal));
+			return;//succ
+		}
+	}
+	else if (strEntityId == MU8STRV("minecraft:tnt_minecart"))
+	{
+		if (nodeV7TagVal.IsInt())
+		{
+			cpdV6TagData.Put(MU8STRV("TNTFuse"), std::move(nodeV7TagVal));
+			return;//succ
+		}
+	}
+	
+	//fallback
+	cpdV6TagData.Put(strV7TagKey, std::move(nodeV7TagVal));
+}
+
 void ProcessBodyArmorItem(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	NBT_Type::Compound cpdV6Val;
@@ -569,6 +592,7 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("life_ticks"),			R::RenameMove<MU8RAW("LifeTicks")> },
 		{ MU8STRV("size"),					R::RenameMove<MU8RAW("Size")> },
 		{ MU8STRV("fall_distance"),			R::RenameMove<MU8RAW("FallDistance")> },
+		{ MU8STRV("owner"),					R::RenameMove<MU8RAW("Owner")> },//迁移一下
 		
 		{ MU8STRV("anchor_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("A")>, RV7Key, WV6Parent> },
 		{ MU8STRV("block_pos"),				R::Inject<ProcessBlockPosExternal<MU8RAW("Tile")>, RV7Key, WV6Parent> },
@@ -589,6 +613,8 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		
 		{ MU8STRV("attributes"),			R::RenameTransfer<MU8RAW("Attributes"),		ProcessAttributes, REntityId> },
 
+		{ MU8STRV("TNTFuse"),				R::Inject<ProcessFuse, RV7Key, WV6Parent, REntityId> },
+		{ MU8STRV("fuse"),					R::Inject<ProcessFuse, RV7Key, WV6Parent, REntityId> },
 		{ MU8STRV("body_armor_item"),		R::Inject<ProcessBodyArmorItem, RV7Key, WV6Parent, REntityId> },//1.20.5~1.21.4
 		{ MU8STRV("equipment"),				R::Inject<ProcessEntityEquipment, RV7Key, WV6Parent, REntityId> },//1.21.5+
 		{ MU8STRV("drop_chances"),			R::Inject<ProcessEntityDropChances, RV7Key, WV6Parent> },//1.21.5+
