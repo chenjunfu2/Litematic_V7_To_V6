@@ -13,3 +13,7 @@ void ProcessBlock(NBT_Type::Compound &cpdV7BlockData, NBT_Type::Compound &cpdV6B
 		(void)BlockNameMap(*pBlockName, *pBlockName, iV7McDataVersion);//直接映射并替换，如果失败不会进行替换
 	}
 }
+
+//WTF什么叫26.3+给我改了，Name->id，Properties->properties
+//何意味啊Ojang？没M了？
+//TODO:转换，查验是否有其它依赖Block的部分，改成依赖Block字段映射，不再直接查找
