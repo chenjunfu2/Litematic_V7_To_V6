@@ -31,16 +31,16 @@ consteval NBT_Type::String::View MakePosStr(void)
 
 template<auto PosPerfix>
 requires(IsMU8StringArray<decltype(PosPerfix)>)
-void ProcessBlockPosExternal(NBT_Type::IntArray &iarrV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessBlockPosExternal(NBT_Type::IntArray &iarrV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (iarrV7TagVal.size() != 3)
 	{
 		return;//ignore no fallback
 	}
 
-	cpdV6TagData.PutInt(MakePosStr<PosPerfix, 0>(), iarrV7TagVal[0]);
-	cpdV6TagData.PutInt(MakePosStr<PosPerfix, 1>(), iarrV7TagVal[1]);
-	cpdV6TagData.PutInt(MakePosStr<PosPerfix, 2>(), iarrV7TagVal[2]);
+	cpdV6TagRoot.PutInt(MakePosStr<PosPerfix, 0>(), iarrV7TagVal[0]);
+	cpdV6TagRoot.PutInt(MakePosStr<PosPerfix, 1>(), iarrV7TagVal[1]);
+	cpdV6TagRoot.PutInt(MakePosStr<PosPerfix, 2>(), iarrV7TagVal[2]);
 
 	return;
 }
@@ -72,14 +72,14 @@ void ProcessEntityItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, co
 	return;
 }
 
-void ProcessEntityItem(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessEntityItem(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	NBT_Type::Compound cpdV6;
 	auto processRet = Invoker::ProcessWithOut<ProcessSingleItem>(nodeV7TagVal, cpdV6, iV7McDataVersion);
 
 	if (strEntityId == MU8STRV("minecraft:arrow"))//箭特殊处理
 	{
-		if (processRet == ProcessResult::Done)//提取其中的字段，并入cpdV6TagData
+		if (processRet == ProcessResult::Done)//提取其中的字段，并入cpdV6TagRoot
 		{
 			auto *pTag = cpdV6.HasCompound(MU8STRV("tag"));
 			if (pTag == NULL)
@@ -87,9 +87,9 @@ void ProcessEntityItem(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagK
 				return;
 			}
 
-			(void)TryMove<NBT_TAG::String>(*pTag, cpdV6TagData, MU8STRV("Potion"));
-			(void)TryRenameMove<NBT_TAG::Int>(*pTag, MU8STRV("CustomPotionColor"), cpdV6TagData, MU8STRV("Color"));// 物品 tag 里是 CustomPotionColor，Arrow 根上是 Color
-			(void)TryMove<NBT_TAG::List>(*pTag, cpdV6TagData, MU8STRV("CustomPotionEffects"));
+			(void)TryMove<NBT_TAG::String>(*pTag, cpdV6TagRoot, MU8STRV("Potion"));
+			(void)TryRenameMove<NBT_TAG::Int>(*pTag, MU8STRV("CustomPotionColor"), cpdV6TagRoot, MU8STRV("Color"));// 物品 tag 里是 CustomPotionColor，Arrow 根上是 Color
+			(void)TryMove<NBT_TAG::List>(*pTag, cpdV6TagRoot, MU8STRV("CustomPotionEffects"));
 		}
 
 		return;
@@ -98,7 +98,7 @@ void ProcessEntityItem(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagK
 	{
 		if (processRet == ProcessResult::Done)
 		{
-			cpdV6TagData.PutCompound(MU8STRV("Trident"), std::move(cpdV6));
+			cpdV6TagRoot.PutCompound(MU8STRV("Trident"), std::move(cpdV6));
 		}
 
 		return;
@@ -107,7 +107,7 @@ void ProcessEntityItem(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagK
 	{
 		if (processRet == ProcessResult::Done)
 		{
-			cpdV6TagData.PutCompound(MU8STRV("item"), std::move(cpdV6));
+			cpdV6TagRoot.PutCompound(MU8STRV("item"), std::move(cpdV6));
 		}
 		//ignore = drop
 		
@@ -115,13 +115,13 @@ void ProcessEntityItem(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagK
 	}
 }
 
-void ProcessFuse(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessFuse(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	if (strEntityId == MU8STRV("minecraft:tnt"))
 	{
 		if (nodeV7TagVal.IsShort())
 		{
-			cpdV6TagData.Put(MU8STRV("Fuse"), std::move(nodeV7TagVal));
+			cpdV6TagRoot.Put(MU8STRV("Fuse"), std::move(nodeV7TagVal));
 			return;//succ
 		}
 	}
@@ -129,16 +129,16 @@ void ProcessFuse(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey, NB
 	{
 		if (nodeV7TagVal.IsInt())
 		{
-			cpdV6TagData.Put(MU8STRV("TNTFuse"), std::move(nodeV7TagVal));
+			cpdV6TagRoot.Put(MU8STRV("TNTFuse"), std::move(nodeV7TagVal));
 			return;//succ
 		}
 	}
 	
 	//fallback
-	cpdV6TagData.Put(strV7TagKey, std::move(nodeV7TagVal));
+	cpdV6TagRoot.Put(strV7TagKey, std::move(nodeV7TagVal));
 }
 
-void ProcessBodyArmorItem(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessBodyArmorItem(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	NBT_Type::Compound cpdV6Val;
 	if (Invoker::ProcessWithOut<ProcessSingleItem>(cpdV7TagVal, cpdV6Val, iV7McDataVersion) != ProcessResult::Done)
@@ -150,12 +150,12 @@ void ProcessBodyArmorItem(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::Strin
 	//和ProcessEntityEquipment，这里不插入列表，实际上1.20.1也只按照这个字段读取，只是写出的时候额外写了一份列表，丢弃列表部分不影响正确读取
 	if (strEntityId == MU8STRV("minecraft:horse"))//注释来自投影：Why is this duplicated in 1.20.4?  the world may never know...
 	{
-		cpdV6TagData.PutCompound(MU8STR("ArmorItem"), std::move(cpdV6Val));
+		cpdV6TagRoot.PutCompound(MU8STR("ArmorItem"), std::move(cpdV6Val));
 	}
 	else if (strEntityId == MU8STRV("minecraft:llama") ||
 		strEntityId == MU8STRV("minecraft:trader_llama"))
 	{
-		cpdV6TagData.PutCompound(MU8STR("DecorItem"), std::move(cpdV6Val));
+		cpdV6TagRoot.PutCompound(MU8STR("DecorItem"), std::move(cpdV6Val));
 	}
 	else
 	{
@@ -163,7 +163,7 @@ void ProcessBodyArmorItem(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::Strin
 	}
 }
 
-void ProcessEntityEquipment(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessEntityEquipment(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	NBT_Type::List listHandItems{ NBT_Type::Compound{}, NBT_Type::Compound{} };
 	NBT_Type::List listArmorItems{ NBT_Type::Compound{}, NBT_Type::Compound{}, NBT_Type::Compound{}, NBT_Type::Compound{} };
@@ -203,12 +203,12 @@ void ProcessEntityEquipment(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::Str
 				if (strEntityId == MU8STRV("minecraft:horse"))//注释来自投影：Why is this duplicated in 1.20.4?  the world may never know...
 				{
 					listArmorItems[2] = nodeV6Body;//拷贝一份
-					cpdV6TagData.Put(MU8STR("ArmorItem"), std::move(nodeV6Body));
+					cpdV6TagRoot.Put(MU8STR("ArmorItem"), std::move(nodeV6Body));
 				}
 				else if (strEntityId == MU8STRV("minecraft:llama") ||
 					strEntityId == MU8STRV("minecraft:trader_llama"))
 				{
-					cpdV6TagData.Put(MU8STR("DecorItem"), std::move(nodeV6Body));
+					cpdV6TagRoot.Put(MU8STR("DecorItem"), std::move(nodeV6Body));
 				}
 				else
 				{
@@ -224,7 +224,7 @@ void ProcessEntityEquipment(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::Str
 				if (strEntityId == MU8STRV("minecraft:pig") ||
 					strEntityId == MU8STRV("minecraft:strider"))
 				{
-					cpdV6TagData.PutByte(MU8STRV("Saddle"), !nodeV6Saddle.GetCompound().Empty());
+					cpdV6TagRoot.PutByte(MU8STRV("Saddle"), !nodeV6Saddle.GetCompound().Empty());
 				}
 				else
 				{
@@ -242,7 +242,7 @@ void ProcessEntityEquipment(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::Str
 
 					if (setSaddleItemEntityId.contains(strEntityId))
 					{
-						cpdV6TagData.Put(MU8STR("SaddleItem"), std::move(nodeV6Saddle));
+						cpdV6TagRoot.Put(MU8STR("SaddleItem"), std::move(nodeV6Saddle));
 					}
 					else
 					{
@@ -260,13 +260,13 @@ void ProcessEntityEquipment(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::Str
 		}
 	}
 
-	cpdV6TagData.PutList(MU8STR("HandItems"), std::move(listHandItems));
-	cpdV6TagData.PutList(MU8STR("ArmorItems"), std::move(listArmorItems));
+	cpdV6TagRoot.PutList(MU8STR("HandItems"), std::move(listHandItems));
+	cpdV6TagRoot.PutList(MU8STR("ArmorItems"), std::move(listArmorItems));
 
 	return;
 }
 
-void ProcessEntityDropChances(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessEntityDropChances(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	constexpr NBT_Type::Float fDefaultDrop = { 0.085f };
 
@@ -315,8 +315,8 @@ void ProcessEntityDropChances(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::S
 		}
 	}
 
-	cpdV6TagData.PutList(MU8STR("HandDropChances"), std::move(listHandDrops));
-	cpdV6TagData.PutList(MU8STR("ArmorDropChances"), std::move(listArmorDrops));
+	cpdV6TagRoot.PutList(MU8STR("HandDropChances"), std::move(listHandDrops));
+	cpdV6TagRoot.PutList(MU8STR("ArmorDropChances"), std::move(listArmorDrops));
 
 	return;
 }
@@ -364,7 +364,7 @@ bool ProcessBoatMappings(const NBT_Type::String &strEntityId, NBT_Type::String &
 }
 
 //特殊，需要保住原始id不能被搞坏，并且在后面用到
-void ProcessIdMappings(NBT_Type::String &strIdVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)
+void ProcessIdMappings(NBT_Type::String &strIdVal, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion)
 {
 	//处理船、筏映射
 	if (iV7McDataVersion >= MC_1_21_2_MINECRAFT_DATA_VERSION)
@@ -379,7 +379,7 @@ void ProcessIdMappings(NBT_Type::String &strIdVal, NBT_Type::Compound &cpdV6TagD
 
 			//至少有一个映射成功
 			//插入"Type":strvBoatType
-			cpdV6TagData.PutString(MU8STR("Type"), std::move(strBoatType));
+			cpdV6TagRoot.PutString(MU8STR("Type"), std::move(strBoatType));
 
 			return;//完成返回
 		} while (false);
@@ -398,7 +398,7 @@ void ProcessIdMappings(NBT_Type::String &strIdVal, NBT_Type::Compound &cpdV6TagD
 			//至少匹配一个
 			
 			//查找Item，确认id
-			auto *pItem = cpdV6TagData.HasCompound(MU8STRV("Item"));
+			auto *pItem = cpdV6TagRoot.HasCompound(MU8STRV("Item"));
 			if (pItem == NULL)//没信息，不管
 			{
 				return;
@@ -672,6 +672,325 @@ void ProcessSpawnPotentials(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag
 	);
 }
 
+void ProcessAreaEffectCloud(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+{
+	(void)TryRenameMove<NBT_TAG::String>(cpdV7TagVal, MU8STRV("potion"), cpdV6TagRoot, MU8STRV("Potion"));//这也是写根部（下面也）
+	(void)TryRenameMove<NBT_TAG::Int>(cpdV7TagVal, MU8STRV("custom_color"), cpdV6TagRoot, MU8STRV("Color"));
+	(void)TryRenameTransfer<NBT_TAG::List, NBT_TAG::List>(
+		cpdV7TagVal, MU8STRV("custom_effects"),
+		cpdV6TagRoot, MU8STRV("Effects"),
+		[&](auto &listV7, auto &listV6)
+		{
+			Invoker::ProcessSuccOnly<ProcessEffectsList>(listV7, listV6, iV7McDataVersion);
+			return true;
+		}
+	);
+}
+
+ProcessResult ProcessAreaEffectCloudParticle(NBT_Type::Compound &cpdV7Tag, NBT_Type::String &strV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	static constexpr auto SerializeAecBlockState = +[](const NBT_Node &nodeV7BlockState, const NBT_Type::Int iV7McDataVersion) -> NBT_Type::String
+	{
+		if (nodeV7BlockState.IsString())//直接是字符串
+		{
+			return nodeV7BlockState.GetString();
+		}
+
+		if (!nodeV7BlockState.IsCompound())//否则必须是compound
+		{
+			return {};
+		}
+
+		auto &cpdV7BlockState = nodeV7BlockState.GetCompound();
+
+		const NBT_Type::String *pName = NULL;
+		if (iV7McDataVersion < MC_26_3_MINECRAFT_DATA_VERSION)
+		{
+			pName = cpdV7BlockState.HasString(MU8STRV("Name"));//1.20.5~26.2
+		}
+		else
+		{
+			pName = cpdV7BlockState.HasString(MU8STRV("id"));//26.3+
+		}
+
+		if (pName == NULL)
+		{
+			return {};
+		}
+
+		NBT_Type::String strOut = *pName;//copy
+
+		const NBT_Type::Compound *pProperties = NULL;
+		if (iV7McDataVersion < MC_26_3_MINECRAFT_DATA_VERSION)
+		{
+			pProperties = cpdV7BlockState.HasCompound(MU8STRV("Properties"));//1.20.5~26.2
+		}
+		else
+		{
+			pProperties = cpdV7BlockState.HasCompound(MU8STRV("properties"));//26.3+
+		}
+
+		if (pProperties == NULL || pProperties->Empty())
+		{
+			return strOut;
+		}
+
+		strOut.push_back('[');
+		for (auto &[strKey, nodeVal] : *pProperties)
+		{
+			auto *pVal = nodeVal.GetIfString();
+			if (pVal == NULL)
+			{
+				continue;//skip->ignore
+			}
+
+			strOut += strKey;
+			strOut += '=';
+			strOut += *pVal;
+			strOut += ',';
+		}
+		if (strOut.back() == ',')//保证不为空，此处非ub
+		{
+			strOut.back() = ']';
+		}
+		else
+		{
+			strOut.push_back(']');
+		}
+
+
+		return strOut;
+	};
+
+	static constexpr auto GetColor3 = +[](const NBT_Node &nodeColor, NBT_Type::Float &fR, NBT_Type::Float &fG, NBT_Type::Float &fB, const NBT_Type::Int iV7McDataVersion) -> bool
+	{
+		if (iV7McDataVersion < MC_1_21_2_MINECRAFT_DATA_VERSION)
+		{
+			if (!nodeColor.IsList())//1.20.5~1.21.1：color 、from_color、to_color -> List float[3]
+			{
+				return false;
+			}
+
+			auto &listColor = nodeColor.GetList();
+			if (listColor.Size() != 3)
+			{
+				return false;
+			}
+
+			auto *pfR = listColor.HasFloat(0);
+			auto *pfG = listColor.HasFloat(1);
+			auto *pfB = listColor.HasFloat(2);
+
+			if (pfR == NULL || pfG == NULL || pfB == NULL)
+			{
+				return false;
+			}
+
+			fR = *pfR;
+			fG = *pfG;
+			fB = *pfB;
+			return true;
+		}
+		else//1.21.2+：color、from_color、to_color -> RGB Int
+		{
+			if (!nodeColor.IsInt())
+			{
+				return false;
+			}
+
+			auto iColor = nodeColor.GetInt();
+			using UT = std::make_unsigned_t<NBT_Type::Int>;
+
+			fR = (NBT_Type::Float)(((UT)iColor >> 16) & 0xFFu) / 255.0f;
+			fG = (NBT_Type::Float)(((UT)iColor >>  8) & 0xFFu) / 255.0f;
+			fB = (NBT_Type::Float)(((UT)iColor >>  0) & 0xFFu) / 255.0f;
+			return true;
+		}
+	};
+
+	//限制pType作用域，防止后续访问已移动对象
+	if (auto *pType = cpdV7Tag.HasString(MU8STRV("type")); pType != NULL)
+	{
+		strV6Tag = std::move(*pType);//提前设置v6，方便回退
+	}
+	else
+	{
+		return ProcessResult::Drop;//找不到只能丢弃
+	}
+
+	//根据type进行处理
+	switch (MapAecParticleType(strV6Tag))
+	{
+	case AecParticleType::BlockState:
+		{
+			auto *pBlockState = cpdV7Tag.Has(MU8STRV("block_state"));
+			if (pBlockState == NULL)
+			{
+				return ProcessResult::Drop;
+			}
+
+			auto strBlockState = SerializeAecBlockState(*pBlockState, iV7McDataVersion);
+			if (strBlockState.empty())
+			{
+				return ProcessResult::Drop;
+			}
+
+			//minecraft:block <BlockState>
+			strV6Tag.push_back(' ');
+			strV6Tag.append(strBlockState);
+		}
+		break;
+	case AecParticleType::Item:
+		{
+			auto *pItem = cpdV7Tag.HasCompound(MU8STRV("item"));
+			if (pItem == NULL)
+			{
+				return ProcessResult::Drop;
+			}
+
+			//转换物品格式
+			NBT_Type::Compound cpdV6Item;
+			if (Invoker::ProcessWithOut<ProcessSingleItem>(*pItem, cpdV6Item, iV7McDataVersion) != ProcessResult::Done)
+			{
+				return ProcessResult::Drop;
+			}
+
+			auto *pItemId = cpdV6Item.HasString(MU8STRV("id"));
+			if (pItemId == NULL)
+			{
+				return ProcessResult::Drop;
+			}
+
+			//minecraft:item <itemId><SNBT>
+			strV6Tag.push_back(' ');
+			strV6Tag.append(*pItemId);
+			if (auto *pTag = cpdV6Item.HasCompound(MU8STRV("tag")); pTag != NULL)
+			{
+				NBT_Type::String strSNBT = NBT_Helper::Serialize<NBT_Helper::DefaultCompoundSort<true>, false, true>(*pTag);
+				strV6Tag.append(strSNBT);
+			}
+		}
+		break;
+	case AecParticleType::Dust:
+		{
+			auto *pColor = cpdV7Tag.Has(MU8STRV("color"));
+			auto *pScale = cpdV7Tag.HasFloat(MU8STRV("scale"));
+			if (pColor == NULL || pScale == NULL)
+			{
+				return ProcessResult::Drop;
+			}
+
+			NBT_Type::Float fR{}, fG{}, fB{};
+			if (!GetColor3(*pColor, fR, fG, fB, iV7McDataVersion))
+			{
+				return ProcessResult::Drop;
+			}
+
+			//minecraft:dust <r> <g> <b> <scale> -> rgb = %.2f
+			strV6Tag +=
+			NBT_Type::String
+			{
+				std::format(" {:.2f} {:.2f} {:.2f} {:.2f}", fR, fG, fB, *pScale),
+				NBT_Type::String::USE_RAW_DATA{}
+			};
+		}
+		break;
+	case AecParticleType::DustColorTransition:
+		{
+			auto *pFrom = cpdV7Tag.Has(MU8STRV("from_color"));
+			auto *pTo = cpdV7Tag.Has(MU8STRV("to_color"));
+			auto *pScale = cpdV7Tag.HasFloat(MU8STRV("scale"));
+			if (pFrom == NULL || pTo == NULL || pScale == NULL)
+			{
+				return ProcessResult::Drop;
+			}
+
+			NBT_Type::Float fFR{}, fFG{}, fFB{}, fTR{}, fTG{}, fTB{};
+			if (!GetColor3(*pFrom, fFR, fFG, fFB, iV7McDataVersion) || !GetColor3(*pTo, fTR, fTG, fTB, iV7McDataVersion))
+			{
+				return ProcessResult::Drop;
+			}
+
+			//minecraft:dust_color_transition <fromR> <fromG> <fromB> <scale> <toR> <toG> <toB> -> rgb = %.2f
+			strV6Tag +=
+			NBT_Type::String
+			{
+				std::format(" {:.2f} {:.2f} {:.2f} {:.2f} {:.2f} {:.2f} {:.2f}", fFR, fFG, fFB, *pScale, fTR, fTG, fTB),
+				NBT_Type::String::USE_RAW_DATA{}
+			};
+		}
+		break;
+	case AecParticleType::SculkCharge:
+		{
+			auto *pRoll = cpdV7Tag.HasFloat(MU8STRV("roll"));
+			if (pRoll == NULL)
+			{
+				return ProcessResult::Drop;
+			}
+
+			//minecraft:sculk_charge <roll> -> roll = %.2f
+			strV6Tag += NBT_Type::String{ std::format(" {:.2f}", *pRoll), NBT_Type::String::USE_RAW_DATA{} };
+		}
+		break;
+	case AecParticleType::Shriek:
+		{
+			auto *pDelay = cpdV7Tag.HasInt(MU8STRV("delay"));
+			if (pDelay == NULL)
+			{
+				return ProcessResult::Drop;
+			}
+
+			//minecraft:shriek <delay>
+			strV6Tag += NBT_Type::String{ std::format(" {:d}", *pDelay), NBT_Type::String::USE_RAW_DATA{} };
+		}
+		break;
+	case AecParticleType::Vibration:
+		{
+			auto *pDestination = cpdV7Tag.HasCompound(MU8STRV("destination"));
+			auto *pArrivalInTicks = cpdV7Tag.HasInt(MU8STRV("arrival_in_ticks"));
+			if (pDestination == NULL || pArrivalInTicks == NULL)
+			{
+				return ProcessResult::Drop;
+			}
+
+			auto *pDestinationType = pDestination->HasString(MU8STRV("type"));
+			if (pDestinationType == NULL || *pDestinationType != MU8STRV("minecraft:block"))
+			{
+				return ProcessResult::Drop;//entity position source没有坐标，低版本无实体追踪
+			}
+
+			//BlockPositionSource -> IntArray[3]
+			auto *pPos = pDestination->HasIntArray(MU8STRV("pos"));
+			if (pPos == NULL || pPos->size() != 3)
+			{
+				return ProcessResult::Drop;
+			}
+
+			//minecraft:vibration <x> <y> <z> <arrival_in_ticks> -> xyz = %.2f
+			strV6Tag +=
+			NBT_Type::String
+			{
+				std::format
+				(
+					" {:.2f} {:.2f} {:.2f} {:d}",
+					(NBT_Type::Float)(*pPos)[0] + 0.5f,
+					(NBT_Type::Float)(*pPos)[1] + 0.5f,
+					(NBT_Type::Float)(*pPos)[2] + 0.5f,
+					*pArrivalInTicks
+				),
+				NBT_Type::String::USE_RAW_DATA{}
+			};
+		}
+		break;
+	case AecParticleType::Simple:
+	case AecParticleType::Unknown:
+		//不认识的粒子或Simple，仅保留原始字符串
+		break;//直接跳出即可
+	}
+
+	return ProcessResult::Done;
+}
+
 //TODO:实体部分修正
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion)
 {
@@ -719,6 +1038,10 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("ArmorItems"),			R::RenameTransfer<MU8RAW("ArmorItems"),		ProcessEntityItems<4>> },
 		{ MU8STRV("HandItems"),				R::RenameTransfer<MU8RAW("HandItems"),		ProcessEntityItems<2>> },
 		{ MU8STRV("Inventory"),				R::RenameTransfer<MU8RAW("Inventory"),		ProcessEntityItems<1>> },
+
+		{ MU8STRV("Particle"),				R::RenameTransfer<MU8RAW("Particle"),		ProcessAreaEffectCloudParticle> },
+		{ MU8STRV("custom_particle"),		R::RenameTransfer<MU8RAW("Particle"),		ProcessAreaEffectCloudParticle> },
+		{ MU8STRV("potion_contents"),		R::Inject<ProcessAreaEffectCloud, RV7Key, WV6Parent> },
 
 		
 		{ MU8STRV("attributes"),			R::RenameTransfer<MU8RAW("Attributes"),		ProcessAttributes, REntityId> },

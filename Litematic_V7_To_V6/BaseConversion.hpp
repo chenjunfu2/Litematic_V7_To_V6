@@ -201,6 +201,8 @@ void EffectsElementRecursive(const NBT_Type::Int iId, NBT_Type::Compound &cpdV7T
 			return true;
 		}
 	);
+
+	//FactorCalculationData高版本已不存在
 }
 
 void ProcessEffectsList(NBT_Type::List &listV7, NBT_Type::List &listV6, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)

@@ -1389,7 +1389,7 @@ public:
 		return Inject<Into<WV6Parent>, Func, Capacity...>(strV7Key, nodeV7Val, cpdV6Val, ctx, iMcVer);
 	}
 
-	template<IsInto At, void(*Func)(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)>
+	template<IsInto At, void(*Func)(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion)>
 	requires(IsDest<typename At::DestType, Site>)
 	[[deprecated("Use Inject instead")]]
 	static void Legacy(const NBT_Type::String &strV7Key, NBT_Node &nodeV7Val, NBT_Type::Compound &cpdV6Val, Context &ctx, const NBT_Type::Int iMcVer)//void Func(NBT_Str V7Key, NBT_Node V7Val, NBT_Cpd V6Val, NBT_Int McVer)
@@ -1398,7 +1398,7 @@ public:
 		(void)Func(strV7Key, nodeV7Val, At::DestType::Value(site), iMcVer);
 	}
 
-	template<void(*Func)(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion)>
+	template<void(*Func)(const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion)>
 	requires
 	(
 		requires

@@ -150,17 +150,17 @@ void ProcessUnbreakable(NBT_Type::Compound &cpdV7Tag, NBT_Type::Byte &byteV6Tag,
 	byteV6Tag = 1;
 }
 
-void ProcessLodestoneTracker(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessLodestoneTracker(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	//与CustomData一致，数据存储在外面，但是名称有变化
-	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7TagVal, MU8STR("tracked"), cpdV6TagData, MU8STR("LodestoneTracked"));
+	(void)TryRenameMove<NBT_TAG::Byte>(cpdV7TagVal, MU8STR("tracked"), cpdV6TagRoot, MU8STR("LodestoneTracked"));
 
 	if (auto *pTarget = cpdV7TagVal.HasCompound(MU8STR("target")); pTarget != NULL)
 	{
-		(void)TryRenameMove<NBT_TAG::String>(*pTarget, MU8STR("dimension"), cpdV6TagData, MU8STR("LodestoneDimension"));
+		(void)TryRenameMove<NBT_TAG::String>(*pTarget, MU8STR("dimension"), cpdV6TagRoot, MU8STR("LodestoneDimension"));
 		(void)TryRenameTransfer<NBT_TAG::IntArray, NBT_TAG::Compound>(
 			*pTarget, MU8STR("pos"),
-			cpdV6TagData, MU8STR("LodestonePos"),
+			cpdV6TagRoot, MU8STR("LodestonePos"),
 			[&](auto &iarrPos, auto &cpdPos)
 			{
 				return Invoker::Process<ProcessBlockPos>(iarrPos, cpdPos, iV7McDataVersion) == ProcessResult::Done;
@@ -171,13 +171,13 @@ void ProcessLodestoneTracker(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::St
 	return;
 }
 
-void ProcessPotionContents(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessPotionContents(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	(void)TryRenameMove<NBT_TAG::String>(cpdV7TagVal, MU8STR("potion"), cpdV6TagData, MU8STR("Potion"));
-	(void)TryRenameMove<NBT_TAG::Int>(cpdV7TagVal, MU8STR("custom_color"), cpdV6TagData, MU8STR("CustomPotionColor"));
+	(void)TryRenameMove<NBT_TAG::String>(cpdV7TagVal, MU8STR("potion"), cpdV6TagRoot, MU8STR("Potion"));
+	(void)TryRenameMove<NBT_TAG::Int>(cpdV7TagVal, MU8STR("custom_color"), cpdV6TagRoot, MU8STR("CustomPotionColor"));
 	(void)TryRenameTransfer<NBT_TAG::List, NBT_TAG::List>(
 		cpdV7TagVal, MU8STR("custom_effects"),
-		cpdV6TagData, MU8STR("CustomPotionEffects"),
+		cpdV6TagRoot, MU8STR("CustomPotionEffects"),
 		[&](auto &listV7, auto &listV6)
 		{
 			Invoker::ProcessSuccOnly<ProcessEffectsList>(listV7, listV6, iV7McDataVersion);
@@ -188,7 +188,7 @@ void ProcessPotionContents(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::Stri
 	return;
 }
 
-bool ProcessWritableBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+bool ProcessWritableBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	auto *pPages = cpdV7TagVal.HasList(MU8STR("pages"));
 	if (pPages == NULL)
@@ -240,34 +240,34 @@ bool ProcessWritableBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type:
 
 	if (!cpdFilteredPages.Empty())
 	{
-		cpdV6TagData.PutCompound(MU8STR("filtered_pages"), std::move(cpdFilteredPages));
+		cpdV6TagRoot.PutCompound(MU8STR("filtered_pages"), std::move(cpdFilteredPages));
 	}
 	if (!listPages.Empty())
 	{
-		cpdV6TagData.PutList(MU8STR("pages"), std::move(listPages));
+		cpdV6TagRoot.PutList(MU8STR("pages"), std::move(listPages));
 	}
 
 	return true;
 }
 
-void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	//处理书的信息
 	auto &cpdBook = cpdV7TagVal;
-	(void)TryMove<NBT_TAG::String>(cpdBook, cpdV6TagData, MU8STR("author"));
+	(void)TryMove<NBT_TAG::String>(cpdBook, cpdV6TagRoot, MU8STR("author"));
 
 	if (auto *pTitle = cpdBook.Has(MU8STR("title")); pTitle != NULL)
 	{
 		if (pTitle->IsCompound())
 		{
 			auto &cpdTitle = pTitle->GetCompound();
-			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("raw"), cpdV6TagData, MU8STR("title"), MU8STR(""));//必选段
-			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("filtered"), cpdV6TagData, MU8STR("filtered_title"));//可选段
+			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("raw"), cpdV6TagRoot, MU8STR("title"), MU8STR(""));//必选段
+			(void)TryRenameMove<NBT_TAG::String>(cpdTitle, MU8STR("filtered"), cpdV6TagRoot, MU8STR("filtered_title"));//可选段
 		}
 		else if (pTitle->IsString())
 		{
 			auto &strTitle = pTitle->GetString();
-			cpdV6TagData.PutString(MU8STR("title"), std::move(strTitle));//bare str
+			cpdV6TagRoot.PutString(MU8STR("title"), std::move(strTitle));//bare str
 		}
 		else
 		{
@@ -275,8 +275,8 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 		}
 	}
 
-	(void)TryMove<NBT_TAG::Byte>(cpdBook, cpdV6TagData, MU8STR("resolved"));
-	(void)TryMove<NBT_TAG::Int>(cpdBook, cpdV6TagData, MU8STR("generation"));
+	(void)TryMove<NBT_TAG::Byte>(cpdBook, cpdV6TagRoot, MU8STR("resolved"));
+	(void)TryMove<NBT_TAG::Int>(cpdBook, cpdV6TagRoot, MU8STR("generation"));
 
 	//不存在无需处理 
 	auto *pPages = cpdBook.HasList(MU8STRV("pages"));
@@ -289,9 +289,9 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
 	{
 		//低版本使用书与笔处理过程的代理，平台格式，字符串处理
-		if (Invoker::Process<ProcessWritableBookContent>(cpdV7TagVal, strV7TagKey, cpdV6TagData, iV7McDataVersion) == ProcessResult::Fail)
+		if (Invoker::Process<ProcessWritableBookContent>(cpdV7TagVal, strV7TagKey, cpdV6TagRoot, iV7McDataVersion) == ProcessResult::Fail)
 		{
-			cpdV6TagData.Put(strV7TagKey, std::move(cpdV7TagVal));
+			cpdV6TagRoot.Put(strV7TagKey, std::move(cpdV7TagVal));
 		}
 		return;
 	}
@@ -338,11 +338,11 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 	
 	if (!listV6Pages.Empty())
 	{
-		cpdV6TagData.PutList(MU8STR("pages"), std::move(listV6Pages));
+		cpdV6TagRoot.PutList(MU8STR("pages"), std::move(listV6Pages));
 	}
 	if (!cpdV6Filtered.Empty())
 	{
-		cpdV6TagData.PutCompound(MU8STR("filtered_pages"), std::move(cpdV6Filtered));
+		cpdV6TagRoot.PutCompound(MU8STR("filtered_pages"), std::move(cpdV6Filtered));
 	}
 
 	return;
@@ -447,9 +447,9 @@ bool ProcessTextComponentListTag(NBT_Type::List &listV7Tag, NBT_Type::List &list
 	return true;
 }
 
-void ProcessBlockEntityData(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessBlockEntityData(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	ProcessTileEntity(cpdV7TagVal, cpdV6TagData, iV7McDataVersion);//直接转发转换到根
+	ProcessTileEntity(cpdV7TagVal, cpdV6TagRoot, iV7McDataVersion);//直接转发转换到根
 	return;
 }
 
@@ -498,9 +498,9 @@ void ProcessSuspiciousStewEffects(NBT_Type::List &listV7Tag, NBT_Type::List &lis
 	return;
 }
 
-void ProcessBucketEntityData(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessBucketEntityData(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	ProcessEntity(cpdV7TagVal, cpdV6TagData, iV7McDataVersion);//直接转换到根
+	ProcessEntity(cpdV7TagVal, cpdV6TagRoot, iV7McDataVersion);//直接转换到根
 	return;
 }
 
@@ -618,10 +618,10 @@ void ProcessChargedProjectile(NBT_Type::List &listV7Tag, NBT_Type::List &listV6T
 	return;
 }
 
-void ProcessLootTable(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+void ProcessLootTable(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
-	(void)TryRenameMove<NBT_TAG::String>(cpdV7TagVal, MU8STR("loot_table"), cpdV6TagData, MU8STR("LootTable"));
-	(void)TryRenameMove<NBT_TAG::Long>(cpdV7TagVal, MU8STR("seed"), cpdV6TagData, MU8STR("LootTableSeed"));
+	(void)TryRenameMove<NBT_TAG::String>(cpdV7TagVal, MU8STR("loot_table"), cpdV6TagRoot, MU8STR("LootTable"));
+	(void)TryRenameMove<NBT_TAG::Long>(cpdV7TagVal, MU8STR("seed"), cpdV6TagRoot, MU8STR("LootTableSeed"));
 
 	return;
 }
@@ -1226,23 +1226,23 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 
 
 		{ MU8STR("minecraft:charged_projectiles"),		R::Sequence<
-			[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, CompCtx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
+			[](const NBT_Type::String &strV7TagKey, NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagRoot, CompCtx &ctx, const NBT_Type::Int iV7McDataVersion) -> void
 			{
-				cpdV6TagData.PutByte(MU8STR("Charged"), 1);//boolean=true
+				cpdV6TagRoot.PutByte(MU8STR("Charged"), 1);//boolean=true
 			},
 			R::RenameTransfer<MU8RAW("ChargedProjectiles"), ProcessChargedProjectile>
 			>
 		},
 
 		{ MU8STR("minecraft:note_block_sound"),			R::Inject<Into<WBlockEntity>,
-			[](NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
+			[](NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
-				cpdV6TagData.Put(MU8STR("note_block_sound"), std::move(nodeV7TagVal));
+				cpdV6TagRoot.Put(MU8STR("note_block_sound"), std::move(nodeV7TagVal));
 			}, WV6Parent>
 		},
 
 		{ MU8STR("minecraft:container"),				R::Inject<Into<WBlockEntity>,
-			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
+			[](NBT_Node &nodeV7TagVal, const R::Runner &run, const NBT_Type::String &strItemId, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
 				if (strItemId.find(MU8STR("decorated_pot")) != strItemId.npos)
 				{
@@ -1256,9 +1256,9 @@ void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV
 		},
 
 		{ MU8STR("minecraft:lock"),						R::Inject<Into<WBlockEntity>,
-			[](NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagData, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
+			[](NBT_Node &nodeV7TagVal, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag) -> void
 			{
-				cpdV6TagData.Put(MU8STR("Lock"), std::move(nodeV7TagVal));
+				cpdV6TagRoot.Put(MU8STR("Lock"), std::move(nodeV7TagVal));
 			}, WV6Parent>
 		},
 
