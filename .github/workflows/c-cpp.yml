@@ -191,6 +191,24 @@ jobs:
          find . -type f -o -type d | sort
        shell: bash
 
+     - name: Generate checksums per platform
+       run: |
+         cd release-assets/
+         for dir in */; do
+           [ -d "$dir" ] || continue
+           (
+             cd "$dir"
+             out=SHA256SUMS.txt
+             find . -type f ! -name "$out" -printf '%P\0' \
+               | LC_ALL=C sort -z \
+               | xargs -0 -r sha256sum > "$out"
+             echo "== ${dir%/} =="
+             cat "$out"
+             [ -s "$out" ] || { echo "::error::No files found in ${dir%/}"; exit 1; }
+           )
+         done
+       shell: bash
+
      - name: Zip each platform folder
        run: |
          cd release-assets/
@@ -199,6 +217,24 @@ jobs:
            (cd "$dir" && zip -r "../${dir%/}.zip" .)
          done
        shell: bash
+
+     - name: Generate release checksums
+       run: |
+         cd release-assets/
+         LC_ALL=C ls -1 *.zip | xargs -r sha256sum > SHA256SUMS.txt
+         cat SHA256SUMS.txt
+       shell: bash
+
+     - name: Upload to Release
+       uses: softprops/action-gh-release@v3
+       with:
+         tag_name: ${{ github.ref_name }}
+         name: ${{ github.event.repository.name }} ${{ github.ref_name }}
+         files: |
+           release-assets/*.zip
+           release-assets/SHA256SUMS.txt
+       env:
+         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
      - name: List zip files
        run: |
