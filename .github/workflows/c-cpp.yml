@@ -191,21 +191,24 @@ jobs:
          find . -type f -o -type d | sort
        shell: bash
 
-     - name: Generate checksums per platform
+     - name: Generate SHA256SUMS
        run: |
          cd release-assets/
-         for dir in */; do
-           [ -d "$dir" ] || continue
-           (
-             cd "$dir"
-             out=SHA256SUMS.txt
-             find . -type f ! -name "$out" -printf '%P\0' \
-               | LC_ALL=C sort -z \
-               | xargs -0 -r sha256sum > "$out"
-             echo "== ${dir%/} =="
-             cat "$out"
-             [ -s "$out" ] || { echo "::error::No files found in ${dir%/}"; exit 1; }
-           )
+         find . -mindepth 2 -type f -printf '%P\0' \
+           | LC_ALL=C sort -z \
+           | xargs -0 -r sha256sum > ../SHA256SUMS.txt
+         cat ../SHA256SUMS.txt
+         [ -s ../SHA256SUMS.txt ] || { echo "::error::No files to hash"; exit 1; }
+       shell: bash
+
+     - name: Restore executable bits
+       run: |
+         cd release-assets/
+         find . -mindepth 2 -type f -print0 |
+         while IFS= read -r -d '' f; do
+           case "$(file -b "$f")" in
+             *ELF*executable*|*Mach-O*executable*|*"shell script"*) chmod +x "$f" ;;
+           esac
          done
        shell: bash
 
@@ -218,24 +221,6 @@ jobs:
          done
        shell: bash
 
-     - name: Generate release checksums
-       run: |
-         cd release-assets/
-         LC_ALL=C ls -1 *.zip | xargs -r sha256sum > SHA256SUMS.txt
-         cat SHA256SUMS.txt
-       shell: bash
-
-     - name: Upload to Release
-       uses: softprops/action-gh-release@v3
-       with:
-         tag_name: ${{ github.ref_name }}
-         name: ${{ github.event.repository.name }} ${{ github.ref_name }}
-         files: |
-           release-assets/*.zip
-           release-assets/SHA256SUMS.txt
-       env:
-         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
      - name: List zip files
        run: |
          cd release-assets/
@@ -247,6 +232,8 @@ jobs:
        with:
          tag_name: ${{ github.ref_name }}
          name: ${{ github.event.repository.name }} ${{ github.ref_name }}
-         files: release-assets/*.zip
+         files: |
+           release-assets/*.zip
+           SHA256SUMS.txt
        env:
          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

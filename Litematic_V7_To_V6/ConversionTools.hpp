@@ -1601,7 +1601,6 @@ public:
 	)
 	static void ProcessOrMove(InType &tIn, OutType &tOut, Args &&...args)
 	{
-		using PTO = ProcessTraitsWithOut<FuncType_T<Func>>;
 		if (ProcessWithOut<Func>(tIn, tOut, std::forward<Args>(args)...) == ProcessResult::Fail)//注意哪怕函数是SuccessOnly的，因为Process有In/Out转换，也可能导致失败
 		{
 			tOut = std::move(tIn);
