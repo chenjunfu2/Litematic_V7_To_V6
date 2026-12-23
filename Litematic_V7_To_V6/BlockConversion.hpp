@@ -16,4 +16,5 @@ void ProcessBlock(NBT_Type::Compound &cpdV7BlockData, NBT_Type::Compound &cpdV6B
 
 //WTF什么叫26.3+给我改了，Name->id，Properties->properties
 //何意味啊Ojang？没M了？
-//TODO:转换，查验是否有其它依赖Block的部分，改成依赖Block字段映射，不再直接查找
+//TODO:转换，查验是否有其它依赖Block的部分，改成依赖Block字段映射，不再直接查找，
+//顺便投影本身高版本序列化还是老格式，但是兼容新格式读取，转换之前，扫一遍有没有id的和prop小写的，有的就转老格式，否则不动
