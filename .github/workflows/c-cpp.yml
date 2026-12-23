@@ -2,6 +2,11 @@ name: C/C++ CI
 
 on:
   workflow_dispatch:
+    inputs:
+      artifacts_run_id:
+        description: 'Reuse artifact via Run ID to skip build and test release only'
+        required: false
+        default: ''
   push:
     tags:
       - 'v*'
@@ -13,6 +18,7 @@ on:
 
 jobs:
   build:
+    if: inputs.artifacts_run_id == ''
     runs-on: ${{ matrix.runner }}
     env:
       RELEASE_VERSION_TAG: ${{ github.ref_type == 'tag' && github.ref_name || format('dev-{0}', github.run_number) }}
@@ -173,17 +179,32 @@ jobs:
 
   release:
    needs: build
-   if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+   if: >-
+     always() &&
+     (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+     ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || inputs.artifacts_run_id != '')
    runs-on: ubuntu-latest
    permissions:
      contents: write
+     actions: read
    steps:
      - name: Download all artifacts
+       if: inputs.artifacts_run_id == ''
        uses: actions/download-artifact@v4
        with:
          path: release-assets
          pattern: "*"
          merge-multiple: true
+
+     - name: Download all artifacts (test mode)
+       if: inputs.artifacts_run_id != ''
+       uses: actions/download-artifact@v4
+       with:
+         path: release-assets
+         pattern: "*"
+         merge-multiple: true
+         run-id: ${{ inputs.artifacts_run_id }}
+         github-token: ${{ github.token }}
 
      - name: List contents of release-assets
        run: |
@@ -228,6 +249,7 @@ jobs:
        shell: bash
 
      - name: Upload to Release
+       if: inputs.artifacts_run_id == ''
        uses: softprops/action-gh-release@v3
        with:
          tag_name: ${{ github.ref_name }}
@@ -237,3 +259,12 @@ jobs:
            SHA256SUMS.txt
        env:
          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+     - name: Upload release preview (test mode)
+       if: inputs.artifacts_run_id != ''
+       uses: actions/upload-artifact@v6
+       with:
+         name: release-preview
+         path: |
+           release-assets/*.zip
+           SHA256SUMS.txt
