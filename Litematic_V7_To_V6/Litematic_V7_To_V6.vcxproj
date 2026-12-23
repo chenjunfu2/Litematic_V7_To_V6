@@ -310,6 +310,7 @@
   <ItemGroup>
     <ClCompile Include="LitematicFileConversion.cpp" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="platform\LaunchDetector.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="BaseConversion.hpp" />
@@ -324,6 +325,7 @@
     <ClInclude Include="LitematicConversion.hpp" />
     <ClInclude Include="LitematicFileConversion.h" />
     <ClInclude Include="McVersions.hpp" />
+    <ClInclude Include="platform\LaunchDetector.h" />
     <ClInclude Include="TagMappings.hpp" />
     <ClInclude Include="RegionConversion.hpp" />
     <ClInclude Include="resource.h" />

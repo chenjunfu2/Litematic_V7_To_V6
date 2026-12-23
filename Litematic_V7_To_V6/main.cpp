@@ -1,13 +1,10 @@
 ﻿#include "LitematicFileConversion.h"
+#include "platform/LaunchDetector.h"
+
 #include <util/CodeTimer.hpp>
 #include <util/MyAssert.hpp>
 
 #include <stdio.h>
-
-//#undef _WIN32//test
-#ifdef _WIN32
-#include <stdlib.h>//system("pause");
-#endif // _WIN32
 
 template <typename T, typename... Args>
 requires (std::is_same_v<std::invoke_result_t<T, Args...>, bool>)
@@ -79,8 +76,11 @@ int main(int argc, char *argv[])
 	{
 		HelpInfo();
 #ifdef _WIN32
-		putchar('\n');
-		system("pause");
+		if (OwnsConsoleAlone())
+		{
+			putchar('\n');
+			Pause();
+		}
 #endif // !_WIN32
 		return 0;
 	}
@@ -173,10 +173,10 @@ int main(int argc, char *argv[])
 	printf("\nTotal: [%d], Success: [%d], Fail: [%d]\n", iTotal, iSuccess, iFail);
 
 #ifdef _WIN32
-	if (!bNoPause)
+	if (OwnsConsoleAlone() && !bNoPause)//必须从文件资源管理器启动并且没有禁用pause
 	{
 		putchar('\n');
-		system("pause");
+		Pause();
 	}
 #endif
 

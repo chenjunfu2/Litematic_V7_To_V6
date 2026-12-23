@@ -13,6 +13,12 @@
       <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
       <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
     </Filter>
+    <Filter Include="源文件\platform">
+      <UniqueIdentifier>{5dfb5065-342f-4bee-b89b-559d756fc6e0}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="头文件\platform">
+      <UniqueIdentifier>{e745bac8-9ad3-4aeb-b4d5-fd69205329c1}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
@@ -20,6 +26,9 @@
     </ClCompile>
     <ClCompile Include="LitematicFileConversion.cpp">
       <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="platform\LaunchDetector.cpp">
+      <Filter>源文件\platform</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -76,6 +85,9 @@
     </ClInclude>
     <ClInclude Include="McVersions.hpp">
       <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="platform\LaunchDetector.h">
+      <Filter>头文件\platform</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
