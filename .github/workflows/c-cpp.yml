@@ -217,9 +217,9 @@ jobs:
          cd release-assets/
          find . -mindepth 2 -type f -printf '%P\0' \
            | LC_ALL=C sort -z \
-           | xargs -0 -r sha256sum > ../SHA256SUMS.txt
-         cat ../SHA256SUMS.txt
-         [ -s ../SHA256SUMS.txt ] || { echo "::error::No files to hash"; exit 1; }
+           | xargs -0 -r sha256sum > ../SHA256SUMS
+         cat ../SHA256SUMS
+         [ -s ../SHA256SUMS ] || { echo "::error::No files to hash"; exit 1; }
        shell: bash
 
      - name: Restore executable bits
@@ -256,7 +256,7 @@ jobs:
          name: ${{ github.event.repository.name }} ${{ github.ref_name }}
          files: |
            release-assets/*.zip
-           SHA256SUMS.txt
+           SHA256SUMS
        env:
          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -267,4 +267,4 @@ jobs:
          name: release-preview
          path: |
            release-assets/*.zip
-           SHA256SUMS.txt
+           SHA256SUMS
