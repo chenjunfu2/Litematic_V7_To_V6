@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.13)
+﻿cmake_minimum_required(VERSION 3.15)
 project(Litematic_V7_To_V6 LANGUAGES CXX)
 
 add_executable(Litematic_V7_To_V6
