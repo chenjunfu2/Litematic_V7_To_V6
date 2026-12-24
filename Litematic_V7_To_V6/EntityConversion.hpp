@@ -689,7 +689,7 @@ void ProcessAreaEffectCloud(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::Str
 
 ProcessResult ProcessAreaEffectCloudParticle(NBT_Type::Compound &cpdV7Tag, NBT_Type::String &strV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	static constexpr auto SerializeAecBlockState = +[](const NBT_Node &nodeV7BlockState, const NBT_Type::Int iV7McDataVersion) -> NBT_Type::String
+	static constexpr auto SerializeAecBlockState = +[](NBT_Node &nodeV7BlockState, const NBT_Type::Int iV7McDataVersion) -> NBT_Type::String
 	{
 		if (nodeV7BlockState.IsString())//直接是字符串
 		{
@@ -701,35 +701,18 @@ ProcessResult ProcessAreaEffectCloudParticle(NBT_Type::Compound &cpdV7Tag, NBT_T
 			return {};
 		}
 
-		auto &cpdV7BlockState = nodeV7BlockState.GetCompound();
+		NBT_Type::Compound cpdV6BlockState;
+		ProcessBlock(nodeV7BlockState.GetCompound(), cpdV6BlockState, iV7McDataVersion);
 
-		const NBT_Type::String *pName = NULL;
-		if (iV7McDataVersion < MC_26_3_MINECRAFT_DATA_VERSION)
-		{
-			pName = cpdV7BlockState.HasString(MU8STRV("Name"));//1.20.5~26.2
-		}
-		else
-		{
-			pName = cpdV7BlockState.HasString(MU8STRV("id"));//26.3+
-		}
-
+		const NBT_Type::String *pName = cpdV6BlockState.HasString(MU8STRV("Name"));
 		if (pName == NULL)
 		{
 			return {};
 		}
 
-		NBT_Type::String strOut = *pName;//copy
+		NBT_Type::String strOut = std::move(*pName);
 
-		const NBT_Type::Compound *pProperties = NULL;
-		if (iV7McDataVersion < MC_26_3_MINECRAFT_DATA_VERSION)
-		{
-			pProperties = cpdV7BlockState.HasCompound(MU8STRV("Properties"));//1.20.5~26.2
-		}
-		else
-		{
-			pProperties = cpdV7BlockState.HasCompound(MU8STRV("properties"));//26.3+
-		}
-
+		const NBT_Type::Compound *pProperties = cpdV6BlockState.HasCompound(MU8STRV("Properties"));
 		if (pProperties == NULL || pProperties->Empty())
 		{
 			return strOut;
@@ -749,6 +732,7 @@ ProcessResult ProcessAreaEffectCloudParticle(NBT_Type::Compound &cpdV7Tag, NBT_T
 			strOut += *pVal;
 			strOut += ',';
 		}
+
 		if (strOut.back() == ',')//保证不为空，此处非ub
 		{
 			strOut.back() = ']';
@@ -757,7 +741,6 @@ ProcessResult ProcessAreaEffectCloudParticle(NBT_Type::Compound &cpdV7Tag, NBT_T
 		{
 			strOut.push_back(']');
 		}
-
 
 		return strOut;
 	};

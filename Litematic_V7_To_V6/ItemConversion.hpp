@@ -878,7 +878,7 @@ ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Type::List &lis
 1.21.5 – 26.3     类型2  components.can_break: {...} 或 [...]
 */
 
-NBT_Type::List BlockPredicateComponent2StringList(NBT_Type::Compound &cpdBlockPredicate)
+NBT_Type::List BlockPredicateComponent2StringList(NBT_Type::Compound &cpdBlockPredicate, const NBT_Type::Int iV7McDataVersion)
 {
 	//1.21.5+的components与predicates直接丢弃，无法使用，仅处理blocks、state、nbt
 	auto *pBlocks = cpdBlockPredicate.Has(MU8STRV("blocks"));
@@ -890,19 +890,25 @@ NBT_Type::List BlockPredicateComponent2StringList(NBT_Type::Compound &cpdBlockPr
 	NBT_Type::List listBlockPredicateString{};
 	if (pBlocks->IsString())
 	{
-		listBlockPredicateString.AddBack(std::move(pBlocks->GetString()));
+		auto &strBlock = pBlocks->GetString();
+		(void)BlockNameMap(strBlock, strBlock, iV7McDataVersion);
+		listBlockPredicateString.AddBack(std::move(strBlock));
 	}
 	else if (pBlocks->IsList())
 	{
-		listBlockPredicateString.Reserve(pBlocks->GetList().Size());
-		for (auto &it : pBlocks->GetList())
+		auto &listBlocks = pBlocks->GetList();
+		listBlockPredicateString.Reserve(listBlocks.Size());
+
+		for (auto &nodeBlock : listBlocks)
 		{
-			if (!it.IsString())
+			if (!nodeBlock.IsString())
 			{
 				continue;
 			}
 
-			listBlockPredicateString.AddBack(std::move(it));
+			auto &strBlock = nodeBlock.GetString();
+			(void)BlockNameMap(strBlock, strBlock, iV7McDataVersion);
+			listBlockPredicateString.AddBack(std::move(strBlock));
 		}
 	}
 	else
@@ -995,7 +1001,7 @@ ProcessResult ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_T
 		if (nodeV7Tag.IsCompound())
 		{
 			auto &cpdPredicate = nodeV7Tag.GetCompound();
-			listV6Tag = BlockPredicateComponent2StringList(cpdPredicate);
+			listV6Tag = BlockPredicateComponent2StringList(cpdPredicate, iV7McDataVersion);
 			return ProcessResult::Done;
 		}
 		else if (nodeV7Tag.IsList())//或者list
@@ -1007,7 +1013,7 @@ ProcessResult ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_T
 					continue;
 				}
 				auto &cpdPredicate = it.GetCompound();
-				listV6Tag.Merge(BlockPredicateComponent2StringList(cpdPredicate));
+				listV6Tag.Merge(BlockPredicateComponent2StringList(cpdPredicate, iV7McDataVersion));
 			}
 			return ProcessResult::Done;
 		}
@@ -1043,7 +1049,7 @@ ProcessResult ProcessCanDo(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, NBT_T
 				continue;
 			}
 			auto &cpdPredicate = it.GetCompound();
-			listV6Tag.Merge(BlockPredicateComponent2StringList(cpdPredicate));
+			listV6Tag.Merge(BlockPredicateComponent2StringList(cpdPredicate, iV7McDataVersion));
 		}
 
 		return ProcessResult::Done;
