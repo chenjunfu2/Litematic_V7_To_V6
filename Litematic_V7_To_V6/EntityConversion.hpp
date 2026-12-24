@@ -704,7 +704,7 @@ ProcessResult ProcessAreaEffectCloudParticle(NBT_Type::Compound &cpdV7Tag, NBT_T
 		NBT_Type::Compound cpdV6BlockState;
 		ProcessBlock(nodeV7BlockState.GetCompound(), cpdV6BlockState, iV7McDataVersion);
 
-		const NBT_Type::String *pName = cpdV6BlockState.HasString(MU8STRV("Name"));
+		NBT_Type::String *pName = cpdV6BlockState.HasString(MU8STRV("Name"));
 		if (pName == NULL)
 		{
 			return {};
