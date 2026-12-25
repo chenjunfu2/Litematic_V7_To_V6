@@ -392,10 +392,11 @@ public:
 	/// @brief 合并另一个NBT_Compound的内容（拷贝）
 	/// @param _Copy 要合并的源对象
 	/// @note 将源对象的所有键值对合并到当前对象，重复的键不会被覆盖，
-	/// 具体行为请参考std::unordered_map对于merge的说明
+	/// 具体行为请参考std::unordered_map对于insert的说明
 	void Merge(const NBT_Compound &_Copy)
 	{
-		Compound::merge(_Copy);
+		Compound::reserve(Compound::size() + _Copy.size());
+		Compound::insert(_Copy.begin(), _Copy.end());
 	}
 
 	/// @brief 合并另一个NBT_Compound的内容（移动）
@@ -404,6 +405,7 @@ public:
 	/// 具体行为请参考std::unordered_map关于merge的说明
 	void Merge(NBT_Compound &&_Move)
 	{
+		Compound::reserve(Compound::size() + _Copy.size());
 		Compound::merge(std::move(_Move));
 	}
 
@@ -426,6 +428,47 @@ public:
 	bool ContainsIf(Predicate pred) const noexcept
 	{
 		return std::find_if(Compound::begin(), Compound::end(), pred) != Compound::end();
+	}
+
+	/// @brief 从容器中提取指定位置的节点
+	/// @param position 指向要提取元素的常量迭代器
+	/// @return 拥有被提取节点所有权的节点句柄（node_type）
+	/// @note 节点被提取后从容器中移除，但其内存不被释放。
+	/// 可用于修改键后重新插入，无需任何拷贝或移动。
+	/// @warning 若 position == end()，行为未定义。
+	Node_Type Extract(Const_Iterator position)
+	{
+		return Compound::extract(position);
+	}
+
+	/// @brief 从容器中提取指定键的节点（透明查找）
+	/// @tparam K 标签名类型，必须满足Is_NBT_String_Or_View约束
+	/// @param sKey 要提取的键
+	/// @return 拥有被提取节点所有权的节点句柄；若键不存在，返回空的 node_type
+	/// @note 通过透明 find 定位后再提取，避免临时 key_type 构造。
+	/// 节点被提取后从容器中移除，但其内存不被释放。
+	template <NBT_String_Helper::Is_NBT_String_Or_View K>
+	Node_Type Extract(const K &sKey)
+	{
+		auto it = Compound::find(sKey);
+		if (it == Compound::end())
+		{
+			return Node_Type{};
+		}
+		return Compound::extract(it);
+	}
+
+	/// @brief 将节点句柄插入容器
+	/// @param nh 要插入的节点句柄（右值引用，所有权被转移）
+	/// @return insert_return_type：
+	/// - 插入成功：inserted 为 true，position 指向新元素，node 为空
+	/// - 键冲突：inserted 为 false，position 指向已存在的元素，node 退回原句柄
+	/// - nh 为空：inserted 为 false，position 为 end()，node 为空
+	/// @note 若插入失败，nh 的所有权通过返回值的 node 成员退回，可据此决定丢弃或改键重试。
+	/// 分配器必须与目标容器一致，否则行为未定义。
+	Insert_Return_Type Insert(Node_Type &&nh)
+	{
+		return Compound::insert(std::move(nh));
 	}
 
 

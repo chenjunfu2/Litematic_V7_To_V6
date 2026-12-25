@@ -636,6 +636,28 @@ void ProcessPassengers(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &
 	return ProcessEntity(cpdV7EntityData, cpdV6EntityData, iV7McDataVersion);//递归到实体根
 }
 
+void ProcessSpawnData(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	//仅转换实体部分，剩下全迁移
+	auto bSucc = TryTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(
+		cpdV7Tag, cpdV6Tag, MU8STRV("entity"),
+		[&](auto &cpdV7, auto &cpdV6)
+		{
+			ProcessEntity(cpdV7, cpdV6, iV7McDataVersion);
+			return true;
+		}
+	) != NULL;
+
+	if (bSucc)
+	{
+		cpdV7Tag.Remove(MU8STRV("entity"));
+	}
+
+	//合并其余部分
+	cpdV6Tag.Merge(std::move(cpdV7Tag));
+	return;
+}
+
 void ProcessSpawnPotentials(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	//仅转换实体部分，剩下全迁移
@@ -991,10 +1013,10 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 
 	const static EntityMapping mapProcess =
 	{
-		{ MU8STRV("custom_name"),			R::RenameTransfer<MU8RAW("CustomName"),		ProcessTextComponentTag> },
-		{ MU8STRV("CustomName"),			R::RenameTransfer<MU8RAW("CustomName"),		ProcessTextComponentTag> },
-		{ MU8STRV("active_effects"),		R::RenameTransfer<MU8RAW("ActiveEffects"),	ProcessEffectsList> },
-		//{ MU8STRV("SpawnData"),				R::RenameMove<MU8RAW("SpawnData")> },//基本不变，名称一致，走默认转移
+		{ MU8STRV("custom_name"),			R::RenameTransfer<MU8RAW("CustomName"),			ProcessTextComponentTag> },
+		{ MU8STRV("CustomName"),			R::RenameTransfer<MU8RAW("CustomName"),			ProcessTextComponentTag> },
+		{ MU8STRV("active_effects"),		R::RenameTransfer<MU8RAW("ActiveEffects"),		ProcessEffectsList> },
+		{ MU8STRV("SpawnData"),				R::RenameTransfer<MU8RAW("SpawnData"),			ProcessSpawnPotentials> },//迁移entity
 		{ MU8STRV("SpawnPotentials"),		R::RenameTransfer<MU8RAW("SpawnPotentials"),	ProcessSpawnPotentials> },//迁移data.entity
 
 		{ MU8STRV("has_egg"),				R::RenameMove<MU8RAW("HasEgg")> },
