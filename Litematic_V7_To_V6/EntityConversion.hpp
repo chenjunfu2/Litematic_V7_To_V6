@@ -1022,10 +1022,11 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("active_effects"),		R::RenameTransfer<MU8RAW("ActiveEffects"),		ProcessEffectsList> },
 		{ MU8STRV("SpawnData"),				R::RenameTransfer<MU8RAW("SpawnData"),			ProcessSpawnData> },//迁移entity
 		{ MU8STRV("SpawnPotentials"),		R::RenameTransfer<MU8RAW("SpawnPotentials"),	ProcessSpawnPotentials> },//迁移data.entity
+		{ MU8STRV("text"),					R::RenameTransfer<MU8RAW("text"),				ProcessTextComponentTag> },//TextDisplay
 
 		//blockstate
-		{ MU8STRV("block_state"),			R::RenameTransfer<MU8RAW("block_state"),		ProcessBlockState> },
-		{ MU8STRV("BlockState"),			R::RenameTransfer<MU8RAW("BlockState"),			ProcessBlockState> },
+		{ MU8STRV("block_state"),			R::RenameTransfer<MU8RAW("block_state"),		ProcessBlockState> },//BlockDisplay等
+		{ MU8STRV("BlockState"),			R::RenameTransfer<MU8RAW("BlockState"),			ProcessBlockState> },//FallingBlock等
 		{ MU8STRV("carriedBlockState"),		R::RenameTransfer<MU8RAW("carriedBlockState"),	ProcessBlockState> },
 		{ MU8STRV("inBlockState"),			R::RenameTransfer<MU8RAW("inBlockState"),		ProcessBlockState> },
 		{ MU8STRV("DisplayState"),			R::RenameTransfer<MU8RAW("DisplayState"),		ProcessBlockState> },
@@ -1062,7 +1063,7 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("attributes"),			R::RenameTransfer<MU8RAW("Attributes"),		ProcessAttributes, REntityId> },
 
 		{ MU8STRV("potion_contents"),		R::Inject<ProcessAreaEffectCloud, RV7Key, WV6Parent> },
-		{ MU8STRV("item"),					R::Inject<ProcessEntityItem, RV7Key, WV6Parent, REntityId> },//特别注意是小写item，部分需要转到根部
+		{ MU8STRV("item"),					R::Inject<ProcessEntityItem, RV7Key, WV6Parent, REntityId> },//特别注意是小写item，部分需要转到根部，物品展示框、TextDisplay等用到
 		{ MU8STRV("TNTFuse"),				R::Inject<ProcessFuse, RV7Key, WV6Parent, REntityId> },
 		{ MU8STRV("fuse"),					R::Inject<ProcessFuse, RV7Key, WV6Parent, REntityId> },
 		{ MU8STRV("body_armor_item"),		R::Inject<ProcessBodyArmorItem, RV7Key, WV6Parent, REntityId> },//1.20.5~1.21.4
