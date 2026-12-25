@@ -1257,7 +1257,7 @@ protected:
 	template<NBT_TAG tagFrom, NBT_TAG tagTo>
 	static bool CastFunc(NBT_Type::TagToType_T<tagFrom> &in, NBT_Node &out, const NBT_Type::Int iMcVer, ProcessWithOutTag)
 	{
-		out.Set<NBT_Type::TagToType_T<tagTo>>(std::move(in));
+		out.Set<NBT_Type::TagToType_T<tagTo>>((NBT_Type::TagToType_T<tagTo>)std::move(in));
 		return true;
 	}
 
