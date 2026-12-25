@@ -1038,6 +1038,22 @@ void ProcessDuplicationCooldown(NBT_Type::Long &lV7Tag, NBT_Type::Long &lV6Tag, 
 	cpdV6MergeData.PutByte(MU8STRV("CanDuplicate"), NBT_Type::Byte{ lV6Tag == 0l });
 }
 
+void ProcessWeapon(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag)
+{
+	//读一下1.21.0+的v7物品栏，如果是弩，设置ShotFromCrossbow=true，否则设置=false
+	//1.21.0+才有这个字段，不再额外判断版本
+	auto *pItemId = cpdV7TagVal.HasString(MU8STRV("id"));
+	if (pItemId == NULL)
+	{
+		cpdV6TagRoot.PutByte(MU8STRV("ShotFromCrossbow"), NBT_Type::Byte{ 0 });
+		return;
+	}
+
+	bool bIsCrossbow = *pItemId == MU8STRV("minecraft:crossbow");
+	cpdV6TagRoot.PutByte(MU8STRV("ShotFromCrossbow"), NBT_Type::Byte{ bIsCrossbow });
+	return;
+}
+
 //TODO:实体部分修正
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion)
 {
@@ -1079,8 +1095,6 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("wander_target"),			R::RenameTransfer<MU8RAW("WanderTarget"),		ProcessBlockPos> },
 		{ MU8STRV("patrol_target"),			R::RenameTransfer<MU8RAW("PatrolTarget"),		ProcessBlockPos> },
 
-		{ MU8STRV("SaddleItem"),			R::RenameTransfer<MU8RAW("SaddleItem"),			ProcessSingleItem> },
-
 		{ MU8STRV("DuplicationCooldown"),	R::RenameTransfer<MU8RAW("DuplicationCooldown"),	ProcessDuplicationCooldown, WMergeData> },//低版本补一下CanDuplicate，何意味Ojang
 
 		{ MU8STRV("has_egg"),				R::RenameMove<MU8RAW("HasEgg")> },
@@ -1102,6 +1116,7 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("Passengers"),			R::RenameTransfer<MU8RAW("Passengers"),		ProcessPassengers> },
 		{ MU8STRV("flower_pos"),			R::RenameTransfer<MU8RAW("FlowerPos"),		ProcessBlockPos> },
 		{ MU8STRV("hive_pos"),				R::RenameTransfer<MU8RAW("HivePos"),		ProcessBlockPos> },
+		{ MU8STRV("SaddleItem"),			R::RenameTransfer<MU8RAW("SaddleItem"),		ProcessSingleItem> },
 		{ MU8STRV("Item"),					R::RenameTransfer<MU8RAW("Item"),			ProcessSingleItem> },
 		{ MU8STRV("Items"),					R::RenameTransfer<MU8RAW("Items"),			ProcessEntitySlotItems, REntityId> },//需要id分析带箱子坐骑
 		{ MU8STRV("FireworksItem"),			R::RenameTransfer<MU8RAW("FireworksItem"),	ProcessFireworksItem> },//no rename, convert tag
@@ -1118,6 +1133,7 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("attributes"),			R::RenameTransfer<MU8RAW("Attributes"),		ProcessAttributes,	REntityId> },
 		{ MU8STRV("Attributes"),			R::RenameTransfer<MU8RAW("Attributes"),		ProcessAttributes,	REntityId> },//1.21-（不包含1.21）
 
+		{ MU8STRV("weapon"),				R::Inject<ProcessWeapon, RV7Key, WV6Parent> },
 		{ MU8STRV("potion_contents"),		R::Inject<ProcessAreaEffectCloud, RV7Key, WV6Parent> },
 		{ MU8STRV("item"),					R::Inject<ProcessEntityItem, RV7Key, WV6Parent, REntityId> },//特别注意是小写item，部分需要转到根部，物品展示框、ItemDisplay、药水箭等用到
 		{ MU8STRV("TNTFuse"),				R::Inject<ProcessFuse, RV7Key, WV6Parent, REntityId> },
