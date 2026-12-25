@@ -703,6 +703,25 @@ bool ProcessBlockState(NBT_Node &nodeV7Tag, NBT_Type::Compound &cpdV6Tag, const 
 	return ProcessBlock(nodeV7Tag, cpdV6Tag, iV7McDataVersion);
 }
 
+bool ProcessDisplayBlockState(NBT_Node &nodeV7Tag, NBT_Type::Compound &cpdV6Tag, NBT_Type::Compound &cpdV6MergeData, const NBT_Type::String &strEntityId, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	//读到这个就说明DisplayState可选字段存在，低版本需要补CustomDisplayTile为true，同时需要根据实体ID补可能的默认DisplayOffset值。
+	//这里选MergeDataSlot走RenameTransfer而非Inject的目的就是为了最终的Merge会跳过已存在字段，Inject不能保证目标字段是否已经写入V6Root，也无法保证处理顺序，只能这样。
+	//直接把补的内容插入cpdV6MergeData即可，如果DisplayOffset已经存在，最后的commit阶段会自动跳过，否则插入默认值，符合预期
+	
+	//首先原样转换一下，如果失败了就不需要补东西了，滚木方块补什么（x）
+	if (!ProcessBlock(nodeV7Tag, cpdV6Tag, iV7McDataVersion))
+	{
+		return false;
+	}
+
+	//bool = 1
+	cpdV6MergeData.PutByte(MU8STRV("CustomDisplayTile"), NBT_Type::Byte{ 1 });
+	cpdV6MergeData.PutInt(MU8STRV("DisplayOffset"), GetMinecartDefaultDisplayOffset(strEntityId));
+
+	return true;
+}
+
 void ProcessAreaEffectCloud(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	(void)TryRenameMove<NBT_TAG::String>(cpdV7TagVal, MU8STRV("potion"), cpdV6TagRoot, MU8STRV("Potion"));//这也是写根部（下面也）
@@ -1005,10 +1024,14 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 {
 	//槽位
 	using EntityIdSlot = ContextSlot<const NBT_Type::String &>;
+	using MergeDataSlot = ContextSlot<NBT_Type::Compound, NoEmptyCompoundMergeCommit>;
+
+	//读写代理
 	using REntityId = Read<EntityIdSlot>;
+	using WMergeData = Write<MergeDataSlot>;
 
 	//上下文、规则、映射表
-	using EntityCtx = MappingContext<EntityIdSlot>;
+	using EntityCtx = MappingContext<EntityIdSlot, MergeDataSlot>;
 	using EntityRules = Rules<EntityCtx>;
 	using EntityMapping = TagMapping<EntityRules>;
 
@@ -1029,7 +1052,8 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("BlockState"),			R::RenameTransfer<MU8RAW("BlockState"),			ProcessBlockState> },//FallingBlock等
 		{ MU8STRV("carriedBlockState"),		R::RenameTransfer<MU8RAW("carriedBlockState"),	ProcessBlockState> },
 		{ MU8STRV("inBlockState"),			R::RenameTransfer<MU8RAW("inBlockState"),		ProcessBlockState> },
-		{ MU8STRV("DisplayState"),			R::RenameTransfer<MU8RAW("DisplayState"),		ProcessBlockState> },
+		{ MU8STRV("DisplayState"),			R::RenameTransfer<MU8RAW("DisplayState"),		ProcessDisplayBlockState, WMergeData, REntityId> },//矿车的
+		//{ MU8STRV("DisplayOffset"),			R::RenameMove<MU8RAW("DisplayOffset")> },//矿车的，同名，走默认迁移
 
 		//blockpos
 		{ MU8STRV("beam_target"),			R::RenameTransfer<MU8RAW("BeamTarget"),			ProcessBlockPos> },
@@ -1039,7 +1063,6 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("has_egg"),				R::RenameMove<MU8RAW("HasEgg")> },
 		{ MU8STRV("life_ticks"),			R::RenameMove<MU8RAW("LifeTicks")> },
 		{ MU8STRV("size"),					R::RenameMove<MU8RAW("Size")> },
-		
 		{ MU8STRV("owner"),					R::RenameMove<MU8RAW("Owner")> },//迁移一下
 		
 		{ MU8STRV("anchor_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("A")>, RV7Key, WV6Parent> },
@@ -1093,7 +1116,7 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 	}
 
 	//先映射
-	EntityCtx ctx{ *pCtxEntityId };//绑定到const &
+	EntityCtx ctx{ *pCtxEntityId, {} };//绑定到const &
 	mapProcess.DoMapping(cpdV7EntityData, cpdV6EntityData, ctx, iV7McDataVersion);
 
 	//最后处理id映射

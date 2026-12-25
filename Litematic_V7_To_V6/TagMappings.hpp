@@ -675,3 +675,20 @@ AecParticleType MapAecParticleType(const NBT_Type::String &strParticle)
 	auto it = mapAecParticleType.find(strParticle);
 	return it != mapAecParticleType.end() ? it->second : AecParticleType::Unknown;
 }
+
+NBT_Type::Int GetMinecartDefaultDisplayOffset(const NBT_Type::String &strEntityId)
+{
+	static const std::unordered_map<NBT_Type::String, NBT_Type::Int> mapDisplayOffset =
+	{
+		{ MU8STR("minecraft:minecart"),					NBT_Type::Int{ 6 } },
+		{ MU8STR("minecraft:chest_minecart"),			NBT_Type::Int{ 8 } },
+		{ MU8STR("minecraft:hopper_minecart"),			NBT_Type::Int{ 1 } },
+		{ MU8STR("minecraft:furnace_minecart"),			NBT_Type::Int{ 6 } },
+		{ MU8STR("minecraft:tnt_minecart"),				NBT_Type::Int{ 6 } },
+		{ MU8STR("minecraft:spawner_minecart"),			NBT_Type::Int{ 6 } },
+		{ MU8STR("minecraft:command_block_minecart"),	NBT_Type::Int{ 6 } },
+	};
+
+	auto itFind = mapDisplayOffset.find(strEntityId);
+	return itFind != mapDisplayOffset.end() ? itFind->second : NBT_Type::Int{ 6 };
+}

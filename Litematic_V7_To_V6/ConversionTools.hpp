@@ -550,6 +550,14 @@ void NoZeroIntCommit(NBT_Type::Compound &data, NBT_Type::Int &value)
 	}
 }
 
+void NoEmptyCompoundMergeCommit(NBT_Type::Compound &data, NBT_Type::Compound &value)
+{
+	if (!value.Empty())
+	{
+		data.Merge(std::move(value));
+	}
+}
+
 template<typename T, auto Func = NoneValue{}>
 struct ContextSlot//用于context的槽位
 {
