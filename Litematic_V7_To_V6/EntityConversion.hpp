@@ -395,8 +395,11 @@ void ProcessIdMappings(NBT_Type::String &strIdVal, NBT_Type::Compound &cpdV6TagR
 				break;//其它映射
 			}
 
-			//至少匹配一个
+			//映射id
+			NBT_Type::String strItemId = std::move(strIdVal);
+			strIdVal = MU8STR("minecraft:potion");
 			
+			//至少匹配一个
 			//查找Item，确认id
 			auto *pItem = cpdV6TagRoot.HasCompound(MU8STRV("Item"));
 			if (pItem == NULL)//没信息，不管
@@ -408,15 +411,12 @@ void ProcessIdMappings(NBT_Type::String &strIdVal, NBT_Type::Compound &cpdV6TagR
 			auto *pId = pItem->HasString(MU8STRV("id"));
 			if (pId == NULL)
 			{
-				pItem->PutString(MU8STRV("id"), strIdVal);
+				pItem->PutString(MU8STRV("id"), std::move(strItemId));
 			}
 			else
 			{
-				*pId = strIdVal;
+				*pId = std::move(strItemId);
 			}
-
-			//最后设置实体id，前面需要用到原始实体id作为物品id，所以最后修改
-			strIdVal = MU8STR("minecraft:potion");
 
 			return;//完成返回
 		} while (false);
