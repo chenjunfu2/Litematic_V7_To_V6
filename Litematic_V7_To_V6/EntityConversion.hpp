@@ -302,9 +302,9 @@ void ProcessEntityDropChances(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::S
 		case HandArmorSlot::head:
 			listArmorDrops[3] = AsFloat(nodeV7Val);
 			break;
-			//case HandArmorSlot::body: //ignored
+			//case HandArmorSlot::body: //drop
 			//	break;
-			//case HandArmorSlot::saddle: //ignored
+			//case HandArmorSlot::saddle: //drop
 			//	break;
 		case HandArmorSlot::unknown:
 			continue;
@@ -1078,6 +1078,8 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("beam_target"),			R::RenameTransfer<MU8RAW("BeamTarget"),			ProcessBlockPos> },
 		{ MU8STRV("wander_target"),			R::RenameTransfer<MU8RAW("WanderTarget"),		ProcessBlockPos> },
 		{ MU8STRV("patrol_target"),			R::RenameTransfer<MU8RAW("PatrolTarget"),		ProcessBlockPos> },
+
+		{ MU8STRV("SaddleItem"),			R::RenameTransfer<MU8RAW("SaddleItem"),			ProcessSingleItem> },
 
 		{ MU8STRV("DuplicationCooldown"),	R::RenameTransfer<MU8RAW("DuplicationCooldown"),	ProcessDuplicationCooldown, WMergeData> },//低版本补一下CanDuplicate，何意味Ojang
 
