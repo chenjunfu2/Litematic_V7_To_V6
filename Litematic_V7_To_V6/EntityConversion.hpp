@@ -639,22 +639,18 @@ void ProcessPassengers(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &
 void ProcessSpawnData(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	//仅转换实体部分，剩下全迁移
-	auto bSucc = TryTransfer<NBT_TAG::Compound, NBT_TAG::Compound>(
-		cpdV7Tag, cpdV6Tag, MU8STRV("entity"),
-		[&](auto &cpdV7, auto &cpdV6)
-		{
-			ProcessEntity(cpdV7, cpdV6, iV7McDataVersion);
-			return true;
-		}
-	) != NULL;
-
-	if (bSucc)
+	cpdV6Tag = std::move(cpdV7Tag);
+	auto *pEntity = cpdV6Tag.HasCompound(MU8STRV("entity"));
+	if (pEntity == NULL)
 	{
-		cpdV7Tag.Remove(MU8STRV("entity"));
+		return;
 	}
 
-	//合并其余部分
-	cpdV6Tag.Merge(std::move(cpdV7Tag));
+	NBT_Type::Compound cpdV6;
+	ProcessEntity(*pEntity, cpdV6, iV7McDataVersion);
+	//覆盖
+	*pEntity = std::move(cpdV6);
+
 	return;
 }
 
