@@ -577,11 +577,6 @@ void ProcessEntitySlotItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag
 	}
 }
 
-void ProcessFallDistance(NBT_Type::Double &dV7Tag, NBT_Type::Float &fV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
-{
-	fV6Tag = (NBT_Type::Float)dV7Tag;//cast
-}
-
 bool ProcessFireworksItem(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	return Invoker::ProcessWithOut<ProcessSingleItem>(cpdV7Tag, cpdV6Tag, iV7McDataVersion) == ProcessResult::Done;
@@ -1099,8 +1094,9 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("home_pos"),				R::Inject<ProcessBlockPosExternal<MU8RAW("HomePos")>, RV7Key, WV6Parent> },
 		{ MU8STRV("sleeping_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("Sleeping")>, RV7Key, WV6Parent> },
 		
+		{ MU8STRV("fall_distance"),			R::RenameCast<MU8RAW("FallDistance"), NBT_TAG::Double, NBT_TAG::Float> },
+
 		{ MU8STRV("Passengers"),			R::RenameTransfer<MU8RAW("Passengers"),		ProcessPassengers> },
-		{ MU8STRV("fall_distance"),			R::RenameTransfer<MU8RAW("FallDistance"),	ProcessFallDistance> },
 		{ MU8STRV("flower_pos"),			R::RenameTransfer<MU8RAW("FlowerPos"),		ProcessBlockPos> },
 		{ MU8STRV("hive_pos"),				R::RenameTransfer<MU8RAW("HivePos"),		ProcessBlockPos> },
 		{ MU8STRV("Item"),					R::RenameTransfer<MU8RAW("Item"),			ProcessSingleItem> },
@@ -1120,7 +1116,7 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("Attributes"),			R::RenameTransfer<MU8RAW("Attributes"),		ProcessAttributes,	REntityId> },//1.21-（不包含1.21）
 
 		{ MU8STRV("potion_contents"),		R::Inject<ProcessAreaEffectCloud, RV7Key, WV6Parent> },
-		{ MU8STRV("item"),					R::Inject<ProcessEntityItem, RV7Key, WV6Parent, REntityId> },//特别注意是小写item，部分需要转到根部，物品展示框、ItemDisplay等用到
+		{ MU8STRV("item"),					R::Inject<ProcessEntityItem, RV7Key, WV6Parent, REntityId> },//特别注意是小写item，部分需要转到根部，物品展示框、ItemDisplay、药水箭等用到
 		{ MU8STRV("TNTFuse"),				R::Inject<ProcessFuse, RV7Key, WV6Parent, REntityId> },
 		{ MU8STRV("fuse"),					R::Inject<ProcessFuse, RV7Key, WV6Parent, REntityId> },
 		{ MU8STRV("body_armor_item"),		R::Inject<ProcessBodyArmorItem, RV7Key, WV6Parent, REntityId> },//1.20.5~1.21.4
