@@ -197,26 +197,29 @@ void ProcessTileEntity(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compou
 
 	const static TileEntityMapping mapProcess =
 	{
-		{ MU8STR("custom_name"),				R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },
-		{ MU8STR("CustomName"),					R::RenameTransfer<MU8RAW("CustomName"),	ProcessTextComponentTag> },//高版本仍有麻将忘记改名的遗留物
+		{ MU8STRV("custom_name"),				R::RenameTransfer<MU8RAW("CustomName"),			ProcessTextComponentTag> },
+		{ MU8STRV("CustomName"),				R::RenameTransfer<MU8RAW("CustomName"),			ProcessTextComponentTag> },
 
-		{ MU8STR("ticks_since_song_started"),	R::Inject<ProcessJukebox, RV7Key, WV6Parent> }, //唱片机特殊处理
+		{ MU8STRV("SpawnData"),					R::RenameTransfer<MU8RAW("SpawnData"),			ProcessSpawnData>},
+		{ MU8STRV("SpawnPotentials"),			R::RenameTransfer<MU8RAW("SpawnPotentials"),	ProcessSpawnPotentials>},
 
-		{ MU8STR("Items"),						R::RenameTransfer<MU8RAW("Items"),		ProcessItems<NBT_Type::Byte{ 0 }>> },
-		{ MU8STR("patterns"),					R::RenameTransfer<MU8RAW("Patterns"),	ProcessPatterns> },
-		{ MU8STR("profile"),					R::RenameTransfer<MU8RAW("SkullOwner"),	ProcessSkullProfile> },
-		{ MU8STR("flower_pos"),					R::RenameTransfer<MU8RAW("FlowerPos"),	ProcessBlockPos> },
-		{ MU8STR("exit_portal"),				R::RenameTransfer<MU8RAW("ExitPortal"),	ProcessBlockPos> },
-		{ MU8STR("bees"),						R::RenameTransfer<MU8RAW("Bees"),		ProcessBees> },
-		{ MU8STR("item"),						R::RenameTransfer<MU8RAW("item"),		ProcessSingleItem> },
-		{ MU8STR("RecordItem"),					R::RenameTransfer<MU8RAW("RecordItem"),	ProcessSingleItem> },
-		{ MU8STR("Book"),						R::RenameTransfer<MU8RAW("Book"),		ProcessSingleItem> },
+		{ MU8STRV("ticks_since_song_started"),	R::Inject<ProcessJukebox, RV7Key, WV6Parent> }, //唱片机特殊处理
 
-		{ MU8STR("front_text"),					R::RenameTransfer<MU8RAW("front_text"),	ProcessSignText> },
-		{ MU8STR("back_text"),					R::RenameTransfer<MU8RAW("back_text"),	ProcessSignText> },
+		{ MU8STRV("Items"),						R::RenameTransfer<MU8RAW("Items"),				ProcessItems<NBT_Type::Byte{ 0 }>> },
+		{ MU8STRV("patterns"),					R::RenameTransfer<MU8RAW("Patterns"),			ProcessPatterns> },
+		{ MU8STRV("profile"),					R::RenameTransfer<MU8RAW("SkullOwner"),			ProcessSkullProfile> },
+		{ MU8STRV("flower_pos"),				R::RenameTransfer<MU8RAW("FlowerPos"),			ProcessBlockPos> },
+		{ MU8STRV("exit_portal"),				R::RenameTransfer<MU8RAW("ExitPortal"),			ProcessBlockPos> },
+		{ MU8STRV("bees"),						R::RenameTransfer<MU8RAW("Bees"),				ProcessBees> },
+		{ MU8STRV("item"),						R::RenameTransfer<MU8RAW("item"),				ProcessSingleItem> },
+		{ MU8STRV("RecordItem"),				R::RenameTransfer<MU8RAW("RecordItem"),			ProcessSingleItem> },
+		{ MU8STRV("Book"),						R::RenameTransfer<MU8RAW("Book"),				ProcessSingleItem> },
 
-		{ MU8STR("primary_effect"),				R::RenameTransfer<MU8RAW("Primary"),	ProcessBeaconEffect> },
-		{ MU8STR("secondary_effect"),			R::RenameTransfer<MU8RAW("Secondary"),	ProcessBeaconEffect> },
+		{ MU8STRV("front_text"),				R::RenameTransfer<MU8RAW("front_text"),			ProcessSignText> },
+		{ MU8STRV("back_text"),					R::RenameTransfer<MU8RAW("back_text"),			ProcessSignText> },
+
+		{ MU8STRV("primary_effect"),			R::RenameTransfer<MU8RAW("Primary"),			ProcessBeaconEffect> },
+		{ MU8STRV("secondary_effect"),			R::RenameTransfer<MU8RAW("Secondary"),			ProcessBeaconEffect> },
 	};
 
 	TileEntityCtx ctx{};

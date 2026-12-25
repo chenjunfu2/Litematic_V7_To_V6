@@ -655,60 +655,6 @@ void ProcessPassengers(NBT_Type::List &listV7EntityData, NBT_Type::List &listV6E
 	);
 }
 
-void ProcessSpawnData(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
-{
-	//仅转换实体部分，剩下全迁移
-	cpdV6Tag = std::move(cpdV7Tag);
-	auto *pEntity = cpdV6Tag.HasCompound(MU8STRV("entity"));
-	if (pEntity == NULL)
-	{
-		return;
-	}
-
-	NBT_Type::Compound cpdV6;
-	ProcessEntity(*pEntity, cpdV6, iV7McDataVersion);
-	//覆盖
-	*pEntity = std::move(cpdV6);
-
-	return;
-}
-
-void ProcessSpawnPotentials(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
-{
-	//仅转换实体部分，剩下全迁移
-	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
-		listV7Tag,
-		listV6Tag,
-		[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
-		{
-			//首先迁移
-			cpdV6Entry = std::move(cpdV7Entry);
-
-			//然后修改v6中的data.entity
-			auto *pData = cpdV6Entry.HasCompound(MU8STRV("data"));
-			if (pData == NULL)
-			{
-				return true;//没有直接过（保存）
-			}
-
-			auto *pEntity = pData->HasCompound(MU8STRV("entity"));
-			if (pEntity == NULL)
-			{
-				return true;//没有直接过（保存）
-			}
-
-			//开转
-			NBT_Type::Compound cpdV6Entity;//必须保证输出不等于输入
-			ProcessEntity(*pEntity, cpdV6Entity, iV7McDataVersion);
-
-			//完成后覆盖
-			*pEntity = std::move(cpdV6Entity);
-
-			return true;
-		}
-	);
-}
-
 bool ProcessBlockState(NBT_Node &nodeV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	return ProcessBlock(nodeV7Tag, cpdV6Tag, iV7McDataVersion);
