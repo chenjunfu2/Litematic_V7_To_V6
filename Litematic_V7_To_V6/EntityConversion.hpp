@@ -1031,6 +1031,11 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("inBlockState"),			R::RenameTransfer<MU8RAW("inBlockState"),		ProcessBlockState> },
 		{ MU8STRV("DisplayState"),			R::RenameTransfer<MU8RAW("DisplayState"),		ProcessBlockState> },
 
+		//blockpos
+		{ MU8STRV("beam_target"),			R::RenameTransfer<MU8RAW("BeamTarget"),			ProcessBlockPos> },
+		{ MU8STRV("wander_target"),			R::RenameTransfer<MU8RAW("WanderTarget"),		ProcessBlockPos> },
+		{ MU8STRV("patrol_target"),			R::RenameTransfer<MU8RAW("PatrolTarget"),		ProcessBlockPos> },
+
 		{ MU8STRV("has_egg"),				R::RenameMove<MU8RAW("HasEgg")> },
 		{ MU8STRV("life_ticks"),			R::RenameMove<MU8RAW("LifeTicks")> },
 		{ MU8STRV("size"),					R::RenameMove<MU8RAW("Size")> },
@@ -1063,7 +1068,7 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("attributes"),			R::RenameTransfer<MU8RAW("Attributes"),		ProcessAttributes, REntityId> },
 
 		{ MU8STRV("potion_contents"),		R::Inject<ProcessAreaEffectCloud, RV7Key, WV6Parent> },
-		{ MU8STRV("item"),					R::Inject<ProcessEntityItem, RV7Key, WV6Parent, REntityId> },//特别注意是小写item，部分需要转到根部，物品展示框、TextDisplay等用到
+		{ MU8STRV("item"),					R::Inject<ProcessEntityItem, RV7Key, WV6Parent, REntityId> },//特别注意是小写item，部分需要转到根部，物品展示框、ItemDisplay等用到
 		{ MU8STRV("TNTFuse"),				R::Inject<ProcessFuse, RV7Key, WV6Parent, REntityId> },
 		{ MU8STRV("fuse"),					R::Inject<ProcessFuse, RV7Key, WV6Parent, REntityId> },
 		{ MU8STRV("body_armor_item"),		R::Inject<ProcessBodyArmorItem, RV7Key, WV6Parent, REntityId> },//1.20.5~1.21.4
