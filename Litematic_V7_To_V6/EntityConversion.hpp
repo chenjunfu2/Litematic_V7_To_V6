@@ -506,6 +506,22 @@ void ProcessAttributes(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, con
 		listV6Tag,
 		[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
 		{
+			if (iV7McDataVersion < MC_1_21_0_MINECRAFT_DATA_VERSION)//1.21-（不包含1.21），仅映射Name即可
+			{
+				//迁移全部
+				cpdV6Entry = std::move(cpdV7Entry);
+
+				//仅映射Name（如果有）
+				auto *pName = cpdV6Entry.HasString(MU8STRV("Name"));
+				if (pName != NULL)
+				{
+					*pName = AttributeNameMap(std::move(*pName));//总是映射，没有则自动透传
+				}
+
+				return true;//continue
+			}
+			//else 1.21+ ->
+
 			(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
 				cpdV7Entry, MU8STRV("id"),
 				cpdV6Entry, MU8STRV("Name"),
@@ -1100,7 +1116,8 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("custom_particle"),		R::RenameTransfer<MU8RAW("Particle"),		ProcessAreaEffectCloudParticle> },
 		
 		
-		{ MU8STRV("attributes"),			R::RenameTransfer<MU8RAW("Attributes"),		ProcessAttributes, REntityId> },
+		{ MU8STRV("attributes"),			R::RenameTransfer<MU8RAW("Attributes"),		ProcessAttributes,	REntityId> },
+		{ MU8STRV("Attributes"),			R::RenameTransfer<MU8RAW("Attributes"),		ProcessAttributes,	REntityId> },//1.21-（不包含1.21）
 
 		{ MU8STRV("potion_contents"),		R::Inject<ProcessAreaEffectCloud, RV7Key, WV6Parent> },
 		{ MU8STRV("item"),					R::Inject<ProcessEntityItem, RV7Key, WV6Parent, REntityId> },//特别注意是小写item，部分需要转到根部，物品展示框、ItemDisplay等用到
