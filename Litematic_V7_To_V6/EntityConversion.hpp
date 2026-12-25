@@ -1094,7 +1094,8 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("home_pos"),				R::Inject<ProcessBlockPosExternal<MU8RAW("HomePos")>, RV7Key, WV6Parent> },
 		{ MU8STRV("sleeping_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("Sleeping")>, RV7Key, WV6Parent> },
 		
-		{ MU8STRV("fall_distance"),			R::RenameCast<MU8RAW("FallDistance"), NBT_TAG::Double, NBT_TAG::Float> },
+		{ MU8STRV("fall_distance"),			R::RenameCast<MU8RAW("FallDistance"),	NBT_TAG::Double,	NBT_TAG::Float> },
+		{ MU8STRV("Dir"),					R::RenameCast<MU8RAW("Dir"),			NBT_TAG::Byte,		NBT_TAG::Int> },
 
 		{ MU8STRV("Passengers"),			R::RenameTransfer<MU8RAW("Passengers"),		ProcessPassengers> },
 		{ MU8STRV("flower_pos"),			R::RenameTransfer<MU8RAW("FlowerPos"),		ProcessBlockPos> },
