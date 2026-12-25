@@ -16,7 +16,7 @@
 
 //前向声明
 bool BlockNameMap(const NBT_Type::String &strBlockName, NBT_Type::String &strMappedBlockName, const NBT_Type::Int iV7McDataVersion);
-void ProcessBlock(NBT_Type::Compound &cpdV7BlockData, NBT_Type::Compound &cpdV6BlockData, const NBT_Type::Int iV7McDataVersion);
+[[nodiscard]] bool ProcessBlock(NBT_Node &nodeV7BlockData, NBT_Type::Compound &cpdV6BlockData, const NBT_Type::Int iV7McDataVersion);
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion);
 void ProcessTileEntity(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compound &cpdV6TileEntityData, const NBT_Type::Int iV7McDataVersion);
 void ProcessComponentsTag(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::String &strItemId, const NBT_Type::Int iV7McDataVersion);

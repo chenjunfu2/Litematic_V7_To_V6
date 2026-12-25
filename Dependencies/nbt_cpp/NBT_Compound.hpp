@@ -405,7 +405,7 @@ public:
 	/// 具体行为请参考std::unordered_map关于merge的说明
 	void Merge(NBT_Compound &&_Move)
 	{
-		Compound::reserve(Compound::size() + _Copy.size());
+		Compound::reserve(Compound::size() + _Move.size());
 		Compound::merge(std::move(_Move));
 	}
 

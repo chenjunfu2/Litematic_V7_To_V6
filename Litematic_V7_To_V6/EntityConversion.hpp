@@ -631,9 +631,17 @@ bool ProcessLeash(NBT_Node &nodeV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_T
 	}
 }
 
-void ProcessPassengers(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+void ProcessPassengers(NBT_Type::List &listV7EntityData, NBT_Type::List &listV6EntityData, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
-	return ProcessEntity(cpdV7EntityData, cpdV6EntityData, iV7McDataVersion);//递归到实体根
+	TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+		listV7EntityData,
+		listV6EntityData,
+		[&](auto &cpdV7Entry, auto &cpdV6Entry, size_t i)
+		{
+			ProcessEntity(cpdV7Entry, cpdV6Entry, iV7McDataVersion);//递归到实体根
+			return true;
+		}
+	);
 }
 
 void ProcessSpawnData(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
@@ -690,6 +698,11 @@ void ProcessSpawnPotentials(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag
 	);
 }
 
+bool ProcessBlockState(NBT_Node &nodeV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	return ProcessBlock(nodeV7Tag, cpdV6Tag, iV7McDataVersion);
+}
+
 void ProcessAreaEffectCloud(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::String &strV7TagKey, NBT_Type::Compound &cpdV6TagRoot, const NBT_Type::Int iV7McDataVersion, ProcessTag)
 {
 	(void)TryRenameMove<NBT_TAG::String>(cpdV7TagVal, MU8STRV("potion"), cpdV6TagRoot, MU8STRV("Potion"));//这也是写根部（下面也）
@@ -709,26 +722,21 @@ ProcessResult ProcessAreaEffectCloudParticle(NBT_Type::Compound &cpdV7Tag, NBT_T
 {
 	static constexpr auto SerializeAecBlockState = +[](NBT_Node &nodeV7BlockState, const NBT_Type::Int iV7McDataVersion) -> NBT_Type::String
 	{
-		if (nodeV7BlockState.IsString())//直接是字符串
-		{
-			return nodeV7BlockState.GetString();
-		}
-
-		if (!nodeV7BlockState.IsCompound())//否则必须是compound
-		{
-			return {};
-		}
-
 		NBT_Type::Compound cpdV6BlockState;
-		ProcessBlock(nodeV7BlockState.GetCompound(), cpdV6BlockState, iV7McDataVersion);
-
-		NBT_Type::String *pName = cpdV6BlockState.HasString(MU8STRV("Name"));
-		if (pName == NULL)
+		if (!ProcessBlock(nodeV7BlockState, cpdV6BlockState, iV7McDataVersion))
 		{
 			return {};
 		}
 
-		NBT_Type::String strOut = std::move(*pName);
+		NBT_Type::String strOut{};
+		if (auto *pName = cpdV6BlockState.HasString(MU8STRV("Name")); pName != NULL)
+		{
+			strOut = std::move(*pName);
+		}
+		else
+		{
+			return {};
+		}
 
 		const NBT_Type::Compound *pProperties = cpdV6BlockState.HasCompound(MU8STRV("Properties"));
 		if (pProperties == NULL || pProperties->Empty())
@@ -1012,8 +1020,15 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("custom_name"),			R::RenameTransfer<MU8RAW("CustomName"),			ProcessTextComponentTag> },
 		{ MU8STRV("CustomName"),			R::RenameTransfer<MU8RAW("CustomName"),			ProcessTextComponentTag> },
 		{ MU8STRV("active_effects"),		R::RenameTransfer<MU8RAW("ActiveEffects"),		ProcessEffectsList> },
-		{ MU8STRV("SpawnData"),				R::RenameTransfer<MU8RAW("SpawnData"),			ProcessSpawnPotentials> },//迁移entity
+		{ MU8STRV("SpawnData"),				R::RenameTransfer<MU8RAW("SpawnData"),			ProcessSpawnData> },//迁移entity
 		{ MU8STRV("SpawnPotentials"),		R::RenameTransfer<MU8RAW("SpawnPotentials"),	ProcessSpawnPotentials> },//迁移data.entity
+
+		//blockstate
+		{ MU8STRV("block_state"),			R::RenameTransfer<MU8RAW("block_state"),		ProcessBlockState> },
+		{ MU8STRV("BlockState"),			R::RenameTransfer<MU8RAW("BlockState"),			ProcessBlockState> },
+		{ MU8STRV("carriedBlockState"),		R::RenameTransfer<MU8RAW("carriedBlockState"),	ProcessBlockState> },
+		{ MU8STRV("inBlockState"),			R::RenameTransfer<MU8RAW("inBlockState"),		ProcessBlockState> },
+		{ MU8STRV("DisplayState"),			R::RenameTransfer<MU8RAW("DisplayState"),		ProcessBlockState> },
 
 		{ MU8STRV("has_egg"),				R::RenameMove<MU8RAW("HasEgg")> },
 		{ MU8STRV("life_ticks"),			R::RenameMove<MU8RAW("LifeTicks")> },

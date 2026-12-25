@@ -40,15 +40,17 @@ bool ProcessRegion(NBT_Type::Compound &cpdV7RegionData, NBT_Type::Compound &cpdV
 		}
 
 		auto &listV6BlockStatePalette = cpdV6RegionData.PutList(MU8STR("BlockStatePalette"), {}).first->second.GetList();
-		TryTransferList<NBT_TAG::Compound, NBT_TAG::Compound>(
+		TryTransferList<NBT_TAG::ENUM_END, NBT_TAG::ENUM_END>(
 			*pBlockStatePalette,
 			listV6BlockStatePalette,
-			[&](auto &cpdV7BlockState, auto &cpdV6BlockState, size_t i)
+			[&](auto &nodeV7BlockState, auto &nodeV6BlockState, size_t i)
 			{
-				ProcessBlock(cpdV7BlockState, cpdV6BlockState, iV7McDataVersion);
+				if (!ProcessBlock(nodeV7BlockState, nodeV6BlockState.SetCompound(), iV7McDataVersion))//失败必须fallback原样保留，方块调色板需要维持索引不变
+				{
+					nodeV6BlockState = std::move(nodeV7BlockState);//fallback
+				}
 				return true;
-			},
-			KeepElement{}//fallback
+			}
 		);
 	} while (false);
 
