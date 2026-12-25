@@ -1019,6 +1019,14 @@ ProcessResult ProcessAreaEffectCloudParticle(NBT_Type::Compound &cpdV7Tag, NBT_T
 	return ProcessResult::Done;
 }
 
+void ProcessDuplicationCooldown(NBT_Type::Long &lV7Tag, NBT_Type::Long &lV6Tag, NBT_Type::Compound &cpdV6MergeData, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	lV6Tag = std::move(lV7Tag);
+
+	//顺手的事
+	cpdV6MergeData.PutByte(MU8STRV("CanDuplicate"), NBT_Type::Byte{ lV6Tag == 0l });
+}
+
 //TODO:实体部分修正
 void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV6EntityData, const NBT_Type::Int iV7McDataVersion)
 {
@@ -1060,10 +1068,14 @@ void ProcessEntity(NBT_Type::Compound &cpdV7EntityData, NBT_Type::Compound &cpdV
 		{ MU8STRV("wander_target"),			R::RenameTransfer<MU8RAW("WanderTarget"),		ProcessBlockPos> },
 		{ MU8STRV("patrol_target"),			R::RenameTransfer<MU8RAW("PatrolTarget"),		ProcessBlockPos> },
 
+		{ MU8STRV("DuplicationCooldown"),	R::RenameTransfer<MU8RAW("DuplicationCooldown"),	ProcessDuplicationCooldown, WMergeData> },//低版本补一下CanDuplicate，何意味Ojang
+
 		{ MU8STRV("has_egg"),				R::RenameMove<MU8RAW("HasEgg")> },
 		{ MU8STRV("life_ticks"),			R::RenameMove<MU8RAW("LifeTicks")> },
 		{ MU8STRV("size"),					R::RenameMove<MU8RAW("Size")> },
 		{ MU8STRV("owner"),					R::RenameMove<MU8RAW("Owner")> },//迁移一下
+		{ MU8STRV("angry_at"),				R::RenameMove<MU8RAW("AngryAt")> },//UUID [I] size:4
+		//{ MU8STRV("anger_end_time"),				R::???<MU8RAW("AngerTime")> },//根据实际情况，此项无法转换，一个是绝对值时间一个是倒计时，忽略即可
 		
 		{ MU8STRV("anchor_pos"),			R::Inject<ProcessBlockPosExternal<MU8RAW("A")>, RV7Key, WV6Parent> },
 		{ MU8STRV("block_pos"),				R::Inject<ProcessBlockPosExternal<MU8RAW("Tile")>, RV7Key, WV6Parent> },
