@@ -13,13 +13,13 @@ bool ProcessRegion(NBT_Type::Compound &cpdV7RegionData, NBT_Type::Compound &cpdV
 	//这两个必须有，否则失败
 	if (!TryMove<NBT_TAG::Compound>(cpdV7RegionData, cpdV6RegionData, MU8STR("Position")))
 	{
-		strErrorMessage = "Position not found!\n";
+		strErrorMessage = "Position not found!";
 		return false;
 	}
 
 	if (!TryMove<NBT_TAG::Compound>(cpdV7RegionData, cpdV6RegionData, MU8STR("Size")))
 	{
-		strErrorMessage = "Size not found!\n";
+		strErrorMessage = "Size not found!";
 		return false;
 	}
 

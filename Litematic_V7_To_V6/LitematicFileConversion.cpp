@@ -141,6 +141,14 @@ bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File)
 			return false;
 		}
 
+		//压缩数据
+		std::vector<uint8_t> vFileV6Stream{};
+		if (!NBT_IO::CompressDataNoThrow(vFileV6Stream, vDataV6Stream))
+		{
+			fprintf(stderr, "Unable to compress data stream!\n");
+			return false;
+		}
+
 		//查找合法文件
 		std::string sV6FilePath{};
 		{
@@ -154,14 +162,6 @@ bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File)
 				fprintf(stderr, "Unable to find a valid file name or lack of permission!\n");
 				return false;
 			}
-		}
-
-		//压缩数据
-		std::vector<uint8_t> vFileV6Stream{};
-		if (!NBT_IO::CompressDataNoThrow(vFileV6Stream, vDataV6Stream))
-		{
-			fprintf(stderr, "Unable to compress data stream!\n");
-			return false;
 		}
 
 		//写入数据

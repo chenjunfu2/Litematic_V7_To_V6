@@ -161,7 +161,7 @@ int main(int argc, char *argv[])
 	CodeTimer t;
 	for (int i = iBegin; i < argc; ++i)
 	{
-		printf("\n[%d]: [%s]\n", i - iBegin, argv[i]);
+		printf("\n[%d]: [%s]\n", i - iBegin + 1, argv[i]);
 		t.Start();
 		iSuccess += (int)CallFuncNoThrow(ConvertLitematicFile_V7_To_V6, argv[i]);
 		t.Stop();

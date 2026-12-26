@@ -167,7 +167,8 @@ bool ProcessSignText(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag,
 		NBT_Type::String strJsonTemp{};
 		if (!ProcessTextComponent(itV6, strJsonTemp, iV7McDataVersion))//nbt格式转化为json数据组件，字符串格式进行转义
 		{
-			continue;//失败跳过（保持原数据不变），处理下一个
+			itV6.SetString(NBTJsonHelper::RawStringToJsonString(MU8STR("")));//失败置空，保持列表元素类型单一
+			continue;//处理下一个
 		}
 
 		//成功，重设为json
