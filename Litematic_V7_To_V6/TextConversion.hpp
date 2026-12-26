@@ -352,3 +352,4 @@ bool ProcessTextComponent(NBT_Node &nodeTextComponent, NBT_Type::String &strRawJ
 
 	return true;
 }
+//TODO:文本组件
