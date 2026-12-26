@@ -257,6 +257,97 @@ bool ProcessHoverEvent(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Ta
 	return true;
 }
 
+
+
+NBT_Type::Compound MakeEmptyTextComponent(void)
+{
+	return NBT_Type::Compound{ { MU8STRV("text"), MU8STR("") }, };
+}
+
+//统一fallback为目标对象根，列表返回其余元素，并在外层作为extra
+void ExtractFallbackRoot(NBT_Node &nodeFallback, NBT_Type::Compound &cpdRoot, NBT_Type::List &listSiblings)
+{
+	switch (nodeFallback.GetTag())
+	{
+	case NBT_TAG::List://列表根第一个元素是根组件，其余元素是siblings
+		{
+			auto &listFallback = nodeFallback.GetList();
+			if (listFallback.Empty())
+			{
+				cpdRoot = MakeEmptyTextComponent();
+				break;
+			}
+
+			//递归第一层
+			ExtractFallbackRoot(listFallback.Get(0), cpdRoot, listSiblings);
+
+			//其余放入sibilings
+			for (size_t i = 1; i < listFallback.Size(); ++i)
+			{
+				listSiblings.AddBack(std::move(listFallback.Get(i)));
+			}
+		}
+		break;
+	case NBT_TAG::String:
+		cpdRoot.PutString(MU8STRV("text"), std::move(nodeFallback.GetString()));
+		break;
+	case NBT_TAG::Compound:
+		cpdRoot = std::move(nodeFallback.GetCompound());
+		break;
+	default:
+		cpdRoot = MakeEmptyTextComponent();
+		break;
+	}
+}
+
+//fallback根内容/样式为用外层style覆盖，fallback siblings做外层extra。
+void MergeObjectFallback(NBT_Type::Compound &cpdOuter, NBT_Node &nodeFallback, NBT_Type::Compound &cpdRoot)
+{
+	NBT_Type::List listFallbackSiblings{};
+	ExtractFallbackRoot(nodeFallback, cpdRoot, listFallbackSiblings);
+
+	static const NBT_Type::String::View sArrTextStyleKeys[] =
+	{
+		MU8STRV("color"),
+		MU8STRV("shadow_color"),
+		MU8STRV("bold"),
+		MU8STRV("italic"),
+		MU8STRV("underlined"),
+		MU8STRV("strikethrough"),
+		MU8STRV("obfuscated"),
+		MU8STRV("clickEvent"),
+		MU8STRV("hoverEvent"),
+		MU8STRV("insertion"),
+		MU8STRV("font"),
+	};
+
+	//外层style覆盖fallback
+	for (const auto &key : sArrTextStyleKeys)
+	{
+		if (auto *pStyle = cpdOuter.Has(key))
+		{
+			cpdRoot.Put(key, *pStyle);
+		}
+	}
+
+	//解出extra，没有则添加
+	auto &listExtra = cpdRoot.TryPutList(MU8STRV("extra"), NBT_Type::List{}).first->second.GetList();
+
+	//siblings合并
+	listExtra.Merge(std::move(listFallbackSiblings));
+
+	//外层extra合并
+	if (auto *pOuterExtra = cpdOuter.HasList(MU8STRV("extra")); pOuterExtra != NULL)
+	{
+		listExtra.Merge(std::move(*pOuterExtra));
+	}
+
+	if (listExtra.Empty())
+	{
+		cpdRoot.Remove(MU8STRV("extra"));
+	}
+}
+
 //进行映射，因为所有文本注解都从这里转换，MC WIKI已经无法提供更多信息，从Java多版本源代码分析格式变动
 void ProcessTextComponentConversion(NBT_Node &nodeTextComponent, NBT_Node &nodeTextConversion, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
@@ -272,14 +363,56 @@ void ProcessTextComponentConversion(NBT_Node &nodeTextComponent, NBT_Node &nodeT
 		{ MU8STRV("extra"),			R::RenameTransfer<MU8RAW("extra"),		ProcessTextComponentConversion> },//此处递归，因为extra是递归结构，内部可以继续存储TextComponentTag
 		{ MU8STRV("with"),			R::RenameTransfer<MU8RAW("with"),		ProcessTextComponentConversion> },//此处递归，因为with是递归结构，内部可以继续存储TextComponentTag
 		{ MU8STRV("separator"),		R::RenameTransfer<MU8RAW("separator"),	ProcessTextComponentConversion> },//此处递归，因为separator是递归结构，内部可以继续存储TextComponentTag
+		{ MU8STRV("fallback"),		R::RenameTransfer<MU8RAW("fallback"),	ProcessTextComponentConversion> },//此处递归，因为fallback是递归结构，内部可以继续存储TextComponentTag
 	};
 
 	switch (nodeTextComponent.GetTag())
 	{
 	case NBT_TAG::Compound:
 		{
+			auto &cpdTextConversion = nodeTextConversion.SetCompound();
+
 			TextComponentCtx ctx{};
-			mapProcess.DoMapping(GetCompound(nodeTextComponent), nodeTextConversion.SetCompound(), ctx, iV7McDataVersion);
+			mapProcess.DoMapping(GetCompound(nodeTextComponent), cpdTextConversion, ctx, iV7McDataVersion);
+
+			//至少包含其中之一的字段
+			static const NBT_Type::String::View svArrKeyTest[] =
+			{
+				MU8STRV("text"),
+				MU8STRV("translate"),
+				MU8STRV("score"),
+				MU8STRV("selector"),
+				MU8STRV("keybind"),
+				MU8STRV("nbt"),
+			};
+
+			bool bHasAtLeastOne = false;
+			for (const auto &key : svArrKeyTest)
+			{
+				if (cpdTextConversion.Contains(key))
+				{
+					bHasAtLeastOne = true;
+				}
+			}
+
+			if (bHasAtLeastOne)
+			{
+				break;
+			}
+
+			//一个都没有，为了防止解析错误，至少添加一个
+			//首先检查fallback是否存在，存在用fallback内容替换当前
+			auto *pFallback = cpdTextConversion.Has(MU8STRV("fallback"));
+			if (pFallback != NULL)
+			{
+				NBT_Type::Compound cpdMerged{};
+				MergeObjectFallback(cpdTextConversion, *pFallback, cpdMerged);
+				cpdTextConversion = std::move(cpdMerged);
+				break;
+			}
+
+			//啥也没有，只能走默认空text回退
+			cpdTextConversion.PutString(MU8STRV("text"), MU8STR(""));
 		}
 		break;
 	case NBT_TAG::List://对每个list项递归处理
@@ -321,10 +454,11 @@ bool IsBoolKey(const NBT_Type::String &key)
 }
 
 //内部函数：调用语义，如果目标只接受字符串，那么直接完整调用，否则如果目标本身是字符串列表，就应该外部解包后挨个调用
+//备注，1.21.5前的JSON字符串混入了新组件格式，根据实际情况，极度复杂，选择放弃处理。
 bool ProcessTextComponent(NBT_Node &nodeTextComponent, NBT_Type::String &strRawJsonText, const NBT_Type::Int iV7McDataVersion)
 {
 	NBT_Node nodeTextConversion{};
-	Invoker::ProcessOrMove<ProcessTextComponentConversion>(nodeTextComponent, nodeTextConversion, iV7McDataVersion);//进行全部的映射转换
+	Invoker::ProcessSuccOnly<ProcessTextComponentConversion>(nodeTextComponent, nodeTextConversion, iV7McDataVersion);//进行全部的映射转换
 
 	switch (nodeTextConversion.GetTag())
 	{
