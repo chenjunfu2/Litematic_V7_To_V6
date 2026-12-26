@@ -71,9 +71,8 @@ void FixTileEntityId(NBT_Type::Compound &cpdTileEntity, const NBT_Type::Int iV7M
 
 		{MU8STR("OutputSignal"),			{},														MU8STR("minecraft:comparator")},
 
-		{MU8STR("facing"),					{},														MU8STR("minecraft:piston")},
-		{MU8STR("extending"),				{},														MU8STR("minecraft:piston")},
-		{MU8STR("x"),						{MU8STR("y"),	MU8STR("z")},							MU8STR("minecraft:piston")},
+		{ MU8STR("blockState"),				{MU8STR("facing"),	MU8STR("progress"),
+											 MU8STR("extending"),	MU8STR("source") },				MU8STR("minecraft:piston") },
 
 		{MU8STR("Primary"),					{},														MU8STR("minecraft:beacon")},
 		{MU8STR("Secondary"),				{},														MU8STR("minecraft:beacon")},

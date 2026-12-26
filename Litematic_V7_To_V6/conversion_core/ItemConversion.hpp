@@ -379,11 +379,27 @@ void ProcessDyedColor(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag, NBT_Type::Int 
 	//要么是Int，要么是列表，否则失败
 	if (pRGB->IsInt())
 	{
-		iV6Tag = pRGB->GetInt();
+		iV6Tag = (uint32_t)pRGB->GetInt() & 0x00FFFFFFu;
 		return;
 	}
 	else if (pRGB->IsList())
 	{
+		constexpr auto DyeChannel =
+		+[](float f) -> uint8_t
+		{
+			if (!(f > 0.0f))//NaN、-inf、<=0
+			{
+				return 0;
+			}
+
+			if (f >= 1.0f)//+inf、>=1
+			{
+				return 255;
+			}
+
+			return (uint8_t)(f * 255.0f);
+		};
+
 		auto &listRGB = pRGB->GetList();
 		if (listRGB.Size() != 3 ||
 			listRGB.HasFloat(0) == NULL ||
@@ -398,17 +414,16 @@ void ProcessDyedColor(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag, NBT_Type::Int 
 		auto fG = listRGB.GetFloat(1);
 		auto fB = listRGB.GetFloat(2);
 
-		auto bR = (uint8_t)(255.0 * fR);
-		auto bG = (uint8_t)(255.0 * fG);
-		auto bB = (uint8_t)(255.0 * fB);
+		auto bR = DyeChannel(fR);
+		auto bG = DyeChannel(fG);
+		auto bB = DyeChannel(fB);
 
-		NBT_Type::Int iRGB =
-			(uint32_t)255 << 24 |
+		uint32_t u32RGB =
 			(uint32_t)bR << 16 |
 			(uint32_t)bG << 8 |
 			(uint32_t)bB << 0;
 
-		iV6Tag = iRGB;
+		iV6Tag = u32RGB & 0x00FFFFFFu;
 	}
 	else
 	{
