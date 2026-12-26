@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <unordered_map>
 #include <functional>
@@ -1697,102 +1697,161 @@ public:
 };
 
 /*
-RenameTransfer / Inject 等用户函数与访问标记
+================ ConversionTools 使用说明（Rules / Invoker） ================
 
-RenameTransfer、Inject 的用户函数末尾都以访问标记结束：
-	RenameTransfer: ..., NBT_Type::Int mcVer, ProcessWithOutTag
-	Inject:          ..., NBT_Type::Int mcVer, ProcessTag
-访问标记由 Rules / Invoker 构造并传入；用户只声明对应类型，不要自己构造。
+一、总体流程
+------------------------------------------------------------
+TagMapping::DoMapping 遍历 V7 Compound：
+  - 已注册的 key：调用对应的规则函数处理。
+  - 未注册的 key：原样 move 到输出 Compound。
+全部 key 处理完后执行 ctx.Commit(out)，提交上下文槽位的产物。
 
-通用：
-   - Cap...：可选，顺序与注册时 Capacity... 一致，位于 out（如有）之后、mcVer 之前。
-	 可用绑定：Read<Slot> / Write<Slot>（上下文槽）、RV7Key、RV6Parent、WV6Parent、RRunner。
-   - RRunner：只读地转交当前执行环境；通过 Call<Rule>() 调用子规则，不要直接操作其成员。
-   - 回退约定：返回 Fail 或 Drop 前不得修改 in，也不得写任何 W 绑定。
+规则不需要手写 traits：框架通过 ProcessTraits 从函数签名自动识别
+In / Out / 返回类型 / Cap。注册时把函数作为非类型模板参数传入。
 
-(1) RenameTransfer：
-	 R Func(In& in, Out& out, [Cap&... caps,] NBT_Type::Int mcVer, ProcessWithOutTag)
+二、规则函数签名
+------------------------------------------------------------
+规则函数必须以如下形式结尾（[] 表示可选，顺序固定）：
 
-   - In：V7 输入，NBT_Node 或具体 NBT 类型；具体类型时由框架检查节点类型，不匹配视为 Fail。
-   - Out：输出，可以是 NBT_Node 或具体 NBT 类型；由框架默认构造后传给函数，成功时写入 NewKey。
-   - R：void、bool 或 ProcessResult。
-	   void：视为 Done；
-	   bool：true = Done，false = Fail；
-	   ProcessResult：原样使用。
-   - Done：out 写入 NewKey。
-   - Fail：丢弃 out，执行 OnFail（默认 KeepRenamed，可选 KeepOriginal / Drop）。
-   - Drop：成功但丢弃 out，不写入，也不执行 OnFail。
-   - 不能申请写目标 Compound 的 WV6Parent；需要直接写父级请改用 Inject。
+  RenameTransfer（有 out）：
+    R Func(In& in, Out& out, [Cap&... caps,] NBT_Type::Int mcVer, ProcessWithOutTag)
 
-(2) Inject：
-	 R Func(In& in, [Cap&... caps,] NBT_Type::Int mcVer, ProcessTag)
+  Inject（无 out）：
+    R Func(In& in, [Cap&... caps,] NBT_Type::Int mcVer, ProcessTag)
 
-   - In：NBT_Node 或具体 NBT 类型；具体类型不匹配时按 Fail 回退。
-   - R：仅 void 或 bool，禁止 ProcessResult。
-	   void：视为 Done；
-	   bool：true = Done，false = Fail。
-   - 回退：只有一种，把原值按原 key 写入 Inject 目标 At。
-   - 没有 Drop 语义。
+  - In：V7 输入。NBT_Node 或具体 NBT 类型，必须是非 const 左值引用。
+    写成具体类型时框架先检查节点 tag，不匹配直接按 Fail 处理（不调用函数）。
+  - Out：V6 输出。NBT_Node 或具体 NBT 类型，必须是非 const 左值引用。
+    框架先默认构造 out，再调用函数。
+  - caps：可选，个数和顺序必须与注册时给出的 Capacity... 完全一致，
+    位于 out（如有）之后、mcVer 之前；每个形参都必须是对应绑定的引用。
+  - mcVer：NBT_Type::Int，按值传递（可以加 const，不能是引用）。
+  - 末尾的 ProcessWithOutTag / ProcessTag 是访问标记：框架自动构造并追加，
+    用户只需在形参列表声明，不要自己构造，也不要写成引用。
+    ProcessWithOutTag 用于带 out 的形式，ProcessTag 用于 Inject 形式。
 
-(3) Legacy：
-	 void Func(const NBT_Type::String& key, NBT_Node& val,
-			   NBT_Type::Compound& out, NBT_Type::Int mcVer)
+  返回类型：
+    void          视为 Done
+    bool          true = Done，false = Fail
+    ProcessResult 原样使用（Drop 仅 RenameTransfer 有意义）
+    通过 Rules::Inject 注册时禁止返回 ProcessResult（只能 void / bool）。
 
-   - 已弃用，旧函数过渡适配；直接处理 V7 key/value 与目标 Compound。
-   - At 决定 out 重定向。
-   - 新代码改用 Inject + WV6Parent / RRunner。
+三、Cap（绑定参数）
+------------------------------------------------------------
+注册规则时把 Cap 类型作为模板参数传入，函数按相同顺序接收引用：
 
-(4) Sequence：
-	 void Rule(const NBT_Type::String& key, NBT_Node& val,
-			   NBT_Type::Compound& out, Context& ctx, NBT_Type::Int mcVer)
+  Read<Slot>    读取 MappingContext 槽位（只读）
+  Write<Slot>   读写 MappingContext 槽位（仅可写槽）
+  RV7Key        当前 V7 key（const NBT_Type::String&）
+  RV6Parent     当前 V6 目标 Compound（只读）
+  WV6Parent     当前 V6 目标 Compound（可写）
+  RRunner       只读的当前执行环境，用 Call<&RuleFunc>() 转调另一条规则
 
-   - 顺序调用多个规则函数指针，函数签名同上。
+  - RV6Parent / WV6Parent 指向的“目标 Compound”受 At 影响：
+    省略 At 时是当前 V6 输出节点；Into<Dest> 时重定向为 Dest。
+  - 同一规则内，经 Into 重定向后 RWType 相同的 Cap 不能重复出现
+    （NoParentAlias）。例如 RV6Parent 与 WV6Parent 不能同时申请；
+    Into<Dest> 下 WV6Parent 与 Dest 等价，也不能同时申请。
+  - RRunner 不要直接操作成员，只通过 Call<&RuleFunc>() 调用子规则。
 
-(5) RenameMove / RenameCast：
-   - 不接收用户函数。
-   - RenameMove：把原 NBT_Node 移到 NewKey。
-   - RenameCast：tagFrom != tagTo，且目标类型可由源类型构造；
-	 内部 CastFunc 完成类型转换，源类型不匹配时按 OnFail 处理（默认 KeepRenamed）。
+四、结果与回退
+------------------------------------------------------------
+  RenameTransfer：
+    Done  把 out 写入目标的 NewKey 下。
+    Fail  丢弃 out，执行 OnFail 策略：
+             KeepRenamed  （默认）原值移到 NewKey 下
+             KeepOriginal 原值保留在原 key 下
+             Drop         丢弃原值
+    Drop  丢弃 out，不写入，也不执行 OnFail。
 
-直接调用（不经过 Rules 注册表，仅用于函数之间互相调用）：
+  Inject：
+    只有一种回退：Fail 时把原 V7 节点按原 key 写入 At 指定的目标。
+    没有 Drop 语义；Done 时框架不会自动写入任何值，需要输出时在函数内
+    通过可写 Cap（如 Write<WV6Parent>）自行写入，或直接 move in。
 
-  Invoker::Process<Func>(in, args...) -> ProcessResult
-   - Func：RenameTransfer 或 Inject 形式的用户函数。
-   - in：NBT_Node，或与 Func 的 In 相同的具体类型；
-	 为 NBT_Node 且类型不匹配时返回 Fail。
-   - args：按 Func 签名顺序显式传入 out（如有）、Cap 的值、mcVer；
-	 访问标记由 Invoker 自动追加。
-   - 返回：void 视为 Done；bool 转为 Done/Fail；ProcessResult 原样返回。
-   - 不处理结果：out 写入哪里、失败如何回退，由调用方决定。
+  约定：返回 Fail / Drop 前不要修改 in，也不要写任何可写 Cap，
+  否则回退依据的就不再是原始数据。
 
-  Invoker::ProcessSuccOnly<Func>(in, args...) -> void
-   - Func 必须返回 void，且 In 类型必须与 in 完全一致；
-	 不做 NBT_Node 类型探测/转换。
-   - args 按 Func 签名显式传入（如果有 out 也要传）。
-   - 只用于确定成功、无需检查返回值的函数。
+五、Rules 提供的规则
+------------------------------------------------------------
+以下均为 Rules<Context> 的静态成员函数，取地址即可放入 TagMapping 映射表：
+    { MU8STRV("v7Key"), R::RenameTransfer<MU8RAW("v6Key"), Func> }
 
-  Invoker::ProcessOrMove<Func>(in, out, args...) -> void
-   - Func：带 out 的 RenameTransfer 形式，返回 void 或 bool（不接受 ProcessResult）。
-   - out：NBT_Node，或同时与 in、Func 输出类型相同的具体 NBT 类型；
-	 否则编译期报错。out 为 NBT_Node 时，成功路径按 Func 的输出类型装箱。
-   - args：按 Func 签名显式传入 Cap 的值、mcVer；out 由框架传入。
-   - 调 Func：成功则保留 out 的结果；失败则把原 in move 到 out。
-   - 输入类型不匹配也可能导致失败并触发原值回退。
+RenameTransfer<At, NewKey, Func, OnFail, Capacity...>
+  - At 省略时默认 Into<WV6Parent>；OnFail 省略时默认 KeepRenamed。
+  - 调用 Func（签名见第二节），Done 时把 out 写入 NewKey 下。
+  - Func 不能申请写入目标 Compound（经 Into 重定向后与目标等价的 Cap
+    会被拦截）；需要直接写目标请改用 Inject。
 
-  Invoker::Transfer<Func>(to, fallback, in, args...) -> ProcessResult
-   - Func：带 out 的 RenameTransfer 形式。
-   - 内部构造临时 OutType，经 Invoker::Process 调用。
-   - to(out)：仅在 Done 时调用，决定结果如何提交。
-   - fallback(in, ret)：仅在 Fail / Drop 时调用。
-   - Fail / Drop 都丢弃临时 out，是否把整体视为失败由调用方决定。
-   - args 与 Invoker::Process 一样，不包含 out。
+Inject<At, Func, Capacity...>
+  - At 省略时默认 Into<WV6Parent>。
+  - Func 通过可写 Cap 直接写目标；框架只负责调用和 Fail 回退。
 
-  Invoker::TransferOrDrop<Func>(to, in, args...) -> void
-   - 与 Transfer 相同，但只在 Done 时调用 to；
-	 Fail / Drop 直接丢弃临时 out，不调用回退。
-   - args 不包含 out。
+RenameMove<At, NewKey> / RenameMove<NewKey>
+  - 不调用用户函数，直接把原节点 move 到 NewKey 下。
+
+RenameCast<At, NewKey, tagFrom, tagTo, OnFail> / RenameCast<NewKey, tagFrom, tagTo, OnFail>
+  - 不调用用户函数；要求 tagFrom != tagTo，且目标类型可由源类型构造。
+  - 检查源节点 tag：匹配则转换后写入 NewKey；不匹配按 OnFail 处理
+    （默认 KeepRenamed）。
+
+Legacy<At, Func> / Legacy<Func>    已弃用，新代码请用 Inject。
+  - void Func(const NBT_Type::String& key, NBT_Node& val,
+              NBT_Type::Compound& out, NBT_Type::Int mcVer)
+  - 旧式钩子，直接拿到 key/value 与目标 Compound；At 决定 out 指向哪里。
+
+Sequence<FuncPointer...>
+  - 顺序调用多个规则函数指针。FuncPointer 即 Rules<Context>::FuncPointer：
+        void(const NBT_Type::String& key, NBT_Node& val,
+             NBT_Type::Compound& out, Context& ctx, NBT_Type::Int mcVer)
+  - 注意它带 Context&，且不接受 At 重定向。
+
+六、Invoker 直接调用（不经 Rules 注册表，用于函数间复用）
+------------------------------------------------------------
+访问标记由 Invoker 自动追加，下面所有 args 都不包含末尾的访问标记。
+
+Invoker::Process<Func>(in, args...) -> ProcessResult
+  - Func：RenameTransfer 或 Inject 形式的函数。
+  - in：NBT_Node，或与 Func 的 In 相同的具体类型。
+    in 为 NBT_Node 而 Func 的 In 是具体类型时，节点类型不匹配返回 Fail。
+  - args：按 Func 形参顺序传入 out（如有）、Cap 的值、mcVer。
+  - 返回：void→Done，bool→Done/Fail，ProcessResult 原样返回。
+  - 只调用并解析返回值，不写 NewKey，也不执行 OnFail。
+
+Invoker::ProcessWithOut<Func>(in, out, args...) -> ProcessResult
+  - Func：RenameTransfer 形式。
+  - out：NBT_Node，或与 Func 的 Out 相同的具体类型。
+    out 为 NBT_Node 时按 Func 的 Out 类型装箱后传入。
+  - args：Cap 的值、mcVer（不包含 out，也不包含访问标记）。
+
+Invoker::ProcessSuccOnly<Func>(in, args...) -> void
+  - Func 必须返回 void，且 Func 的 In 必须与 in 的具体类型完全一致，
+    不做 NBT_Node 类型探测/转换。
+  - args：按 Func 形参顺序传入（如有 out、Cap、mcVer 也要传）。
+  - 用于确定成功、无需检查返回值的调用。
+
+Invoker::ProcessOrMove<Func>(in, out, args...) -> void
+  - Func：RenameTransfer 形式，返回 void 或 bool（不接受 ProcessResult）。
+  - out：NBT_Node，或同时与 in、Func 的 Out 类型相同的具体 NBT 类型，
+    否则编译期报错。
+  - args：Cap 的值、mcVer。
+  - Done：out 保留 Func 的结果；Fail：把 in move 到 out。
+    输入类型不匹配同样视为 Fail，因此会触发原值回退。
+
+Invoker::Transfer<Func>(to, fallback, in, args...) -> ProcessResult
+  - Func：RenameTransfer 形式（返回 void / bool / ProcessResult）。
+  - 内部默认构造临时 Out 并调用 Func。
+  - to(out)：仅 Done 时调用，用于提交结果。
+  - fallback(in, ret)：仅 Fail / Drop 时调用。
+  - 返回 ProcessResult；Fail / Drop 都丢弃临时 out，
+    是否视为整体失败由调用方决定。
+  - args：Cap 的值、mcVer。
+
+Invoker::TransferOrDrop<Func>(to, in, args...) -> void
+  - 只有 to(out)，仅 Done 时调用；Fail / Drop 直接丢弃临时 out，
+    不调用回退。
+  - args：Cap 的值、mcVer。
 */
 
-//TODO:本文件注释同步
-//TODO:核心逻辑独立，外围可切换JNI、可执行。
-//TODO:记得分文件夹
+//TODO:核心逻辑独立，记得分文件夹，外围可切换JNI、可执行。
+
