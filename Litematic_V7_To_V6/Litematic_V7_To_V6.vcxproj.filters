@@ -22,6 +22,9 @@
     <Filter Include="头文件\conversion_core">
       <UniqueIdentifier>{26beb7a9-36ab-4917-b12a-e58ccfa8e238}</UniqueIdentifier>
     </Filter>
+    <Filter Include="源文件\conversion_core">
+      <UniqueIdentifier>{b45e6322-240d-462a-b7d4-8386680d4f5a}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
@@ -33,8 +36,8 @@
     <ClCompile Include="platform\LaunchDetector.cpp">
       <Filter>源文件\platform</Filter>
     </ClCompile>
-    <ClCompile Include="LitematicConversion.cpp">
-      <Filter>源文件</Filter>
+    <ClCompile Include="conversion_core\LitematicConversion.cpp">
+      <Filter>源文件\conversion_core</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
@@ -48,9 +51,6 @@
       <Filter>头文件\platform</Filter>
     </ClInclude>
     <ClInclude Include="conversion_core\JsonSerialize.hpp">
-      <Filter>头文件\conversion_core</Filter>
-    </ClInclude>
-    <ClInclude Include="conversion_core\LitematicConversion.hpp">
       <Filter>头文件\conversion_core</Filter>
     </ClInclude>
     <ClInclude Include="conversion_core\McVersions.hpp">
@@ -93,6 +93,9 @@
       <Filter>头文件\conversion_core</Filter>
     </ClInclude>
     <ClInclude Include="conversion_core\ItemMappings.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\LitematicConversion.h">
       <Filter>头文件\conversion_core</Filter>
     </ClInclude>
   </ItemGroup>

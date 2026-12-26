@@ -308,7 +308,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="LitematicConversion.cpp" />
+    <ClCompile Include="conversion_core\LitematicConversion.cpp" />
     <ClCompile Include="LitematicFileConversion.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="platform\LaunchDetector.cpp" />
@@ -323,7 +323,7 @@
     <ClInclude Include="conversion_core\ItemConversion.hpp" />
     <ClInclude Include="conversion_core\ItemMappings.hpp" />
     <ClInclude Include="conversion_core\JsonSerialize.hpp" />
-    <ClInclude Include="conversion_core\LitematicConversion.hpp" />
+    <ClInclude Include="conversion_core\LitematicConversion.h" />
     <ClInclude Include="conversion_core\McVersions.hpp" />
     <ClInclude Include="conversion_core\RegionConversion.hpp" />
     <ClInclude Include="conversion_core\TagMappings.hpp" />
