@@ -112,7 +112,7 @@ void ProcessPatterns(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const
 			(void)TryRenameTransfer<NBT_TAG::String, NBT_TAG::String>(
 				cpdV7Entry, MU8STR("pattern"),
 				cpdV6Entry, MU8STR("Pattern"),
-				TransferMapper<BannerPatternMap>,
+				TransferMapper<BannerPatternMap<NBT_Type::String>, true>,
 				MU8STR("b")//fallback
 			);
 			return true;
@@ -280,4 +280,50 @@ void ProcessSpawnPotentials(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag
 			return true;
 		}
 	);
+}
+
+bool ProcessSherds(NBT_Node &nodeV7Tag, NBT_Type::List &listV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	if (iV7McDataVersion < MC_26_3_MINECRAFT_DATA_VERSION)
+	{
+		if (!nodeV7Tag.IsList())
+		{
+			return false;
+		}
+		
+		listV6Tag = std::move(nodeV7Tag.GetList());
+		return true;
+	}
+
+	if (!nodeV7Tag.IsCompound())
+	{
+		return false;
+	}
+
+	auto &cpdV7Tag = nodeV7Tag.GetCompound();
+
+	auto GetSherdId =
+	[&cpdV7Tag](NBT_Type::String::View strvSide) -> NBT_Type::String::View
+	{
+		auto *pSide = cpdV7Tag.HasCompound(strvSide);
+		if (pSide == NULL)
+		{
+			return MU8STRV("minecraft:brick");//切记返回View而非str
+		}
+
+		auto *pId = pSide->HasString(MU8STRV("id"));
+		if (pId == NULL)
+		{
+			return MU8STRV("minecraft:brick");//切记返回View而非str
+		}
+
+		return NBT_Type::String::View{ *pId };//不会悬垂，此处从HasString得到的引用，pSide属于cpdV7Tag属于外部持久作用域，绑定为view没问题
+	};
+
+	listV6Tag.AddBackString(GetSherdId(MU8STRV("back")));
+	listV6Tag.AddBackString(GetSherdId(MU8STRV("left")));
+	listV6Tag.AddBackString(GetSherdId(MU8STRV("right")));
+	listV6Tag.AddBackString(GetSherdId(MU8STRV("front")));
+
+	return true;
 }

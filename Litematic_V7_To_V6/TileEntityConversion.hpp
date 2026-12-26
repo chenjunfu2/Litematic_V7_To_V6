@@ -118,7 +118,7 @@ void ProcessJukebox(NBT_Node &nodeV7TagVal, const NBT_Type::String &strV7TagKey,
 {
 	cpdV6TileEntityData.PutLong(MU8STR("RecordStartTick"), 0);
 	cpdV6TileEntityData.PutLong(MU8STR("TickCount"), nodeV7TagVal.IsLong() ? nodeV7TagVal.GetLong() : 0);
-	cpdV6TileEntityData.PutByte(MU8STR("IsPlaying"), 0);
+	cpdV6TileEntityData.PutByte(MU8STR("IsPlaying"), 1);
 }
 
 bool ProcessSignText(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
@@ -195,11 +195,7 @@ void ProcessFurnaceTime(NBT_Node &nodeV7Tag, NBT_Type::Short &sV6Tag, const NBT_
 			return;
 		}
 
-		auto &iV7 = nodeV7Tag.GetInt();
-		sV6Tag =
-			iV7 >= (NBT_Type::Int)NBT_Type::Short_Max
-				? NBT_Type::Short_Max
-				: (NBT_Type::Short)iV7;
+		sV6Tag = (NBT_Type::Short)std::move(nodeV7Tag.GetInt());
 	}
 	else
 	{
@@ -234,6 +230,14 @@ void ProcessTileEntity(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compou
 		{ MU8STRV("lit_time_remaining"),		R::RenameTransfer<MU8RAW("BurnTime"),			ProcessFurnaceTime>},
 		{ MU8STRV("cooking_time_spent"),		R::RenameTransfer<MU8RAW("CookTime"),			ProcessFurnaceTime>},
 		{ MU8STRV("cooking_total_time"),		R::RenameTransfer<MU8RAW("CookTimeTotal"),		ProcessFurnaceTime>},
+
+		//{ MU8STRV("lock"),						R::RenameTransfer<MU8RAW("Lock"),				ProcessLock>},//实现映射过于复杂，退化损失巨大，无法准确表达，放弃
+		{ MU8STRV("sherds"),					R::RenameTransfer<MU8RAW("sherds"),		ProcessSherds>},
+		{ MU8STRV("LastOutput"),				R::RenameTransfer<MU8RAW("LastOutput"),	ProcessTextComponentTag>},
+
+		{ MU8STRV("BrewTime"),					R::RenameCast<MU8RAW("BrewTime"),	NBT_TAG::Int,	NBT_TAG::Short>},
+		{ MU8STRV("Fuel"),						R::RenameCast<MU8RAW("Fuel"),		NBT_TAG::Int,	NBT_TAG::Byte>},
+		
 
 		{ MU8STRV("ticks_since_song_started"),	R::Inject<ProcessJukebox, RV7Key, WV6Parent> }, //唱片机特殊处理
 
