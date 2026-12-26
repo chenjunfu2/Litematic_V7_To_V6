@@ -1,7 +1,8 @@
-﻿#include <nbt_cpp/NBT_All.hpp>
+#include <nbt_cpp/NBT_All.hpp>
 
 #include <vector>
 #include <string>
+#include <string_view>
 #include <stdio.h>
 #include <limits>
 #include <format>
@@ -249,18 +250,40 @@ public:
 
 int main(int argc, char *argv[])
 {
-	if (argc < 2)
+	bool bSort = false;
+	const char *pszFilePath = nullptr;
+
+	for (int i = 1; i < argc; ++i)
 	{
-		printf("Usage: %s <NBT file path>\n", argv[0]);
+		if (std::string_view(argv[i]) == "--sort")
+		{
+			bSort = true;
+		}
+		else if (pszFilePath == nullptr)
+		{
+			pszFilePath = argv[i];
+		}
+		else
+		{
+			fprintf(stderr, "Error: Unexpected argument [%s]\n", argv[i]);
+			return(1);
+		}
+	}
+
+	if (pszFilePath == nullptr)
+	{
+		printf("Usage: %s [--sort] <NBT file path>\n", argv[0]);
 		printf("Stream-print NBT data directly from binary stream to stdout.\n");
+		printf("Options:\n");
+		printf("  --sort  Deserialize with NBT_Reader, then print with NBT_Helper (sorted Compound keys).\n");
 		return(0);
 	}
 
 	// 读取文件
 	std::vector<uint8_t> vFileData;
-	if (!NBT_IO::ReadFile(argv[1], vFileData))
+	if (!NBT_IO::ReadFile(pszFilePath, vFileData))
 	{
-		fprintf(stderr, "Error: Cannot read file [%s]\n", argv[1]);
+		fprintf(stderr, "Error: Cannot read file [%s]\n", pszFilePath);
 		return(1);
 	}
 
@@ -271,16 +294,39 @@ int main(int argc, char *argv[])
 		vNbtData = std::move(vFileData);
 	}
 
-	// 创建流式打印Visitor并扫描
-	PrintVisitor visitor(stdout, "    ");
-
+	bool bOk = false;
 	setlocale(LC_ALL, ".UTF-8");//设置为U8
-	if (!NBT_Scanner::ScanNBT(vNbtData, 0, visitor))
+
+	if (bSort)
 	{
-		fprintf(stderr, "Error: NBT scan failed\n");
-		return(1);
+		// --sort：先反序列化为内存树，再由 NBT_Helper 按 key 排序输出
+		NBT_Type::Compound cpdRoot{};
+		if (NBT_Reader::ReadNBT(vNbtData, 0, cpdRoot))
+		{
+			NBT_Helper::Print(cpdRoot);
+			fputc('\n', stdout);
+			bOk = true;
+		}
+		else
+		{
+			fprintf(stderr, "Error: NBT read failed\n");
+		}
 	}
+	else
+	{
+		// 默认：流式扫描，按二进制流中的原始条目顺序输出
+		PrintVisitor visitor(stdout, "    ");
+		if (NBT_Scanner::ScanNBT(vNbtData, 0, visitor))
+		{
+			bOk = true;
+		}
+		else
+		{
+			fprintf(stderr, "Error: NBT scan failed\n");
+		}
+	}
+
 	setlocale(LC_ALL, "");//恢复默认值
 
-	return(0);
+	return(bOk ? 0 : 1);
 }
