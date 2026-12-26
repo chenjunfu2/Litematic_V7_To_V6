@@ -146,6 +146,7 @@ bool ProcessSignText(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag,
 	{
 		auto &itV6 = (*pMessages)[i];
 
+		//处理Filtered
 		if (pFilteredMessages != NULL && i < pFilteredMessages->Size())
 		{
 			auto &itFiltered = (*pFilteredMessages)[i];
@@ -160,10 +161,14 @@ bool ProcessSignText(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag,
 				{
 					itFiltered.SetString(std::move(strJsonTemp));
 				}
-				//失败跳过（保持原数据不变）
+				else
+				{
+					itFiltered.SetString(NBTJsonHelper::RawStringToJsonString(MU8STR("")));//置空，保持单一类型
+				}
 			}
 		}
 
+		//处理Messages
 		NBT_Type::String strJsonTemp{};
 		if (!ProcessTextComponent(itV6, strJsonTemp, iV7McDataVersion))//nbt格式转化为json数据组件，字符串格式进行转义
 		{

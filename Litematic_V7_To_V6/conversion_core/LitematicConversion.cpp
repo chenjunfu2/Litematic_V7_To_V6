@@ -69,14 +69,14 @@ bool ConvertLitematicData_V7_To_V6(NBT_Type::Compound &cpdV7Input, NBT_Type::Com
 	{
 		if (!nodeV7RegionData.IsCompound())
 		{
-			strErrorMessage = std::format("ProcessRegion [{}] fail: Region not Compound!", sV7RegionName);
+			strErrorMessage = std::format("ProcessRegion [{}] fail: Region not Compound!", sV7RegionName.ToCharTypeUTF8());
 			return false;
 		}
 
 		auto &cpdNewV6RegionData = cpdV6Regions.PutCompound(sV7RegionName, {}).first->second.GetCompound();
 		if (!ProcessRegion(nodeV7RegionData.GetCompound(), cpdNewV6RegionData, *pMinecraftDataVersion, strErrorMessage))
 		{
-			strErrorMessage = std::format("ProcessRegion [{}] fail: {}", sV7RegionName, strErrorMessage);
+			strErrorMessage = std::format("ProcessRegion [{}] fail: {}", sV7RegionName.ToCharTypeUTF8(), strErrorMessage);
 			return false;
 		}
 	}
