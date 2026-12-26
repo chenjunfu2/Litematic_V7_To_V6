@@ -19,6 +19,9 @@
     <Filter Include="头文件\platform">
       <UniqueIdentifier>{e745bac8-9ad3-4aeb-b4d5-fd69205329c1}</UniqueIdentifier>
     </Filter>
+    <Filter Include="头文件\conversion_core">
+      <UniqueIdentifier>{26beb7a9-36ab-4917-b12a-e58ccfa8e238}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
@@ -30,6 +33,9 @@
     <ClCompile Include="platform\LaunchDetector.cpp">
       <Filter>源文件\platform</Filter>
     </ClCompile>
+    <ClCompile Include="LitematicConversion.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="LitematicFileConversion.h">
@@ -38,56 +44,56 @@
     <ClInclude Include="resource.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="BaseConversion.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="EntityConversion.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="TileEntityConversion.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="TagMappings.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="RegionConversion.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="ItemConversion.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="LitematicConversion.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="BlockConversion.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="BlockMappings.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="ItemMappings.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="EntityMappings.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="JsonSerialize.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="UUID_Tools.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="ConversionTools.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="TextConversion.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="McVersions.hpp">
-      <Filter>头文件</Filter>
-    </ClInclude>
     <ClInclude Include="platform\LaunchDetector.h">
       <Filter>头文件\platform</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\JsonSerialize.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\LitematicConversion.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\McVersions.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\RegionConversion.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\TagMappings.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\TextConversion.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\TileEntityConversion.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\UUID_Tools.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\BaseConversion.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\BlockConversion.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\BlockMappings.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\ConversionTools.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\EntityConversion.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\EntityMappings.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\ItemConversion.hpp">
+      <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="conversion_core\ItemMappings.hpp">
+      <Filter>头文件\conversion_core</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>

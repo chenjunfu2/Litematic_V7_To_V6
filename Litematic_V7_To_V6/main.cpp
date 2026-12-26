@@ -1,4 +1,5 @@
 ﻿#include "LitematicFileConversion.h"
+#include "conversion_core/LitematicConversion.h"
 #include "platform/LaunchDetector.h"
 
 #include <util/CodeTimer.hpp>

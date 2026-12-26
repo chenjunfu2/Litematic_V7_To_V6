@@ -1,5 +1,9 @@
-﻿#include "LitematicConversion.hpp"
+﻿#include "conversion_core/LitematicConversion.h"
 #include "LitematicFileConversion.h"
+
+#include <nbt_cpp/NBT_IO.hpp>
+#include <nbt_cpp/NBT_Reader.hpp>
+#include <nbt_cpp/NBT_Writer.hpp>
 #include <util/CodeTimer.hpp>
 
 #include <stdio.h>

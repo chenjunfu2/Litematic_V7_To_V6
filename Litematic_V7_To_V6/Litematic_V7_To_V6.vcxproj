@@ -308,30 +308,31 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="LitematicConversion.cpp" />
     <ClCompile Include="LitematicFileConversion.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="platform\LaunchDetector.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="BaseConversion.hpp" />
-    <ClInclude Include="BlockConversion.hpp" />
-    <ClInclude Include="BlockMappings.hpp" />
-    <ClInclude Include="ConversionTools.hpp" />
-    <ClInclude Include="EntityMappings.hpp" />
-    <ClInclude Include="ItemConversion.hpp" />
-    <ClInclude Include="EntityConversion.hpp" />
-    <ClInclude Include="ItemMappings.hpp" />
-    <ClInclude Include="JsonSerialize.hpp" />
-    <ClInclude Include="LitematicConversion.hpp" />
+    <ClInclude Include="conversion_core\BaseConversion.hpp" />
+    <ClInclude Include="conversion_core\BlockConversion.hpp" />
+    <ClInclude Include="conversion_core\BlockMappings.hpp" />
+    <ClInclude Include="conversion_core\ConversionTools.hpp" />
+    <ClInclude Include="conversion_core\EntityConversion.hpp" />
+    <ClInclude Include="conversion_core\EntityMappings.hpp" />
+    <ClInclude Include="conversion_core\ItemConversion.hpp" />
+    <ClInclude Include="conversion_core\ItemMappings.hpp" />
+    <ClInclude Include="conversion_core\JsonSerialize.hpp" />
+    <ClInclude Include="conversion_core\LitematicConversion.hpp" />
+    <ClInclude Include="conversion_core\McVersions.hpp" />
+    <ClInclude Include="conversion_core\RegionConversion.hpp" />
+    <ClInclude Include="conversion_core\TagMappings.hpp" />
+    <ClInclude Include="conversion_core\TextConversion.hpp" />
+    <ClInclude Include="conversion_core\TileEntityConversion.hpp" />
+    <ClInclude Include="conversion_core\UUID_Tools.hpp" />
     <ClInclude Include="LitematicFileConversion.h" />
-    <ClInclude Include="McVersions.hpp" />
     <ClInclude Include="platform\LaunchDetector.h" />
-    <ClInclude Include="TagMappings.hpp" />
-    <ClInclude Include="RegionConversion.hpp" />
     <ClInclude Include="resource.h" />
-    <ClInclude Include="TextConversion.hpp" />
-    <ClInclude Include="TileEntityConversion.hpp" />
-    <ClInclude Include="UUID_Tools.hpp" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="CMakeLists.txt" />
