@@ -185,6 +185,34 @@ void ProcessBeaconEffect(NBT_Type::String &strV7Tag, NBT_Type::Int &iV6Tag, cons
 	return;
 }
 
+void ProcessFurnaceTime(NBT_Node &nodeV7Tag, NBT_Type::Short &sV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
+{
+	if (iV7McDataVersion >= MC_26_3_MINECRAFT_DATA_VERSION)
+	{
+		if (!nodeV7Tag.IsInt())
+		{
+			sV6Tag = 0;
+			return;
+		}
+
+		auto &iV7 = nodeV7Tag.GetInt();
+		sV6Tag =
+			iV7 >= (NBT_Type::Int)NBT_Type::Short_Max
+				? NBT_Type::Short_Max
+				: (NBT_Type::Short)iV7;
+	}
+	else
+	{
+		if (!nodeV7Tag.IsShort())
+		{
+			sV6Tag = 0;
+			return;
+		}
+
+		sV6Tag = std::move(nodeV7Tag.GetShort());
+	}
+}
+
 void ProcessTileEntity(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compound &cpdV6TileEntityData, const NBT_Type::Int iV7McDataVersion)
 {
 	//首先修复id
@@ -202,6 +230,10 @@ void ProcessTileEntity(NBT_Type::Compound &cpdV7TileEntityData, NBT_Type::Compou
 
 		{ MU8STRV("SpawnData"),					R::RenameTransfer<MU8RAW("SpawnData"),			ProcessSpawnData>},
 		{ MU8STRV("SpawnPotentials"),			R::RenameTransfer<MU8RAW("SpawnPotentials"),	ProcessSpawnPotentials>},
+
+		{ MU8STRV("lit_time_remaining"),		R::RenameTransfer<MU8RAW("BurnTime"),			ProcessFurnaceTime>},
+		{ MU8STRV("cooking_time_spent"),		R::RenameTransfer<MU8RAW("CookTime"),			ProcessFurnaceTime>},
+		{ MU8STRV("cooking_total_time"),		R::RenameTransfer<MU8RAW("CookTimeTotal"),		ProcessFurnaceTime>},
 
 		{ MU8STRV("ticks_since_song_started"),	R::Inject<ProcessJukebox, RV7Key, WV6Parent> }, //唱片机特殊处理
 
