@@ -76,9 +76,10 @@ For example:
 `example.litematic` **->** `example_V6_[1788703616542].litematic`  
   
 > [!IMPORTANT]  
-> **The program will never overwrite original files under any circumstances, nor will it overwrite any existing conversion results.**  
-> The program automatically generates and checks filenames using millisecond-level timestamps.  
-> If an extreme conflict occurs (still failing after 10 retries), please check whether the directory contains too many files or try a different path.  
+> **The program does not modify or overwrite the original file**: the output name always carries a dedicated suffix, so it cannot, in principle, collide with the input name.  
+> Before writing, the program checks for an unused filename; under normal use it will not overwrite existing conversion results.  
+> Note: this check is not atomic, so existing results could still be overwritten in theory (for example, when multiple processes convert the same file and hit a race condition).  
+> If 10 consecutive candidate filenames are already taken, the program reports an error and gives up on that file; simply retry later.  
   
 ## Cross-Platform
 This project uses [Github CI](../../actions) to automatically complete cross-platform builds.  

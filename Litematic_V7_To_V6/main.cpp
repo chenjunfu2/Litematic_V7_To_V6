@@ -61,7 +61,8 @@ R"(  --nopause    Do not wait for a key press after completion (Windows only).
 R"(
 Each input is converted separately. Output is written next to its input:
   <name>_V6_[<timestamp_ms>].litematic
-Existing files are never overwritten.
+The input file is never modified. An existing output name is skipped
+and a new timestamp is tried (best effort, not atomic).
 
 Exit status:
   0  Success, or --help / --version.
