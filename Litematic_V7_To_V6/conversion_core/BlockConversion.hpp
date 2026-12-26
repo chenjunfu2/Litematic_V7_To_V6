@@ -18,7 +18,7 @@ bool ProcessBlock(NBT_Node &nodeV7BlockData, NBT_Type::Compound &cpdV6BlockData,
 			}
 
 			auto &cpdV7BlockData = nodeV7BlockData.GetCompound();
-			if(!cpdV7BlockData.Contains(MU8STR("Name")))
+			if(cpdV7BlockData.HasString(MU8STR("Name")) == NULL)
 			{
 				return false;//没id的滚木方块吗，有点意思
 			}
