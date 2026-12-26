@@ -5,6 +5,7 @@ add_executable(Litematic_V7_To_V6
     main.cpp
     LitematicFileConversion.cpp
     platform/LaunchDetector.cpp
+    conversion_core/LitematicConversion.cpp
 )
 
 set(RELEASE_VERSION_TAG "" CACHE STRING "Embedded tool version; empty omits the macro")
