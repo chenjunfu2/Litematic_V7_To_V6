@@ -8,6 +8,12 @@ add_executable(Litematic_V7_To_V6
     conversion_core/LitematicConversion.cpp
 )
 
+if(WIN32)
+    enable_language(RC)
+    target_sources(Litematic_V7_To_V6 PRIVATE Resource.rc)
+    target_include_directories(Litematic_V7_To_V6 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+endif()
+
 set(RELEASE_VERSION_TAG "" CACHE STRING "Embedded tool version; empty omits the macro")
 set(RELEASE_COMMIT_HASH "" CACHE STRING "Embedded commit hash; empty omits the macro")
 
