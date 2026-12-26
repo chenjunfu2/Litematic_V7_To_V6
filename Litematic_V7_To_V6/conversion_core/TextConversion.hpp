@@ -10,6 +10,7 @@
 */
 
 //前向声明
+template<bool bRoot>
 void ProcessTextComponentConversion(NBT_Node &nodeTextComponent, NBT_Node &nodeTextConversion, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag);
 
 bool ProcessClickEvent(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Tag, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
@@ -123,7 +124,7 @@ bool ProcessHoverEvent(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Ta
 			case NBT_TAG::Compound://递归到文本组件主根（嵌套）
 			case NBT_TAG::List://列表
 				{
-					Invoker::ProcessOrMove<ProcessTextComponentConversion>(*pValue, nodeV6Contents, iV7McDataVersion);
+					Invoker::ProcessOrMove<ProcessTextComponentConversion<false>>(*pValue, nodeV6Contents, iV7McDataVersion);
 				}
 				break;
 			default://必须有，否则失败
@@ -230,7 +231,7 @@ bool ProcessHoverEvent(NBT_Type::Compound &cpdV7Tag, NBT_Type::Compound &cpdV6Ta
 				case NBT_TAG::List:
 					{
 						NBT_Node nodeV6TextComponent{};
-						Invoker::ProcessOrMove<ProcessTextComponentConversion>(*pName, nodeV6TextComponent, iV7McDataVersion);
+						Invoker::ProcessOrMove<ProcessTextComponentConversion<false>>(*pName, nodeV6TextComponent, iV7McDataVersion);
 						cpdV6Contents.Put(MU8STR("name"), std::move(nodeV6TextComponent));
 					}
 					break;
@@ -326,7 +327,7 @@ void MergeObjectFallback(NBT_Type::Compound &cpdOuter, NBT_Node &nodeFallback, N
 	{
 		if (auto *pStyle = cpdOuter.Has(key))
 		{
-			cpdRoot.Put(key, *pStyle);
+			cpdRoot.Put(key, std::move(*pStyle));
 		}
 	}
 
@@ -349,6 +350,7 @@ void MergeObjectFallback(NBT_Type::Compound &cpdOuter, NBT_Node &nodeFallback, N
 }
 
 //进行映射，因为所有文本注解都从这里转换，MC WIKI已经无法提供更多信息，从Java多版本源代码分析格式变动
+template<bool bRoot>
 void ProcessTextComponentConversion(NBT_Node &nodeTextComponent, NBT_Node &nodeTextConversion, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	using TextComponentCtx = MappingContext<>;//TextComponent无特殊槽位
@@ -360,10 +362,10 @@ void ProcessTextComponentConversion(NBT_Node &nodeTextComponent, NBT_Node &nodeT
 	{
 		{ MU8STRV("click_event"),	R::RenameTransfer<MU8RAW("clickEvent"),	ProcessClickEvent> },
 		{ MU8STRV("hover_event"),	R::RenameTransfer<MU8RAW("hoverEvent"),	ProcessHoverEvent> },
-		{ MU8STRV("extra"),			R::RenameTransfer<MU8RAW("extra"),		ProcessTextComponentConversion> },//此处递归，因为extra是递归结构，内部可以继续存储TextComponentTag
-		{ MU8STRV("with"),			R::RenameTransfer<MU8RAW("with"),		ProcessTextComponentConversion> },//此处递归，因为with是递归结构，内部可以继续存储TextComponentTag
-		{ MU8STRV("separator"),		R::RenameTransfer<MU8RAW("separator"),	ProcessTextComponentConversion> },//此处递归，因为separator是递归结构，内部可以继续存储TextComponentTag
-		{ MU8STRV("fallback"),		R::RenameTransfer<MU8RAW("fallback"),	ProcessTextComponentConversion> },//此处递归，因为fallback是递归结构，内部可以继续存储TextComponentTag
+		{ MU8STRV("extra"),			R::RenameTransfer<MU8RAW("extra"),		ProcessTextComponentConversion<false>> },//此处递归，因为extra是递归结构，内部可以继续存储TextComponentTag
+		{ MU8STRV("with"),			R::RenameTransfer<MU8RAW("with"),		ProcessTextComponentConversion<false>> },//此处递归，因为with是递归结构，内部可以继续存储TextComponentTag
+		{ MU8STRV("separator"),		R::RenameTransfer<MU8RAW("separator"),	ProcessTextComponentConversion<false>> },//此处递归，因为separator是递归结构，内部可以继续存储TextComponentTag
+		{ MU8STRV("fallback"),		R::RenameTransfer<MU8RAW("fallback"),	ProcessTextComponentConversion<false>> },//此处递归，因为fallback是递归结构，内部可以继续存储TextComponentTag
 	};
 
 	switch (nodeTextComponent.GetTag())
@@ -423,14 +425,21 @@ void ProcessTextComponentConversion(NBT_Node &nodeTextComponent, NBT_Node &nodeT
 			listTextConversion.Reserve(listTextComponent.Size());
 			for (auto &itText : listTextComponent)
 			{
-				Invoker::ProcessSuccOnly<ProcessTextComponentConversion>(itText, listTextConversion.AddBack(NBT_Node{}), iV7McDataVersion);//插入并转换
+				Invoker::ProcessSuccOnly<ProcessTextComponentConversion<false>>(itText, listTextConversion.AddBack(NBT_Node{}), iV7McDataVersion);//插入并转换
 			}
 		}
 		break;
 	case NBT_TAG::String:
-	default://unknown type
 		{
 			nodeTextConversion = std::move(nodeTextComponent);
+		}
+		break;
+	default://unknown type
+		{
+			if constexpr (!bRoot)
+			{
+				nodeTextConversion = std::move(nodeTextComponent);//fallback
+			}
 			return;
 		}
 		break;
@@ -458,7 +467,7 @@ bool IsBoolKey(const NBT_Type::String &key)
 bool ProcessTextComponent(NBT_Node &nodeTextComponent, NBT_Type::String &strRawJsonText, const NBT_Type::Int iV7McDataVersion)
 {
 	NBT_Node nodeTextConversion{};
-	Invoker::ProcessSuccOnly<ProcessTextComponentConversion>(nodeTextComponent, nodeTextConversion, iV7McDataVersion);//进行全部的映射转换
+	Invoker::ProcessSuccOnly<ProcessTextComponentConversion<true>>(nodeTextComponent, nodeTextConversion, iV7McDataVersion);//进行全部的映射转换
 
 	switch (nodeTextConversion.GetTag())
 	{

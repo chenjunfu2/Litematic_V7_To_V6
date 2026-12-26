@@ -7,19 +7,19 @@
 #include "EntityConversion.hpp"
 #include "TextConversion.hpp"
 
-bool ProcessRegion(NBT_Type::Compound &cpdV7RegionData, NBT_Type::Compound &cpdV6RegionData, const NBT_Type::Int iV7McDataVersion)
+bool ProcessRegion(NBT_Type::Compound &cpdV7RegionData, NBT_Type::Compound &cpdV6RegionData, const NBT_Type::Int iV7McDataVersion, std::string &strErrorMessage)
 {
 	//先转移不变数据，然后处理实体与方块实体
 	//这两个必须有，否则失败
 	if (!TryMove<NBT_TAG::Compound>(cpdV7RegionData, cpdV6RegionData, MU8STR("Position")))
 	{
-		printf("Position not found!\n");
+		strErrorMessage = "Position not found!\n";
 		return false;
 	}
 
 	if (!TryMove<NBT_TAG::Compound>(cpdV7RegionData, cpdV6RegionData, MU8STR("Size")))
 	{
-		printf("Size not found!\n");
+		strErrorMessage = "Size not found!\n";
 		return false;
 	}
 

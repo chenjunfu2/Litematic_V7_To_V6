@@ -2,7 +2,8 @@
 
 #include "RegionConversion.hpp"
 
-#define NUM_TO_STR(x) #x
+#define STR_I(x) #x
+#define NUM_TO_STR(x) STR_I(x)
 
 bool ConvertLitematicData_V7_To_V6(NBT_Type::Compound &cpdV7Input, NBT_Type::Compound &cpdV6Output, std::string &strErrorMessage)
 {
@@ -66,10 +67,15 @@ bool ConvertLitematicData_V7_To_V6(NBT_Type::Compound &cpdV7Input, NBT_Type::Com
 	//遍历选区
 	for (auto &[sV7RegionName, nodeV7RegionData] : *pRegions)
 	{
-		auto &cpdNewV6RegionData = cpdV6Regions.PutCompound(sV7RegionName, {}).first->second.GetCompound();
-		if (!ProcessRegion(GetCompound(nodeV7RegionData), cpdNewV6RegionData, *pMinecraftDataVersion))
+		if (!nodeV7RegionData.IsCompound())
 		{
-			strErrorMessage = "ProcessRegion fail!";
+			continue;//skip error region
+		}
+
+		auto &cpdNewV6RegionData = cpdV6Regions.PutCompound(sV7RegionName, {}).first->second.GetCompound();
+		if (!ProcessRegion(nodeV7RegionData.GetCompound(), cpdNewV6RegionData, *pMinecraftDataVersion, strErrorMessage))
+		{
+			strErrorMessage = std::string{ "ProcessRegion fail: " } + std::move(strErrorMessage);
 			return false;
 		}
 	}

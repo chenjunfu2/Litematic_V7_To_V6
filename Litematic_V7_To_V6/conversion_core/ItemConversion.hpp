@@ -10,14 +10,13 @@ bool ProcessEnchantments(NBT_Type::Compound &cpdV7Tag, NBT_Type::List &listV6Tag
 
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)//1.21.4及之前，附魔在二级Compound："levels"中
 	{
-		TrySetHideFlags(cpdV7Tag, iHideFlags, flag);//尝试设置HideFlag
-
 		auto *pLevels = cpdV7Tag.HasCompound(MU8STR("levels"));//只会在这
 		if (pLevels == NULL)
 		{
 			return false;
 		}
 
+		TrySetHideFlags(cpdV7Tag, iHideFlags, flag);//尝试设置HideFlag
 		pEnchantments = pLevels;
 	}
 	else//1.21.4之后，附魔在当前一级Compound中
@@ -351,12 +350,13 @@ void ProcessWrittenBookContent(NBT_Type::Compound &cpdV7TagVal, const NBT_Type::
 void ProcessDyedColor(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag, NBT_Type::Int &iHideFlags, const NBT_Type::Int iV7McDataVersion, ProcessWithOutTag)
 {
 	NBT_Node *pRGB = NULL;
+	constexpr NBT_Type::Int iDefault = 16777215;
 
 	if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
 	{
 		if (!nodeV7Tag.IsCompound())//1.21.4前必须是compound
 		{
-			iV6Tag = (16777215);//default
+			iV6Tag = iDefault;//default
 			return;
 		}
 
@@ -372,7 +372,7 @@ void ProcessDyedColor(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag, NBT_Type::Int 
 	
 	if (pRGB == NULL)
 	{
-		iV6Tag = (16777215);//default
+		iV6Tag = iDefault;//default
 		return;
 	}
 
@@ -390,7 +390,7 @@ void ProcessDyedColor(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag, NBT_Type::Int 
 			listRGB.HasFloat(1) == NULL ||
 			listRGB.HasFloat(2) == NULL)
 		{
-			iV6Tag = 0xFF'FF'FF'FF;//default
+			iV6Tag = iDefault;//default
 			return;
 		}
 
@@ -412,7 +412,7 @@ void ProcessDyedColor(NBT_Node &nodeV7Tag, NBT_Type::Int &iV6Tag, NBT_Type::Int 
 	}
 	else
 	{
-		iV6Tag = 16777215;//default
+		iV6Tag = iDefault;//default
 		return;
 	}
 
@@ -652,16 +652,7 @@ void ProcessItems(NBT_Type::List &listV7Tag, NBT_Type::List &listV6Tag, const NB
 			}
 
 			(void)TryRenameCast<NBT_TAG::Int, NBT_TAG::Byte>(cpdV7Entry, MU8STR("count"), cpdV6Item, MU8STR("Count"), 1);
-
-			if constexpr (BaseIndex == 0)
-			{
-				(void)TryMove<NBT_TAG::Byte>(cpdV7Entry, cpdV6Item, MU8STR("Slot"), ++bSlot);
-			}
-			else
-			{
-				//带默认值的总是成功，无需判断NULL
-				TryMove<NBT_TAG::Byte>(cpdV7Entry, cpdV6Item, MU8STR("Slot"), ++bSlot)->GetByte() += BaseIndex;
-			}
+			(void)TryMove<NBT_TAG::Byte>(cpdV7Entry, cpdV6Item, MU8STR("Slot"), ++bSlot);
 
 			ProcessItemComponentsAndMappingItemId(cpdV7Entry, cpdV6Item, pItemId->GetString(), iV7McDataVersion);
 
@@ -808,7 +799,7 @@ ProcessResult ProcessAttributeModifiers(NBT_Node &nodeV7Tag, NBT_Type::List &lis
 
 		if (iV7McDataVersion <= MC_1_21_4_MINECRAFT_DATA_VERSION)
 		{
-			TrySetHideFlags(cpdV7, iHideFlags, HideFlag::MODIFIERS);//可能隐藏，尝试设置flag
+			TrySetHideFlags(cpdV7, iHideFlags, HideFlag::MODIFIERS);//可能隐藏，尝试设置flag，此处违反约定，但是问题不大，接受
 		}
 	}
 	else if (nodeV7Tag.IsList())//列表show默认true，无需设置hide flag

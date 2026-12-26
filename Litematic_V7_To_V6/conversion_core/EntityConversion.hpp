@@ -822,7 +822,7 @@ ProcessResult ProcessAreaEffectCloudParticle(NBT_Type::Compound &cpdV7Tag, NBT_T
 
 			//minecraft:block <BlockState>
 			strV6Tag.push_back(' ');
-			strV6Tag.append(strBlockState);
+			strV6Tag.append(std::move(strBlockState));
 		}
 		break;
 	case AecParticleType::Item:
@@ -848,11 +848,11 @@ ProcessResult ProcessAreaEffectCloudParticle(NBT_Type::Compound &cpdV7Tag, NBT_T
 
 			//minecraft:item <itemId><SNBT>
 			strV6Tag.push_back(' ');
-			strV6Tag.append(*pItemId);
+			strV6Tag.append(std::move(*pItemId));
 			if (auto *pTag = cpdV6Item.HasCompound(MU8STRV("tag")); pTag != NULL)
 			{
 				NBT_Type::String strSNBT = NBT_Helper::Serialize<NBT_Helper::DefaultCompoundSort<true>, false, true>(*pTag);
-				strV6Tag.append(strSNBT);
+				strV6Tag.append(std::move(strSNBT));
 			}
 		}
 		break;

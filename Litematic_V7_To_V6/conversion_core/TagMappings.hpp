@@ -55,7 +55,7 @@ struct AttributeInfo
 {
 public:
 	const bool bIsRandomUuid;
-	const union
+	union
 	{
 		UUID uuid;
 		NBT_Type::String name;
