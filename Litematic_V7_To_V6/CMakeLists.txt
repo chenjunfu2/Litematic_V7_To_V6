@@ -15,6 +15,11 @@ if(WIN32)
     target_include_directories(Litematic_V7_To_V6 PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 
+if(MINGW)
+    # wmain的mingw定义，只在链接阶段选择宽字符启动代码
+    target_link_options(Litematic_V7_To_V6 PRIVATE -municode)
+endif()
+
 set(RELEASE_VERSION_TAG "" CACHE STRING "Embedded tool version; empty omits the macro")
 set(RELEASE_COMMIT_HASH "" CACHE STRING "Embedded commit hash; empty omits the macro")
 
