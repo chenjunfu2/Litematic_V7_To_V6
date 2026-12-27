@@ -593,7 +593,7 @@ public:
 	)
 	static bool WriteFileExclusive(const std::filesystem::path &pathFileName, const T &tData, InfoFunc funcInfo = InfoFunc{}) noexcept try
 	{
-		//IOCCC警告：C++是自由的！（C++: I'm free）（XDoge）
+		//IOCCC警告：C++是自由的！（C++: I'm free）（Doge）
 		class FileGuard { private: FILE *pFile; public: FileGuard(FILE *pFile) noexcept : pFile(pFile) {} ~FileGuard(void) noexcept
 		{ if (pFile != nullptr) { (void)fclose(pFile); } } FileGuard(const FileGuard &) = delete; FileGuard &operator=(const FileGuard &) = delete;
 		int Close(void) noexcept { if (pFile == nullptr) { return 0; } FILE *pClose = pFile; pFile = nullptr; return fclose(pClose); }
@@ -618,58 +618,55 @@ public:
 			return false;
 		}
 
-		bool bRet = WriteFile(fgFile, tData, funcInfo);
-		if (!bRet)
+		try
 		{
-			funcInfo(NBT_Print_Level::Err, "Error: Failed to write file [{}].\n", pathFileName.string());
-			//no ret, close file
-		}
-
-		if (fgFile.Close() != 0)
-		{
-			funcInfo(NBT_Print_Level::Err, "Error: Failed to close file [{}].\n", pathFileName.string());
-			bRet = false;
-			//no ret, delete file
-		}
-
-		if constexpr (bDeleteOnWriteFail)
-		{
+			bool bRet = WriteFile(fgFile, tData, funcInfo);
 			if (!bRet)
 			{
-				std::error_code ec;//理论上存在极短的窗口可以导致close之后被别的进程or当前进程线程立刻打开，然后导致误删，但是，cpp标准没有一个合法的从句柄关闭并原子删除的办法，就这样凑合用吧
-				(void)std::filesystem::remove(pathFileName, ec);//忽略删除失败
+				funcInfo(NBT_Print_Level::Err, "Error: Failed to write file [{}].\n", pathFileName.string());
+				//no ret, close file
 			}
-		}
 
-		return bRet;
+			if (fgFile.Close() != 0)
+			{
+				funcInfo(NBT_Print_Level::Err, "Error: Failed to close file [{}].\n", pathFileName.string());
+				bRet = false;
+				//no ret, delete file
+			}
+
+			if constexpr (bDeleteOnWriteFail)
+			{
+				if (!bRet)
+				{
+					std::error_code ec;//理论上存在极短的窗口可以导致close之后被别的进程or当前进程线程立刻打开，然后导致误删，但是，cpp标准没有一个合法的从句柄关闭并原子删除的办法，就这样凑合用吧
+					(void)std::filesystem::remove(pathFileName, ec);//忽略删除失败
+				}
+			}
+			return bRet;
+		}
+		catch (...)
+		{
+			(void)fgFile.Close();
+			if constexpr (bDeleteOnWriteFail)
+			{
+				std::error_code ec;
+				(void)std::filesystem::remove(pathFileName, ec);
+			}
+			throw;//交给外层处理
+		}
 	}
 	catch (const std::bad_alloc &e)
 	{
-		if constexpr (bDeleteOnWriteFail)
-		{
-			std::error_code ec;
-			(void)std::filesystem::remove(pathFileName, ec);
-		}
 		funcInfo(NBT_Print_Level::Err, "std::bad_alloc:[{}]\n", e.what());
 		return false;
 	}
 	catch (const std::exception &e)
 	{
-		if constexpr (bDeleteOnWriteFail)
-		{
-			std::error_code ec;
-			(void)std::filesystem::remove(pathFileName, ec);
-		}
 		funcInfo(NBT_Print_Level::Err, "std::exception:[{}]\n", e.what());
 		return false;
 	}
 	catch (...)
 	{
-		if constexpr (bDeleteOnWriteFail)
-		{
-			std::error_code ec;
-			(void)std::filesystem::remove(pathFileName, ec);
-		}
 		funcInfo(NBT_Print_Level::Err, "Unknown Error\n");
 		return false;
 	}
