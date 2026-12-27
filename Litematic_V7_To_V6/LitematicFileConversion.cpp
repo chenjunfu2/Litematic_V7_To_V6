@@ -14,15 +14,20 @@
 #include <filesystem>
 
 //找到一个唯一文件名
-std::string GenerateUniqueFilename(const std::string &sBeg, const std::string &sEnd, uint32_t u32TryCount = 10)//默认最多重试10次
+std::filesystem::path GenerateUniqueFilename(const std::filesystem::path &pathV7File, uint32_t u32TryCount = 10)//默认最多重试10次
 {
+	std::filesystem::path p = pathV7File.parent_path() / pathV7File.stem();
+	p += "_V6_";
+
 	while (u32TryCount != 0)
 	{
-		//时间用[]包围
-		auto tmpPath = std::format("{}[{}]{}", sBeg, CodeTimer::GetSystemTime(), sEnd);//获取当前系统时间戳作为中间的部分
-		if (!NBT_IO::IsFileExist(tmpPath))
+		std::filesystem::path pTmp = p;
+		pTmp += std::format("[{}]", CodeTimer::GetSystemTime());//获取当前系统时间戳作为中间的部分并用[]包围
+		pTmp += pathV7File.extension();
+
+		if (!NBT_IO::IsFileExist(pTmp))
 		{
-			return tmpPath;
+			return pTmp;
 		}
 
 		//等几ms在继续
@@ -31,7 +36,7 @@ std::string GenerateUniqueFilename(const std::string &sBeg, const std::string &s
 	}
 
 	//次数到上限直接返回空
-	return std::string{};
+	return {};
 }
 
 struct MyCompoundSort
@@ -150,22 +155,15 @@ bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File)
 		}
 
 		//查找合法文件
-		std::string sV6FilePath{};
+		auto pathV6File = GenerateUniqueFilename(pathV7File);
+		if (pathV6File.empty())
 		{
-			std::string sV7FileName = (pathV7File.parent_path() / pathV7File.stem()).string().append("_V6_");
-			std::string sV7FileExten = pathV7File.extension().string();
-
-			//唯一文件名
-			sV6FilePath = GenerateUniqueFilename(sV7FileName, sV7FileExten);
-			if (sV6FilePath.empty())
-			{
-				fprintf(stderr, "Unable to find a valid file name or lack of permission!\n");
-				return false;
-			}
+			fprintf(stderr, "Unable to find a valid file name or lack of permission!\n");
+			return false;
 		}
 
 		//写入数据
-		if (!NBT_IO::WriteFileExclusive(sV6FilePath, vFileV6Stream))
+		if (!NBT_IO::WriteFileExclusive(pathV6File, vFileV6Stream))
 		{
 			fprintf(stderr, "Unable to write stream into file!\n");
 			return false;

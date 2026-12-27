@@ -101,7 +101,7 @@ uint32_t ConvertUtf16ToUtf8(const std::basic_string_view<U16T> &u16String, std::
 	// 获取转换后所需的缓冲区大小（包括终止符）
 	const int lengthNeeded = WideCharToMultiByte(//注意此函数u16接受字符数，而u8接受字节数
 		CP_UTF8,                // 使用CP_UTF8代码页
-		WC_ERR_INVALID_CHARS,  // 替换无法直接映射的字符
+		WC_ERR_INVALID_CHARS,
 		(wchar_t *)u16String.data(),//static_assert保证底层大小相同
 		(int)u16String.size(),//主动传入大小，则转换结果不包含\0
 		NULL,
@@ -299,7 +299,7 @@ inline std::string GetCharsetErrorMessage(uint32_t errorCode)
 
 	const int required = WideCharToMultiByte(
 		CP_UTF8,
-		MB_ERR_INVALID_CHARS,
+		WC_ERR_INVALID_CHARS,
 		buffer,
 		static_cast<int>(length),
 		nullptr,
@@ -333,7 +333,7 @@ inline std::string GetCharsetErrorMessage(uint32_t errorCode)
 
 	const int converted = WideCharToMultiByte(
 		CP_UTF8,
-		MB_ERR_INVALID_CHARS,
+		WC_ERR_INVALID_CHARS,
 		buffer,
 		static_cast<int>(length),
 		result.data(),

@@ -575,6 +575,7 @@ public:
 
 
 	/// @brief 独占创建文件并写出字节流数据，若文件已存在则失败
+	/// @tparam bDeleteOnWriteFail 写入失败时是否删除本次创建的文件
 	/// @tparam T 任意顺序容器类型
 	/// @tparam InfoFunc 打印异常信息的仿函数类型
 	/// @param pathFileName 目标文件名
@@ -584,13 +585,13 @@ public:
 	/// @note 使用独占创建模式（"x"），检查与创建是原子的：文件已存在时返回 false 且不修改原文件，
 	/// 不会像 WriteFile 那样覆盖已有文件。写入成功后会关闭文件，关闭失败也视为失败。
 	/// 顺序容器必须存储字节流，内部的值类型大小必须为1，且必须可平凡拷贝。
-	template<typename T = std::vector<uint8_t>, typename InfoFunc = NBT_Print>
+	template<bool bDeleteOnWriteFail = true, typename T = std::vector<uint8_t>, typename InfoFunc = NBT_Print>
 	requires
 	(
 		sizeof(typename T::value_type) == 1 &&
 		std::is_trivially_copyable_v<typename T::value_type>
 	)
-	static bool WriteFileExclusive(const std::filesystem::path &pathFileName, const T &tData, InfoFunc funcInfo = InfoFunc{}) noexcept
+	static bool WriteFileExclusive(const std::filesystem::path &pathFileName, const T &tData, InfoFunc funcInfo = InfoFunc{}) noexcept try
 	{
 		FILE *pFile =
 #ifdef _WIN32
@@ -622,10 +623,35 @@ public:
 		if (fclose(pFile) != 0)
 		{
 			funcInfo(NBT_Print_Level::Err, "Error: Failed to close file [{}].\n", pathFileName.string());
-			return false;
+			bRet = false;
+			//no ret, delete file
+		}
+
+		if constexpr (bDeleteOnWriteFail)
+		{
+			if (!bRet)
+			{
+				std::error_code ec;//理论上存在极短的窗口可以导致close之后被别的进程or当前进程线程立刻打开，然后导致误删，但是，cpp标准没有一个合法的从句柄关闭并原子删除的办法，就这样凑合用吧
+				(void)std::filesystem::remove(pathFileName, ec);//忽略删除失败
+			}
 		}
 
 		return bRet;
+	}
+	catch (const std::bad_alloc &e)
+	{
+		funcInfo(NBT_Print_Level::Err, "std::bad_alloc:[{}]\n", e.what());
+		return false;
+	}
+	catch (const std::exception &e)
+	{
+		funcInfo(NBT_Print_Level::Err, "std::exception:[{}]\n", e.what());
+		return false;
+	}
+	catch (...)
+	{
+		funcInfo(NBT_Print_Level::Err, "Unknown Error\n");
+		return false;
 	}
 
 
