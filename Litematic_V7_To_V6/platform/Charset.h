@@ -2,6 +2,7 @@
 
 #ifdef _WIN32
 
+#include <string>
 #include <string_view>
 
 void SetConsoleCRTUTF8(void) noexcept;
