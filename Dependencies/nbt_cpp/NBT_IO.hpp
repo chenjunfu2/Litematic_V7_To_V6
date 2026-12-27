@@ -24,6 +24,22 @@
 /// @file
 /// @brief IO工具集
 
+/// @brief 用于存放NBT_IO使用的，无法存在于类内的辅助内容
+namespace NBT_IO_Internal
+{
+/// @brief 可作为输入源的文件流约束（匹配 std::ifstream、std::fstream）
+template<typename T>
+concept ReadableStream =
+std::same_as<T, std::ifstream> ||
+std::same_as<T, std::fstream>;
+
+/// @brief 可作为输出目标的文件流约束（匹配 std::ofstream、std::fstream）
+template<typename T>
+concept WriteableStream =
+std::same_as<T, std::ofstream> ||
+std::same_as<T, std::fstream>;
+}
+
 /// @brief 用于提供nbt文件读写，解压与压缩功能
 class NBT_IO
 {
@@ -293,6 +309,326 @@ public:
 
 
 public:
+	/// @brief 从输入流读取字节流数据到任意顺序容器中
+	/// @tparam T 任意顺序容器类型
+	/// @tparam IStream 输入流类型，需提供 tellg/seekg/read 接口（如 std::ifstream、std::fstream）
+	/// @tparam InfoFunc 打印异常信息的仿函数类型
+	/// @param fRead 输入流引用
+	/// @param[out] tData 顺序容器的引用
+	/// @param funcInfo 打印异常信息的仿函数
+	/// @return 读取是否成功
+	/// @note 从流当前读取位置开始，读取到流末尾的全部数据。读取完成后流位置处于末尾。
+	/// 顺序容器必须存储字节流，内部的值类型大小必须为1，且必须可平凡拷贝。
+	/// 若流已处于失败状态（如已到 eof），tellg 会失败并返回 false。
+	template<typename T = std::vector<uint8_t>, NBT_IO_Internal::ReadableStream IStream, typename InfoFunc = NBT_Print>
+	requires
+	(
+		sizeof(typename T::value_type) == 1 &&
+		std::is_trivially_copyable_v<typename T::value_type>
+	)
+	static bool ReadFile(IStream &fRead, T &tData, InfoFunc funcInfo = InfoFunc{}) noexcept try
+	{
+		std::streampos beg = fRead.tellg();
+		if (beg == std::streampos(-1))
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Cannot get current position of input stream.\n");
+			return false;
+		}
+
+		fRead.seekg(0, std::ios_base::end);
+		std::streampos end = fRead.tellg();
+		if (end == std::streampos(-1))
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Cannot get end position of input stream.\n");
+			return false;
+		}
+
+		std::streamoff off = end - beg;
+		if (off < 0 || (uintmax_t)off > (uintmax_t)std::numeric_limits<size_t>::max() ||
+			off > (std::streamoff)std::numeric_limits<std::streamsize>::max())
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Input stream remaining size is invalid or too large.\n");
+			return false;
+		}
+
+		if (!fRead.seekg(beg))
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Failed to seek input stream back.\n");
+			return false;
+		}
+
+		size_t szSize = (size_t)off;
+		tData.resize(szSize);//设置长度 c++23用resize_and_overwrite
+		if (szSize != 0 && !fRead.read((char *)tData.data(), sizeof(tData[0]) * szSize))
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Failed to read data from input stream.\n");
+			return false;
+		}
+
+		return true;
+	}
+	catch (const std::bad_alloc &e)
+	{
+		funcInfo(NBT_Print_Level::Err, "std::bad_alloc:[{}]\n", e.what());
+		return false;
+	}
+	catch (const std::exception &e)
+	{
+		funcInfo(NBT_Print_Level::Err, "std::exception:[{}]\n", e.what());
+		return false;
+	}
+	catch (...)
+	{
+		funcInfo(NBT_Print_Level::Err, "Unknown Error\n");
+		return false;
+	}
+
+
+	/// @brief 将任意顺序容器的字节流数据写出到输出流中
+	/// @tparam T 任意顺序容器类型
+	/// @tparam OStream 输出流类型，需提供 write 接口（如 std::ofstream、std::fstream）
+	/// @tparam InfoFunc 打印异常信息的仿函数类型
+	/// @param fWrite 输出流引用
+	/// @param tData 顺序容器的引用
+	/// @param funcInfo 打印异常信息的仿函数
+	/// @return 写出是否成功
+	/// @note 从流当前写入位置开始写出。不负责打开/关闭流，由调用者管理。
+	/// 顺序容器必须存储字节流，内部的值类型大小必须为1，且必须可平凡拷贝。
+	template<typename T = std::vector<uint8_t>, NBT_IO_Internal::WriteableStream OStream, typename InfoFunc = NBT_Print>
+	requires
+	(
+		sizeof(typename T::value_type) == 1 &&
+		std::is_trivially_copyable_v<typename T::value_type>
+	)
+	static bool WriteFile(OStream &fWrite, const T &tData, InfoFunc funcInfo = InfoFunc{}) noexcept try
+	{
+		if (tData.size() > (size_t)std::numeric_limits<std::streamsize>::max())
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Data is too large to write to output stream.\n");
+			return false;
+		}
+
+		if (!fWrite.write((const char *)tData.data(), sizeof(tData[0]) * tData.size()))
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Failed to write data to output stream.\n");
+			return false;
+		}
+
+		return true;
+	}
+	catch (const std::bad_alloc &e)
+	{
+		funcInfo(NBT_Print_Level::Err, "std::bad_alloc:[{}]\n", e.what());
+		return false;
+	}
+	catch (const std::exception &e)
+	{
+		funcInfo(NBT_Print_Level::Err, "std::exception:[{}]\n", e.what());
+		return false;
+	}
+	catch (...)
+	{
+		funcInfo(NBT_Print_Level::Err, "Unknown Error\n");
+		return false;
+	}
+
+
+	/// @brief 从 FILE* 读取字节流数据到任意顺序容器中
+	/// @tparam T 任意顺序容器类型
+	/// @tparam InfoFunc 打印异常信息的仿函数类型
+	/// @param pFile 已打开的文件指针，必须以可读方式打开
+	/// @param[out] tData 顺序容器的引用
+	/// @param funcInfo 打印异常信息的仿函数
+	/// @return 读取是否成功
+	/// @note 从 FILE* 当前读取位置开始，读取到文件末尾的全部数据。读取完成后文件位置处于末尾。
+	/// 不负责关闭 pFile，由调用者管理。pFile 为 nullptr 时返回 false。
+	/// 文件偏移类型按平台选择：64位 Windows 用 _ftelli64/_fseeki64，32位 Windows 用 ftell/fseek（上限2GB），
+	/// 非 Windows 用 ftello/fseeko。
+	/// 顺序容器必须存储字节流，内部的值类型大小必须为1，且必须可平凡拷贝。
+	template<typename T = std::vector<uint8_t>, typename InfoFunc = NBT_Print>
+	requires
+	(
+		sizeof(typename T::value_type) == 1 &&
+		std::is_trivially_copyable_v<typename T::value_type>
+	)
+	static bool ReadFile(FILE *pFile, T &tData, InfoFunc funcInfo = InfoFunc{}) noexcept
+	{
+		if (pFile == nullptr)
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: FILE* is null.\n");
+			return false;
+		}
+
+		auto beg =
+#ifdef _WIN32
+#ifdef _WIN64
+		_ftelli64
+#else
+		ftell
+#endif // _WIN64
+#else
+		ftello
+#endif // _WIN32
+		(pFile);
+		if (beg < 0)
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Cannot get current position of FILE*.\n");
+			return false;
+		}
+
+		auto seekRet0 =
+#ifdef _WIN32
+#ifdef _WIN64
+		_fseeki64
+#else
+		fseek
+#endif // _WIN64
+#else
+		fseeko
+#endif // _WIN32
+		(pFile, 0, SEEK_END);
+		if (seekRet0 != 0)
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Failed to seek FILE* to end.\n");
+			return false;
+		}
+
+		auto end =
+#ifdef _WIN32
+#ifdef _WIN64
+		_ftelli64
+#else
+		ftell
+#endif // _WIN64
+#else
+		ftello
+#endif // _WIN32
+		(pFile);
+		if (end < 0 || end < beg)
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Cannot get size of FILE*.\n");
+			return false;
+		}
+
+		auto seekRet1 = 
+#ifdef _WIN32
+#ifdef _WIN64
+		_fseeki64
+#else
+		fseek
+#endif // _WIN64
+#else
+		fseeko
+#endif // _WIN32
+		(pFile, beg, SEEK_SET);
+		if (seekRet1 != 0)
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Failed to seek FILE* back.\n");
+			return false;
+		}
+
+		size_t szSize = (size_t)(end - beg);
+		tData.resize(szSize);//设置长度 c++23用resize_and_overwrite
+		if (szSize != 0 && fread((void *)tData.data(), 1, sizeof(tData[0]) * szSize, pFile) != szSize)
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Failed to read data from FILE*.\n");
+			return false;
+		}
+
+		return true;
+	}
+
+
+	/// @brief 将任意顺序容器的字节流数据写出到 FILE* 中
+	/// @tparam T 任意顺序容器类型
+	/// @tparam InfoFunc 打印异常信息的仿函数类型
+	/// @param pFile 已打开的文件指针，必须以可写方式打开
+	/// @param tData 顺序容器的引用
+	/// @param funcInfo 打印异常信息的仿函数
+	/// @return 写出是否成功
+	/// @note 从 FILE* 当前写入位置开始写出。不负责关闭 pFile，由调用者管理。
+	/// pFile 为 nullptr 时返回 false。
+	/// 顺序容器必须存储字节流，内部的值类型大小必须为1，且必须可平凡拷贝。
+	template<typename T = std::vector<uint8_t>, typename InfoFunc = NBT_Print>
+	requires
+	(
+		sizeof(typename T::value_type) == 1 &&
+		std::is_trivially_copyable_v<typename T::value_type>
+	)
+	static bool WriteFile(FILE *pFile, const T &tData, InfoFunc funcInfo = InfoFunc{}) noexcept
+	{
+		if (pFile == nullptr)
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: FILE* is NULL.\n");
+			return false;
+		}
+
+		auto szSize = tData.size();
+		if (fwrite((const void *)tData.data(), 1, sizeof(tData[0]) * szSize, pFile) != szSize)
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Failed to write data to FILE*.\n");
+			return false;
+		}
+
+		return true;
+	}
+
+
+	/// @brief 独占创建文件并写出字节流数据，若文件已存在则失败
+	/// @tparam T 任意顺序容器类型
+	/// @tparam InfoFunc 打印异常信息的仿函数类型
+	/// @param pathFileName 目标文件名
+	/// @param tData 顺序容器的引用
+	/// @param funcInfo 打印异常信息的仿函数
+	/// @return 写出是否成功
+	/// @note 使用独占创建模式（"x"），检查与创建是原子的：文件已存在时返回 false 且不修改原文件，
+	/// 不会像 WriteFile 那样覆盖已有文件。写入成功后会关闭文件，关闭失败也视为失败。
+	/// 顺序容器必须存储字节流，内部的值类型大小必须为1，且必须可平凡拷贝。
+	template<typename T = std::vector<uint8_t>, typename InfoFunc = NBT_Print>
+	requires
+	(
+		sizeof(typename T::value_type) == 1 &&
+		std::is_trivially_copyable_v<typename T::value_type>
+	)
+	static bool WriteFileExclusive(const std::filesystem::path &pathFileName, const T &tData, InfoFunc funcInfo = InfoFunc{}) noexcept
+	{
+		FILE *pFile =
+#ifdef _WIN32
+		_wfopen(pathFileName.c_str(), L"wbx");//win宽字符
+#else
+		fopen(pathFileName.c_str(), "wbx");//Unix平台
+#endif
+		if (pFile == nullptr)
+		{
+			int iErr = errno;
+			if (iErr == EEXIST)
+			{
+				funcInfo(NBT_Print_Level::Err, "Error: [{}] already exists.\n", pathFileName.string());
+			}
+			else
+			{
+				funcInfo(NBT_Print_Level::Err, "Error: Cannot create file [{}] exclusively: {}\n", pathFileName.string(), strerror(iErr));
+			}
+			return false;
+		}
+
+		bool bRet = WriteFile(pFile, tData, funcInfo);
+		if (!bRet)
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Failed to write file [{}].\n", pathFileName.string());
+			//no ret, close file
+		}
+
+		if (fclose(pFile) != 0)
+		{
+			funcInfo(NBT_Print_Level::Err, "Error: Failed to close file [{}].\n", pathFileName.string());
+			return false;
+		}
+
+		return bRet;
+	}
+
+
 	/// @brief 从任意顺序容器写出字节流数据到指定文件名的文件中
 	/// @tparam T 任意顺序容器类型
 	/// @tparam InfoFunc 打印异常信息的仿函数类型
@@ -304,77 +640,65 @@ public:
 	/// 顺序容器必须存储字节流，内部的值类型大小必须为1，且必须可平凡拷贝。
 	template<typename T = std::vector<uint8_t>, typename InfoFunc = NBT_Print>
 	requires (sizeof(typename T::value_type) == 1 && std::is_trivially_copyable_v<typename T::value_type>)
-	static bool WriteFile(const std::filesystem::path &pathFileName, const T &tData, InfoFunc funcInfo = InfoFunc{}) noexcept
+	static bool WriteFile(const std::filesystem::path &pathFileName, const T &tData, InfoFunc funcInfo = InfoFunc{}) noexcept try
 	{
-		try
+		//存在性检查
+		std::error_code ec;
+		bool bExists = std::filesystem::exists(pathFileName, ec);
+		if (ec || bExists)
 		{
-			std::error_code ec;
-
-			//存在性检查
-			bool bExists = std::filesystem::exists(pathFileName, ec);
-			if (ec || bExists)
+			if (ec)
 			{
+				funcInfo(NBT_Print_Level::Err, "Error: Failed to check existence of [{}]: {}\n", pathFileName.string(), ec.message());
+				return false;
+			}
+			else
+			{
+				//已存在，必须为普通文件
+				bool bRegularFile = std::filesystem::is_regular_file(pathFileName, ec);
 				if (ec)
 				{
-					funcInfo(NBT_Print_Level::Err, "Error: Failed to check existence of [{}]: {}\n", pathFileName.string(), ec.message());
+					funcInfo(NBT_Print_Level::Err, "Error: Failed to check file type of [{}]: {}\n", pathFileName.string(), ec.message());
 					return false;
 				}
-				else
-				{
-					//已存在，必须为普通文件
-					bool bRegularFile = std::filesystem::is_regular_file(pathFileName, ec);
-					if (ec)
-					{
-						funcInfo(NBT_Print_Level::Err, "Error: Failed to check file type of [{}]: {}\n", pathFileName.string(), ec.message());
-						return false;
-					}
 
-					//不是普通文件，出错
-					if (!bRegularFile)
-					{
-						funcInfo(NBT_Print_Level::Err, "Error: [{}] exists but is not a regular file.\n", pathFileName.string());
-						return false;
-					}
+				//不是普通文件，出错
+				if (!bRegularFile)
+				{
+					funcInfo(NBT_Print_Level::Err, "Error: [{}] exists but is not a regular file.\n", pathFileName.string());
+					return false;
 				}
 			}
-
-			//检查通过，继续写入
-			std::fstream fWrite;
-			fWrite.open(pathFileName, std::ios_base::binary | std::ios_base::out | std::ios_base::trunc);
-			if (!fWrite)
-			{
-				funcInfo(NBT_Print_Level::Err, "Error: Cannot open file [{}] for writing.\n", pathFileName.string());
-				return false;
-			}
-
-			//获取文件大小并写出
-			uint64_t qwFileSize = tData.size();
-			if (!fWrite.write((const char *)tData.data(), sizeof(tData[0]) * qwFileSize))
-			{
-				funcInfo(NBT_Print_Level::Err, "Error: Failed to write data to file [{}].\n", pathFileName.string());
-				return false;
-			}
-
-			//完成，关闭文件
-			fWrite.close();
-
-			return true;
 		}
-		catch (const std::bad_alloc &e)
+
+		//检查通过，继续写入
+		std::fstream fWrite;
+		fWrite.open(pathFileName, std::ios_base::binary | std::ios_base::out | std::ios_base::trunc);
+		if (!fWrite)
 		{
-			funcInfo(NBT_Print_Level::Err, "std::bad_alloc:[{}]\n", e.what());
+			funcInfo(NBT_Print_Level::Err, "Error: Cannot open file [{}] for writing.\n", pathFileName.string());
 			return false;
 		}
-		catch (const std::exception &e)
-		{
-			funcInfo(NBT_Print_Level::Err, "std::exception:[{}]\n", e.what());
-			return false;
-		}
-		catch (...)
-		{
-			funcInfo(NBT_Print_Level::Err, "Unknown Error\n");
-			return false;
-		}
+
+		//写出
+		bool bOk = WriteFile(fWrite, tData, funcInfo);
+		fWrite.close();//完成，关闭文件
+		return bOk;
+	}
+	catch (const std::bad_alloc &e)
+	{
+		funcInfo(NBT_Print_Level::Err, "std::bad_alloc:[{}]\n", e.what());
+		return false;
+	}
+	catch (const std::exception &e)
+	{
+		funcInfo(NBT_Print_Level::Err, "std::exception:[{}]\n", e.what());
+		return false;
+	}
+	catch (...)
+	{
+		funcInfo(NBT_Print_Level::Err, "Unknown Error\n");
+		return false;
 	}
 
 	/// @brief 从指定文件名的文件中读取字节流数据到任意顺序容器中
@@ -388,81 +712,65 @@ public:
 	/// 顺序容器必须存储字节流，内部的值类型大小必须为1，且必须可平凡拷贝。
 	template<typename T = std::vector<uint8_t>, typename InfoFunc = NBT_Print>
 	requires (sizeof(typename T::value_type) == 1 && std::is_trivially_copyable_v<typename T::value_type>)
-	static bool ReadFile(const std::filesystem::path &pathFileName, T &tData, InfoFunc funcInfo = InfoFunc{}) noexcept
+	static bool ReadFile(const std::filesystem::path &pathFileName, T &tData, InfoFunc funcInfo = InfoFunc{}) noexcept try
 	{
-		try
+		std::error_code ec;
+		bool bRegularFile = std::filesystem::is_regular_file(pathFileName, ec);
+		if (ec || !bRegularFile)//必须是普通文件
 		{
-			std::error_code ec;
-
-			bool bRegularFile = std::filesystem::is_regular_file(pathFileName, ec);
-			if (ec || !bRegularFile)//必须是普通文件
+			if (ec)
 			{
-				if (ec)
-				{
-					funcInfo(NBT_Print_Level::Err, "Error: Failed to check file type of [{}]: {}.\n", pathFileName.string(), ec.message());
-				}
-				else
-				{
-					funcInfo(NBT_Print_Level::Err, "Error: [{}] is not a regular file.\n", pathFileName.string());
-				}
-				return false;
+				funcInfo(NBT_Print_Level::Err, "Error: Failed to check file type of [{}]: {}.\n", pathFileName.string(), ec.message());
 			}
-
-			//获取文件大小
-			uintmax_t umFileSize = std::filesystem::file_size(pathFileName, ec);
-			if (ec || umFileSize > (uintmax_t)std::numeric_limits<size_t>::max())//大小超过size_t范围，无法读取
+			else
 			{
-				if (ec)
-				{
-					funcInfo(NBT_Print_Level::Err, "Error: Cannot get file size of [{}]: {}\n", pathFileName.string(), ec.message());
-				}
-				else
-				{
-					funcInfo(NBT_Print_Level::Err, "Error: File [{}](size: [{}] bytes) is too large to fit into memory(max: [{}] bytes).\n", pathFileName.string(), umFileSize, std::numeric_limits<size_t>::max());
-				}
-				return false;
+				funcInfo(NBT_Print_Level::Err, "Error: [{}] is not a regular file.\n", pathFileName.string());
 			}
-
-			//转换为size_t
-			size_t szFileSize = (size_t)umFileSize;
-
-			//打开文件
-			std::fstream fRead;
-			fRead.open(pathFileName, std::ios_base::binary | std::ios_base::in);
-			if (!fRead)
-			{
-				funcInfo(NBT_Print_Level::Err, "Error: Cannot open file [{}] for reading.\n", pathFileName.string());
-				return false;
-			}
-
-			//直接给数据塞string里
-			tData.resize(szFileSize);//设置长度 c++23用resize_and_overwrite
-			if (!fRead.read((char *)tData.data(), sizeof(tData[0]) * szFileSize))//直接读入data
-			{
-				funcInfo(NBT_Print_Level::Err, "Error: Failed to read data from file [{}].\n", pathFileName.string());
-				return false;
-			}
-
-			//完成，关闭文件
-			fRead.close();
-
-			return true;
-		}
-		catch (const std::bad_alloc &e)
-		{
-			funcInfo(NBT_Print_Level::Err, "std::bad_alloc:[{}]\n", e.what());
 			return false;
 		}
-		catch (const std::exception &e)
+
+		//获取文件大小
+		uintmax_t umFileSize = std::filesystem::file_size(pathFileName, ec);
+		if (ec || umFileSize > (uintmax_t)std::numeric_limits<size_t>::max())//大小超过size_t范围，无法读取
 		{
-			funcInfo(NBT_Print_Level::Err, "std::exception:[{}]\n", e.what());
+			if (ec)
+			{
+				funcInfo(NBT_Print_Level::Err, "Error: Cannot get file size of [{}]: {}\n", pathFileName.string(), ec.message());
+			}
+			else
+			{
+				funcInfo(NBT_Print_Level::Err, "Error: File [{}](size: [{}] bytes) is too large to fit into memory(max: [{}] bytes).\n", pathFileName.string(), umFileSize, std::numeric_limits<size_t>::max());
+			}
 			return false;
 		}
-		catch (...)
+
+		//打开文件
+		std::fstream fRead;
+		fRead.open(pathFileName, std::ios_base::binary | std::ios_base::in);
+		if (!fRead)
 		{
-			funcInfo(NBT_Print_Level::Err, "Unknown Error\n");
+			funcInfo(NBT_Print_Level::Err, "Error: Cannot open file [{}] for reading.\n", pathFileName.string());
 			return false;
 		}
+
+		bool bOk = ReadFile(fRead, tData, funcInfo);
+		fRead.close();//完成，关闭文件
+		return bOk;
+	}
+	catch (const std::bad_alloc &e)
+	{
+		funcInfo(NBT_Print_Level::Err, "std::bad_alloc:[{}]\n", e.what());
+		return false;
+	}
+	catch (const std::exception &e)
+	{
+		funcInfo(NBT_Print_Level::Err, "std::exception:[{}]\n", e.what());
+		return false;
+	}
+	catch (...)
+	{
+		funcInfo(NBT_Print_Level::Err, "Unknown Error\n");
+		return false;
 	}
 
 	/// @brief 判断指定文件名的文件是否存在

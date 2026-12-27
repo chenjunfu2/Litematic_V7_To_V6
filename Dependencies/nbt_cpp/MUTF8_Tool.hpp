@@ -16,8 +16,7 @@
 //必须放在外面，否则NTTP推导主类模板会失败，
 //导致此并不依赖主类模板的模板也推导失败
 
-/// @brief 用于存放MUTF8_Tool使用的，无法存在于类内的辅助类
-/// @note 用户不应直接使用此内容
+/// @brief 用于存放MUTF8_Tool使用的，无法存在于类内的辅助内容
 namespace MUTF8_Tool_Internal
 {
 	/// @brief 用于编译期构造静态字符串字面量为字符数组，作为模板参数，使得模板能接受字符串的辅助类
@@ -116,6 +115,48 @@ namespace MUTF8_Tool_Internal
 	///       探测方法：将 "A\u00E9\u4E2D\U0001F600" 与其 UTF-8 预期字节序列逐字节比较；
 	///       若完全一致，则基本可认为本编译器的窄字符串字面量为 UTF-8 编码。
 	inline constexpr bool kLiteralIsUTF8 = IsSame(UCARR{ "A\u00E9\u4E2D\U0001F600" }, UCARR{ 0x41, 0xC3, 0xA9, 0xE4, 0xB8, 0xAD, 0xF0, 0x9F, 0x98, 0x80, 0x00 });
+
+	/// @brief 根据 MUTF-8 字符类型与源字符类型选择字符串类型
+	/// @tparam MU8T MUTF-8 字符类型
+	/// @tparam CharT 源字符串的字符类型
+	/// @tparam StringT 源字符串类型，当 MU8T 与 CharT 一致时作为结果类型
+	/// @note 当 MU8T 与 CharT 类型不同时，结果类型为 std::basic_string<MU8T>
+	template<typename MU8T, typename CharT, typename StringT>
+	struct MU8_String_Selector
+	{
+		using type = std::basic_string<MU8T>;///< 结果类型：MU8T 与 CharT 不同时为 basic_string<MU8T>
+	};
+
+	/// @brief MU8_String_Selector 的偏特化，当 MUTF-8 字符类型与源字符类型一致时选择源字符串类型
+	/// @tparam CharT 字符类型
+	/// @tparam StringT 源字符串类型
+	/// @note 当 MU8T 与 CharT 类型一致时启用，结果类型为 StringT
+	template<typename CharT, typename StringT>
+	struct MU8_String_Selector<CharT, CharT, StringT>
+	{
+		using type = StringT;///< 结果类型：MU8T 与 CharT 一致时为源字符串类型
+	};
+
+	/// @brief 根据 MUTF-8 字符类型与源字符类型选择字符串视图类型
+	/// @tparam MU8T MUTF-8 字符类型
+	/// @tparam CharT 源字符串视图的字符类型
+	/// @tparam StringViewT 源字符串视图类型，当 MU8T 与 CharT 一致时作为结果类型
+	/// @note 当 MU8T 与 CharT 类型不同时，结果类型为 std::basic_string_view<MU8T>
+	template<typename MU8T, typename CharT, typename StringViewT>
+	struct MU8_String_View_Selector
+	{
+		using type = std::basic_string_view<MU8T>;///< 结果类型：MU8T 与 CharT 不同时为 basic_string_view<MU8T>
+	};
+
+	/// @brief MU8_String_View_Selector 的偏特化，当 MUTF-8 字符类型与源字符类型一致时选择源字符串视图类型
+	/// @tparam CharT 字符类型
+	/// @tparam StringViewT 源字符串视图类型
+	/// @note 当 MU8T 与 CharT 类型一致时启用，结果类型为 StringViewT
+	template<typename CharT, typename StringViewT>
+	struct MU8_String_View_Selector<CharT, CharT, StringViewT>
+	{
+		using type = StringViewT;///< 结果类型：MU8T 与 CharT 一致时为源字符串类型
+	};
 }
 
 /// @brief 默认的M-UTF-8字符类型
@@ -151,7 +192,10 @@ public:
 		}
 		else
 		{
-			std::memcpy(pDst, pSrc, szCount * sizeof(char_type));
+			if (szCount != 0)
+			{
+				std::memcpy(pDst, pSrc, szCount * sizeof(char_type));
+			}
 			return pDst;
 		}
 	}
@@ -343,9 +387,9 @@ public:
 	using U8_T = U8T;
 
 	/// @brief 根据实际MU8T类型决定使用特化版的MUTF8字符串类型还是标准库字符串类型
-	using MU8_String = std::conditional_t<std::is_same_v<MU8T, MUTF8_Char_Type>, MUTF8_String, std::basic_string<MU8T>>;
+	using MU8_String = MUTF8_Tool_Internal::MU8_String_Selector<MU8T, MUTF8_Char_Type, MUTF8_String>::type;
 	/// @brief 根据实际MU8T类型决定使用特化版的MUTF8字符串视图类型还是标准库字符串视图类型
-	using MU8_String_View = std::conditional_t<std::is_same_v<MU8T, MUTF8_Char_Type>, MUTF8_String_View, std::basic_string_view<MU8T>>;
+	using MU8_String_View = MUTF8_Tool_Internal::MU8_String_View_Selector<MU8T, MUTF8_Char_Type, MUTF8_String_View>::type;
 
 private:
 	//来点魔法类，伪装成basic string，在插入的时候进行数据长度计数，忽略插入的数据，最后转换为size_t长度
