@@ -1,25 +1,41 @@
-#pragma once
+ï»¿#pragma once
 
 #include <Windows.h>
-#include <stdio.h>
+#include <exception>
+#include <stdint.h>
+#include <limits.h>
 #include <string>
+#include <string_view>
 
-template<typename U16T = char16_t, typename ANSIT = char>
-std::basic_string<ANSIT> ConvertUtf16ToAnsi(const std::basic_string<U16T> &u16String)
+static_assert(sizeof(uint32_t) == sizeof(DWORD));
+
+template<typename U16T = wchar_t, typename ANSIT = char>
+requires(sizeof(U16T) == sizeof(wchar_t) && sizeof(ANSIT) == sizeof(char))
+ uint32_t ConvertUtf16ToAnsi(const std::basic_string_view<U16T> &u16String, std::basic_string<ANSIT> &ansiString)
 {
-	static_assert(sizeof(U16T) == sizeof(wchar_t), "U16T size must be same as wchar_t size");
-
 	if (u16String.empty())
 	{
-		return std::basic_string<ANSIT>{};//·µ»Ø¿Õ×Ö·û´®
+		ansiString = {};//è¿”å›ç©ºå­—ç¬¦ä¸²
+		return 0;
 	}
 
-	// »ñÈ¡×ª»»ºóËùĞèµÄ»º³åÇø´óĞ¡£¨°üÀ¨ÖÕÖ¹·û£©
-	const int lengthNeeded = WideCharToMultiByte(//×¢Òâ´Ëº¯Êıu16½ÓÊÜ×Ö·ûÊı£¬¶øu8½ÓÊÜ×Ö½ÚÊı
-		CP_ACP,                // Ê¹ÓÃµ±Ç°ANSI´úÂëÒ³
-		WC_NO_BEST_FIT_CHARS,  // Ìæ»»ÎŞ·¨Ö±½ÓÓ³ÉäµÄ×Ö·û
-		(wchar_t*)u16String.data(),//static_assert±£Ö¤µ×²ã´óĞ¡ÏàÍ¬
-		u16String.size(),//Ö÷¶¯´«Èë´óĞ¡£¬Ôò×ª»»½á¹û²»°üº¬\0
+	if (u16String.size() > (size_t)INT_MAX)
+	{
+		ansiString = {};
+		return ERROR_INVALID_PARAMETER;
+	}
+
+	const DWORD flags =
+		(GetACP() == CP_UTF8)
+			? WC_ERR_INVALID_CHARS
+			: WC_NO_BEST_FIT_CHARS;
+
+	// è·å–è½¬æ¢åæ‰€éœ€çš„ç¼“å†²åŒºå¤§å°ï¼ˆåŒ…æ‹¬ç»ˆæ­¢ç¬¦ï¼‰
+	const int lengthNeeded = WideCharToMultiByte(//æ³¨æ„æ­¤å‡½æ•°u16æ¥å—å­—ç¬¦æ•°ï¼Œè€Œu8æ¥å—å­—èŠ‚æ•°
+		CP_ACP,                // ä½¿ç”¨å½“å‰ANSIä»£ç é¡µ
+		flags,
+		(wchar_t*)u16String.data(),//static_assertä¿è¯åº•å±‚å¤§å°ç›¸åŒ
+		(int)u16String.size(),//ä¸»åŠ¨ä¼ å…¥å¤§å°ï¼Œåˆ™è½¬æ¢ç»“æœä¸åŒ…å«\0
 		NULL,
 		0,
 		NULL,
@@ -28,25 +44,23 @@ std::basic_string<ANSIT> ConvertUtf16ToAnsi(const std::basic_string<U16T> &u16St
 
 	if (lengthNeeded == 0)
 	{
-		//ERROR_INSUFFICIENT_BUFFER//¡£ Ìá¹©µÄ»º³åÇø´óĞ¡²»¹»´ó£¬»òÕß´íÎóµØÉèÖÃÎª NULL¡£
-		//ERROR_INVALID_FLAGS//¡£ Îª±êÖ¾Ìá¹©µÄÖµÎŞĞ§¡£
-		//ERROR_INVALID_PARAMETER//¡£ ÈÎºÎ²ÎÊıÖµ¶¼ÎŞĞ§¡£
-		//ERROR_NO_UNICODE_TRANSLATION//¡£ ÔÚ×Ö·û´®ÖĞ·¢ÏÖÎŞĞ§µÄ Unicode¡£
-		
-		printf("\nfirst WideCharToMultiByte failed. Error code: %lu\n", GetLastError());
-		return std::basic_string<ANSIT>{};
+		//ERROR_INSUFFICIENT_BUFFER//ã€‚ æä¾›çš„ç¼“å†²åŒºå¤§å°ä¸å¤Ÿå¤§ï¼Œæˆ–è€…é”™è¯¯åœ°è®¾ç½®ä¸º NULLã€‚
+		//ERROR_INVALID_FLAGS//ã€‚ ä¸ºæ ‡å¿—æä¾›çš„å€¼æ— æ•ˆã€‚
+		//ERROR_INVALID_PARAMETER//ã€‚ ä»»ä½•å‚æ•°å€¼éƒ½æ— æ•ˆã€‚
+		//ERROR_NO_UNICODE_TRANSLATION//ã€‚ åœ¨å­—ç¬¦ä¸²ä¸­å‘ç°æ— æ•ˆçš„ Unicodeã€‚
+		ansiString = {};
+		return (uint32_t)GetLastError();
 	}
 
-	//´´½¨string²¢Ô¤·ÖÅä´óĞ¡
-	std::basic_string<ANSIT> ansiString;
+	//é¢„åˆ†é…å¤§å°
 	ansiString.resize(lengthNeeded);
 
-	// Ö´ĞĞÊµ¼Ê×ª»»
+	// æ‰§è¡Œå®é™…è½¬æ¢
 	int convertedSize = WideCharToMultiByte(
 		CP_ACP,
-		WC_NO_BEST_FIT_CHARS,
+		flags,
 		(wchar_t *)u16String.data(),
-		u16String.size(),
+		(int)u16String.size(),
 		(char *)ansiString.data(),
 		lengthNeeded,
 		NULL,
@@ -55,29 +69,41 @@ std::basic_string<ANSIT> ConvertUtf16ToAnsi(const std::basic_string<U16T> &u16St
 
 	if (convertedSize == 0)
 	{
-		printf("\nsecond WideCharToMultiByte failed. Error code: %lu\n", GetLastError());
-		return std::basic_string<ANSIT>{};
+		ansiString = {};
+		return (uint32_t)GetLastError();
 	}
 
-	return ansiString;
+	if (convertedSize != lengthNeeded)
+	{
+		ansiString = {};
+		return ERROR_INVALID_DATA;
+	}
+
+	return 0;
 }
 
-template<typename U16T = char16_t, typename U8T = char8_t>
-std::basic_string<U8T> ConvertUtf16ToUtf8(const std::basic_string<U16T> &u16String)
+template<typename U16T = wchar_t, typename U8T = char>
+requires(sizeof(U16T) == sizeof(wchar_t) && sizeof(U8T) == sizeof(char))
+uint32_t ConvertUtf16ToUtf8(const std::basic_string_view<U16T> &u16String, std::basic_string<U8T> &u8String)
 {
-	static_assert(sizeof(U16T) == sizeof(wchar_t), "U16T size must be same as wchar_t size");
-
 	if (u16String.empty())
 	{
-		return std::basic_string<U8T>{};//·µ»Ø¿Õ×Ö·û´®
+		u8String = {};//è¿”å›ç©ºå­—ç¬¦ä¸²
+		return 0;
 	}
 
-	// »ñÈ¡×ª»»ºóËùĞèµÄ»º³åÇø´óĞ¡£¨°üÀ¨ÖÕÖ¹·û£©
-	const int lengthNeeded = WideCharToMultiByte(//×¢Òâ´Ëº¯Êıu16½ÓÊÜ×Ö·ûÊı£¬¶øu8½ÓÊÜ×Ö½ÚÊı
-		CP_UTF8,                // Ê¹ÓÃCP_UTF8´úÂëÒ³
-		WC_NO_BEST_FIT_CHARS,  // Ìæ»»ÎŞ·¨Ö±½ÓÓ³ÉäµÄ×Ö·û
-		(wchar_t *)u16String.data(),//static_assert±£Ö¤µ×²ã´óĞ¡ÏàÍ¬
-		u16String.size(),//Ö÷¶¯´«Èë´óĞ¡£¬Ôò×ª»»½á¹û²»°üº¬\0
+	if (u16String.size() > (size_t)INT_MAX)
+	{
+		u8String = {};
+		return ERROR_INVALID_PARAMETER;
+	}
+
+	// è·å–è½¬æ¢åæ‰€éœ€çš„ç¼“å†²åŒºå¤§å°ï¼ˆåŒ…æ‹¬ç»ˆæ­¢ç¬¦ï¼‰
+	const int lengthNeeded = WideCharToMultiByte(//æ³¨æ„æ­¤å‡½æ•°u16æ¥å—å­—ç¬¦æ•°ï¼Œè€Œu8æ¥å—å­—èŠ‚æ•°
+		CP_UTF8,                // ä½¿ç”¨CP_UTF8ä»£ç é¡µ
+		WC_ERR_INVALID_CHARS,  // æ›¿æ¢æ— æ³•ç›´æ¥æ˜ å°„çš„å­—ç¬¦
+		(wchar_t *)u16String.data(),//static_assertä¿è¯åº•å±‚å¤§å°ç›¸åŒ
+		(int)u16String.size(),//ä¸»åŠ¨ä¼ å…¥å¤§å°ï¼Œåˆ™è½¬æ¢ç»“æœä¸åŒ…å«\0
 		NULL,
 		0,
 		NULL,
@@ -86,25 +112,23 @@ std::basic_string<U8T> ConvertUtf16ToUtf8(const std::basic_string<U16T> &u16Stri
 
 	if (lengthNeeded == 0)
 	{
-		//ERROR_INSUFFICIENT_BUFFER//¡£ Ìá¹©µÄ»º³åÇø´óĞ¡²»¹»´ó£¬»òÕß´íÎóµØÉèÖÃÎª NULL¡£
-		//ERROR_INVALID_FLAGS//¡£ Îª±êÖ¾Ìá¹©µÄÖµÎŞĞ§¡£
-		//ERROR_INVALID_PARAMETER//¡£ ÈÎºÎ²ÎÊıÖµ¶¼ÎŞĞ§¡£
-		//ERROR_NO_UNICODE_TRANSLATION//¡£ ÔÚ×Ö·û´®ÖĞ·¢ÏÖÎŞĞ§µÄ Unicode¡£
-
-		printf("\nfirst WideCharToMultiByte failed. Error code: %lu\n", GetLastError());
-		return std::basic_string<U8T>{};
+		//ERROR_INSUFFICIENT_BUFFER//ã€‚ æä¾›çš„ç¼“å†²åŒºå¤§å°ä¸å¤Ÿå¤§ï¼Œæˆ–è€…é”™è¯¯åœ°è®¾ç½®ä¸º NULLã€‚
+		//ERROR_INVALID_FLAGS//ã€‚ ä¸ºæ ‡å¿—æä¾›çš„å€¼æ— æ•ˆã€‚
+		//ERROR_INVALID_PARAMETER//ã€‚ ä»»ä½•å‚æ•°å€¼éƒ½æ— æ•ˆã€‚
+		//ERROR_NO_UNICODE_TRANSLATION//ã€‚ åœ¨å­—ç¬¦ä¸²ä¸­å‘ç°æ— æ•ˆçš„ Unicodeã€‚
+		u8String = {};
+		return (uint32_t)GetLastError();
 	}
 
-	//´´½¨string²¢Ô¤·ÖÅä´óĞ¡
-	std::basic_string<U8T> u8String;
+	//é¢„åˆ†é…å¤§å°
 	u8String.resize(lengthNeeded);
 
-	// Ö´ĞĞÊµ¼Ê×ª»»
+	// æ‰§è¡Œå®é™…è½¬æ¢
 	int convertedSize = WideCharToMultiByte(
 		CP_UTF8,
-		WC_NO_BEST_FIT_CHARS,
+		WC_ERR_INVALID_CHARS,
 		(wchar_t *)u16String.data(),
-		u16String.size(),
+		(int)u16String.size(),
 		(char *)u8String.data(),
 		lengthNeeded,
 		NULL,
@@ -113,69 +137,93 @@ std::basic_string<U8T> ConvertUtf16ToUtf8(const std::basic_string<U16T> &u16Stri
 
 	if (convertedSize == 0)
 	{
-		printf("\nsecond WideCharToMultiByte failed. Error code: %lu\n", GetLastError());
-		return std::basic_string<U8T>{};
+		u8String = {};
+		return (uint32_t)GetLastError();
 	}
 
-	return u8String;
+	if (convertedSize != lengthNeeded)
+	{
+		u8String = {};
+		return ERROR_INVALID_DATA;
+	}
+
+	return 0;
 }
 
 template<typename U8T = char8_t, typename ANSIT = char>
-std::basic_string<ANSIT> ConvertUtf8ToAnsi(const std::basic_string<U8T> &u8String)
+requires(sizeof(U8T) == sizeof(ANSIT) && sizeof(U8T) == sizeof(char))
+uint32_t ConvertUtf8ToAnsi(const std::basic_string_view<U8T> &u8String, std::basic_string<ANSIT> &ansiString)
 {
-    static_assert(sizeof(U8T) == sizeof(ANSIT), "U8T size must be same as ANSIT size");
+	if (u8String.empty())
+	{
+		ansiString = {};
+		return 0;
+	}
 
-    if (u8String.empty())
-    {
-        return std::basic_string<ANSIT>{};
-    }
+	if (u8String.size() > (size_t)INT_MAX)
+	{
+		ansiString = {};
+		return ERROR_INVALID_PARAMETER;
+	}
 
-    // UTF-8 -> UTF-16
-    const int lengthNeeded = MultiByteToWideChar(
-        CP_UTF8,
-		0,
-        (char *)u8String.data(),
-		u8String.size(),
-        NULL,
-        0
-    );
+	// UTF-8 -> UTF-16
+	const int lengthNeeded = MultiByteToWideChar(
+		CP_UTF8,
+		MB_ERR_INVALID_CHARS,
+		(char *)u8String.data(),
+		(int)u8String.size(),
+		NULL,
+		0
+	);
 
-    if (lengthNeeded == 0)
-    {
-        printf("\nfirst MultiByteToWideChar failed. Error code: %lu\n", GetLastError());
-        return std::basic_string<ANSIT>{};
-    }
+	if (lengthNeeded == 0)
+	{
+		ansiString = {};
+		return (uint32_t)GetLastError();
+	}
 
-    std::basic_string<wchar_t> utf16Str;
-    utf16Str.resize(lengthNeeded);
+	std::basic_string<wchar_t> utf16Str;
+	utf16Str.resize(lengthNeeded);
 
 	int convertedSize = MultiByteToWideChar(
 		CP_UTF8,
-		0,
+		MB_ERR_INVALID_CHARS,
 		(char *)u8String.data(),
-		u8String.size(),
+		(int)u8String.size(),
 		(wchar_t *)utf16Str.data(),
 		lengthNeeded
 	);
 
 	if (convertedSize == 0)
-    {
-        printf("\nsecond MultiByteToWideChar failed. Error code: %lu\n", GetLastError());
-        return std::basic_string<ANSIT>{};
-    }
+	{
+		ansiString = {};
+		return (uint32_t)GetLastError();
+	}
 
-    // UTF-16 -> ANSI
-	return ConvertUtf16ToAnsi<wchar_t, ANSIT>(utf16Str);
+	if (convertedSize != lengthNeeded)
+	{
+		ansiString = {};
+		return ERROR_INVALID_DATA;
+	}
+
+	// UTF-16 -> ANSI
+	return ConvertUtf16ToAnsi<wchar_t, ANSIT>(utf16Str, ansiString);
 }
 
 template<typename ANSIT = char, typename U8T = char8_t>
-std::basic_string<U8T> ConvertAnsiToUtf8(const std::basic_string<ANSIT> &ansiString)
+requires(sizeof(U8T) == sizeof(ANSIT) && sizeof(U8T) == sizeof(char))
+uint32_t ConvertAnsiToUtf8(const std::basic_string_view<ANSIT> &ansiString, std::basic_string<U8T> &u8String)
 {
-	static_assert(sizeof(U8T) == sizeof(ANSIT), "U8T size must be same as ANSIT size");
-
 	if (ansiString.empty())
 	{
-		return std::basic_string<U8T>{};
+		u8String = {};
+		return 0;
+	}
+
+	if (ansiString.size() > (size_t)INT_MAX)
+	{
+		u8String = {};
+		return ERROR_INVALID_PARAMETER;
 	}
 
 	// ANSI -> UTF-16
@@ -183,15 +231,15 @@ std::basic_string<U8T> ConvertAnsiToUtf8(const std::basic_string<ANSIT> &ansiStr
 		CP_ACP,
 		0,
 		(char *)ansiString.data(),
-		ansiString.size(),
+		(int)ansiString.size(),
 		NULL,
 		0
 	);
 
 	if (lengthNeeded == 0)
 	{
-		printf("\nfirst MultiByteToWideChar failed. Error code: %lu\n", GetLastError());
-		return std::basic_string<U8T>{};
+		u8String = {};
+		return (uint32_t)GetLastError();
 	}
 
 	std::basic_string<wchar_t> utf16Str;
@@ -201,17 +249,119 @@ std::basic_string<U8T> ConvertAnsiToUtf8(const std::basic_string<ANSIT> &ansiStr
 		CP_ACP,
 		0,
 		(char *)ansiString.data(),
-		ansiString.size(),
+		(int)ansiString.size(),
 		(wchar_t *)utf16Str.data(),
 		lengthNeeded
 	);
 
 	if (convertedSize == 0)
 	{
-		printf("\nsecond MultiByteToWideChar failed. Error code: %lu\n", GetLastError());
-		return std::basic_string<U8T>{};
+		u8String = {};
+		return (uint32_t)GetLastError();
+	}
+
+	if (convertedSize != lengthNeeded)
+	{
+		u8String = {};
+		return ERROR_INVALID_DATA;
 	}
 
 	// UTF-16 -> UTF-8
-	return ConvertUtf16ToUtf8<wchar_t, U8T>(utf16Str);
+	return ConvertUtf16ToUtf8<wchar_t, U8T>(utf16Str, u8String);
+}
+
+//return char type u8 string
+inline std::string GetCharsetErrorMessage(uint32_t errorCode)
+{
+	if (errorCode == 0)
+	{
+		return {};
+	}
+
+	wchar_t *buffer = nullptr;
+
+	const DWORD length = FormatMessageW(
+		FORMAT_MESSAGE_ALLOCATE_BUFFER |
+		FORMAT_MESSAGE_FROM_SYSTEM |
+		FORMAT_MESSAGE_IGNORE_INSERTS,
+		nullptr,
+		errorCode,
+		MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+		reinterpret_cast<wchar_t *>(&buffer),
+		0,
+		nullptr
+	);
+
+	if (!length || !buffer)
+	{
+		return "Unknown system error code: " + std::to_string(errorCode);
+	}
+
+	const int required = WideCharToMultiByte(
+		CP_UTF8,
+		MB_ERR_INVALID_CHARS,
+		buffer,
+		static_cast<int>(length),
+		nullptr,
+		0,
+		nullptr,
+		nullptr
+	);
+
+	if (!required)
+	{
+		const DWORD error = GetLastError();
+		LocalFree(buffer);
+		return std::string{ "Failed to format error message: WideCharToMultiByte fail with error code " } + std::to_string(error);
+	}
+
+	std::string result;
+	try
+	{
+		result.resize(required);
+	}
+	catch (std::exception &e)
+	{
+		LocalFree(buffer);
+		return std::string{ "Failed to allocate error message: " } + e.what();
+	}
+	catch (...)
+	{
+		LocalFree(buffer);
+		return "Failed to allocate error message: Unknown error";
+	}
+
+	const int converted = WideCharToMultiByte(
+		CP_UTF8,
+		MB_ERR_INVALID_CHARS,
+		buffer,
+		static_cast<int>(length),
+		result.data(),
+		required,
+		nullptr,
+		nullptr
+	);
+
+	if (!converted)
+	{
+		const DWORD error = GetLastError();
+		LocalFree(buffer);
+		return std::string{ "Failed to convert error message to UTF-8: WideCharToMultiByte fail with error code " } + std::to_string(error);
+	}
+
+	if (converted != required)
+	{
+		LocalFree(buffer);
+		return "Failed to convert error message to UTF-8: converted != required";
+	}
+
+	LocalFree(buffer);
+
+	//å»æœ«å°¾æ¢è¡Œ
+	while (!result.empty() && (result.back() == '\n' || result.back() == '\r'))
+	{
+		result.pop_back();
+	}
+
+	return result;
 }

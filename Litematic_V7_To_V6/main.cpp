@@ -1,6 +1,7 @@
 ﻿#include "LitematicFileConversion.h"
 #include "conversion_core/LitematicConversion.h"
 #include "platform/LaunchDetector.h"
+#include "platform/Charset.h"
 
 #include <util/CodeTimer.hpp>
 #include <util/MyAssert.hpp>
@@ -70,9 +71,30 @@ Exit status:
 )");
 }
 
-
-int main(int argc, char *argv[])
+#ifdef _WIN32
+std::string_view GetArgvView(wchar_t *argv)
 {
+	static std::string cache;
+	cache = ConvertWcharToUtf8(argv);
+	return cache;
+}
+#else
+std::string_view GetArgvView(char *argv)
+{
+	return argv;
+}
+#endif // _WIN32
+
+#ifdef _WIN32
+int wmain(int argc, wchar_t *argv[])
+#else
+int main(int argc, char *argv[])
+#endif // _WIN32
+{
+#ifdef _WIN32
+	SetConsoleCRTUTF8();
+#endif // _WIN32
+
 	MyAssert(argc != 0, "WTF??? why argc is zero?");
 	if (argc == 1)
 	{
@@ -95,7 +117,7 @@ int main(int argc, char *argv[])
 	int iBegin = 1;
 	for (; iBegin < argc; ++iBegin)
 	{
-		std::string_view cur{ argv[iBegin] };
+		std::string_view cur = GetArgvView(argv[iBegin]);
 		if (cur.size() <= 2 || !cur.starts_with("--"))//--xxx至少3长度
 		{
 			break;//当前为非命令，视为文件
@@ -162,7 +184,8 @@ int main(int argc, char *argv[])
 	CodeTimer t;
 	for (int i = iBegin; i < argc; ++i)
 	{
-		printf("\n[%d]: [%s]\n", i - iBegin + 1, argv[i]);
+		auto svCurArgv = GetArgvView(argv[i]);
+		printf("\n[%d]: [%.*s]\n", i - iBegin + 1, (unsigned int)svCurArgv.size(), svCurArgv.data());
 		t.Start();
 		iSuccess += (int)CallFuncNoThrow(ConvertLitematicFile_V7_To_V6, argv[i]);
 		t.Stop();

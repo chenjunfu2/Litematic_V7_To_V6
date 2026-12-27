@@ -4,8 +4,9 @@ project(Litematic_V7_To_V6 LANGUAGES CXX)
 add_executable(Litematic_V7_To_V6
     main.cpp
     LitematicFileConversion.cpp
-    platform/LaunchDetector.cpp
     conversion_core/LitematicConversion.cpp
+    platform/LaunchDetector.cpp
+    platform/Charset.cpp
 )
 
 if(WIN32)

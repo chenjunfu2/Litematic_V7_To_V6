@@ -311,6 +311,7 @@
     <ClCompile Include="conversion_core\LitematicConversion.cpp" />
     <ClCompile Include="LitematicFileConversion.cpp" />
     <ClCompile Include="main.cpp" />
+    <ClCompile Include="platform\Charset.cpp" />
     <ClCompile Include="platform\LaunchDetector.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -331,6 +332,7 @@
     <ClInclude Include="conversion_core\TileEntityConversion.hpp" />
     <ClInclude Include="conversion_core\UUID_Tools.hpp" />
     <ClInclude Include="LitematicFileConversion.h" />
+    <ClInclude Include="platform\Charset.h" />
     <ClInclude Include="platform\LaunchDetector.h" />
     <ClInclude Include="resource.h" />
   </ItemGroup>

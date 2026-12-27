@@ -1,4 +1,4 @@
-#pragma once
+﻿#pragma once
 #include <nbt_cpp/NBT_Node.hpp>
 #include <string>
 #include <string_view>

@@ -39,6 +39,9 @@
     <ClCompile Include="conversion_core\LitematicConversion.cpp">
       <Filter>源文件\conversion_core</Filter>
     </ClCompile>
+    <ClCompile Include="platform\Charset.cpp">
+      <Filter>源文件\platform</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="LitematicFileConversion.h">
@@ -97,6 +100,9 @@
     </ClInclude>
     <ClInclude Include="conversion_core\LitematicConversion.h">
       <Filter>头文件\conversion_core</Filter>
+    </ClInclude>
+    <ClInclude Include="platform\Charset.h">
+      <Filter>头文件\platform</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
