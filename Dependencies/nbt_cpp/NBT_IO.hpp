@@ -593,13 +593,18 @@ public:
 	)
 	static bool WriteFileExclusive(const std::filesystem::path &pathFileName, const T &tData, InfoFunc funcInfo = InfoFunc{}) noexcept try
 	{
-		FILE *pFile =
+		//IOCCC警告：C++是自由的！（C++: I'm free）（XDoge）
+		class FileGuard { private: FILE *pFile; public: FileGuard(FILE *pFile) noexcept : pFile(pFile) {} ~FileGuard(void) noexcept
+		{ if (pFile != nullptr) { (void)fclose(pFile); } } FileGuard(const FileGuard &) = delete; FileGuard &operator=(const FileGuard &) = delete;
+		int Close(void) noexcept { if (pFile == nullptr) { return 0; } FILE *pClose = pFile; pFile = nullptr; return fclose(pClose); }
+		operator FILE *(void) const noexcept { return pFile; } bool IsNull(void) const noexcept { return pFile == nullptr; } }
+		fgFile =
 #ifdef _WIN32
 		_wfopen(pathFileName.c_str(), L"wbx");//win宽字符
 #else
 		fopen(pathFileName.c_str(), "wbx");//Unix平台
-#endif
-		if (pFile == nullptr)
+#endif // _WIN32
+		if (fgFile.IsNull())
 		{
 			int iErr = errno;
 			if (iErr == EEXIST)
@@ -613,14 +618,14 @@ public:
 			return false;
 		}
 
-		bool bRet = WriteFile(pFile, tData, funcInfo);
+		bool bRet = WriteFile(fgFile, tData, funcInfo);
 		if (!bRet)
 		{
 			funcInfo(NBT_Print_Level::Err, "Error: Failed to write file [{}].\n", pathFileName.string());
 			//no ret, close file
 		}
 
-		if (fclose(pFile) != 0)
+		if (fgFile.Close() != 0)
 		{
 			funcInfo(NBT_Print_Level::Err, "Error: Failed to close file [{}].\n", pathFileName.string());
 			bRet = false;
@@ -640,16 +645,31 @@ public:
 	}
 	catch (const std::bad_alloc &e)
 	{
+		if constexpr (bDeleteOnWriteFail)
+		{
+			std::error_code ec;
+			(void)std::filesystem::remove(pathFileName, ec);
+		}
 		funcInfo(NBT_Print_Level::Err, "std::bad_alloc:[{}]\n", e.what());
 		return false;
 	}
 	catch (const std::exception &e)
 	{
+		if constexpr (bDeleteOnWriteFail)
+		{
+			std::error_code ec;
+			(void)std::filesystem::remove(pathFileName, ec);
+		}
 		funcInfo(NBT_Print_Level::Err, "std::exception:[{}]\n", e.what());
 		return false;
 	}
 	catch (...)
 	{
+		if constexpr (bDeleteOnWriteFail)
+		{
+			std::error_code ec;
+			(void)std::filesystem::remove(pathFileName, ec);
+		}
 		funcInfo(NBT_Print_Level::Err, "Unknown Error\n");
 		return false;
 	}
