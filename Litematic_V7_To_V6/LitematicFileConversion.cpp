@@ -165,7 +165,7 @@ bool ConvertLitematicFile_V7_To_V6(const std::filesystem::path &pathV7File)
 		}
 
 		//写入数据
-		if (!NBT_IO::WriteFile(sV6FilePath, vFileV6Stream))
+		if (!NBT_IO::WriteFileExclusive(sV6FilePath, vFileV6Stream))
 		{
 			fprintf(stderr, "Unable to write stream into file!\n");
 			return false;
