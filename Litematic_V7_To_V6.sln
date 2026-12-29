@@ -16,6 +16,7 @@ EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "nbt_cpp", "nbt_cpp", "{0934EF2E-498D-4AA1-BAFF-9828ED5A9507}"
 	ProjectSection(SolutionItems) = preProject
 		Dependencies\nbt_cpp\Compiler_Define.h = Dependencies\nbt_cpp\Compiler_Define.h
+		Dependencies\nbt_cpp\LICENSE = Dependencies\nbt_cpp\LICENSE
 		Dependencies\nbt_cpp\MUTF8_Tool.hpp = Dependencies\nbt_cpp\MUTF8_Tool.hpp
 		Dependencies\nbt_cpp\NBT_All.hpp = Dependencies\nbt_cpp\NBT_All.hpp
 		Dependencies\nbt_cpp\NBT_Array.hpp = Dependencies\nbt_cpp\NBT_Array.hpp
@@ -42,6 +43,7 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "util", "util", "{B9BF7942-B
 	ProjectSection(SolutionItems) = preProject
 		Dependencies\util\CodeTimer.hpp = Dependencies\util\CodeTimer.hpp
 		Dependencies\util\CPP_Helper.h = Dependencies\util\CPP_Helper.h
+		Dependencies\util\LICENSE = Dependencies\util\LICENSE
 		Dependencies\util\MD5.hpp = Dependencies\util\MD5.hpp
 		Dependencies\util\MyAssert.hpp = Dependencies\util\MyAssert.hpp
 		Dependencies\util\TypeList.hpp = Dependencies\util\TypeList.hpp
