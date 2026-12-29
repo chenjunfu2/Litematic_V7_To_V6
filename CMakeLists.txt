@@ -1,6 +1,24 @@
 cmake_minimum_required(VERSION 3.15)
 project(Litematic_V7_To_V6)
 
+#禁用存在回归 Bug 的 Clang 21.x
+#Clang 21.x 存在 lambda / NTTP / consteval 交互的严重回归 Bug
+#（2026 年 10 月修复，LLVM PR #232458、#230513）。
+#本项目大量使用相关特性，因此在配置阶段直接拒绝。
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    if(CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "21"
+       AND CMAKE_CXX_COMPILER_VERSION VERSION_LESS "22")
+        message(FATAL_ERROR
+            "Clang 21.x is forbidden: known regression bug in "
+            "lambda / NTTP / consteval handling "
+            "(fixed upstream Oct 2026, LLVM PR #232458 & #230513). "
+            "Detected compiler: ${CMAKE_CXX_COMPILER_ID} "
+            "${CMAKE_CXX_COMPILER_VERSION}. "
+            "Please use Clang <= 20.x, or >= 22 once verified."
+        )
+    endif()
+endif()
+
 #全局 C++/C 标准
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_C_STANDARD 17)
